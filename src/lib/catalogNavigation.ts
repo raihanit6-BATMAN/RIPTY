@@ -5,6 +5,7 @@ export type CatalogCategoryTarget = "All" | StoreCategory;
 export interface CatalogNavigationPayload {
   category: CatalogCategoryTarget;
   subCategory?: string;
+  gender?: "men" | "women" | "unisex";
 }
 
 export const CATALOG_SELECT_EVENT = "dreevv:catalog-select";

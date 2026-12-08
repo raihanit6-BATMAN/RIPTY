@@ -119,16 +119,10 @@ export function EditorialHeading({
     >
       {eyebrow && (
         <span
-          className={`mb-2 inline-flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.2em] uppercase ${
+          className={`mb-2 inline-flex items-center font-mono text-[11px] font-bold tracking-[0.2em] uppercase ${
             isLight ? "text-[#E11D2E]" : "text-white/85"
           }`}
         >
-          <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              isLight ? "bg-[#E11D2E]" : "bg-white"
-            }`}
-          />
           <span>{eyebrow}</span>
         </span>
       )}

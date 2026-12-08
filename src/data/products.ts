@@ -18,12 +18,15 @@ export interface ProductTabsContent {
   detailImage: string;
 }
 
+export type ProductGender = "men" | "women" | "unisex";
+
 export interface Product {
   id: string;
   slug: string;
   name: string;
   category: StoreCategory;
   subCategory: string;
+  gender: ProductGender;
   badge?: string;
   rating: number;
   reviewCount: number;
@@ -48,6 +51,7 @@ export const PRODUCTS: Product[] = [
   // ================= SNEAKERS =================
   {
     id: "snk-01",
+    gender: "unisex",
     slug: "adidas-handball-spezial-suede",
     name: "Adidas Handball Spezial Suede",
     category: "Sneakers",
@@ -117,6 +121,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "snk-02",
+    gender: "men",
     slug: "nike-dunk-low-retro-panda",
     name: "Nike Dunk Low Retro Monochrome",
     category: "Sneakers",
@@ -186,6 +191,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "snk-03",
+    gender: "women",
     slug: "new-balance-9060-sea-salt",
     name: "New Balance 9060 Sculpted Runner",
     category: "Sneakers",
@@ -254,6 +260,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "snk-04",
+    gender: "men",
     slug: "air-force-1-07-triple-white",
     name: "Court Force '07 Crisp Leather",
     category: "Sneakers",
@@ -320,6 +327,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "snk-05",
+    gender: "unisex",
     slug: "adidas-samba-og-leather",
     name: "Adidas Samba OG Full-Grain",
     category: "Sneakers",
@@ -385,6 +393,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "snk-06",
+    gender: "women",
     slug: "nike-sb-dunk-grey-fog",
     name: "Nike Dunk Low Grey Fog",
     category: "Sneakers",
@@ -440,6 +449,7 @@ export const PRODUCTS: Product[] = [
   // ================= GARMENTS =================
   {
     id: "grm-01",
+    gender: "unisex",
     slug: "dreevv-480gsm-boxy-hoodie",
     name: "Dreevv 480GSM Heavyweight Boxy Hoodie",
     category: "Garments",
@@ -519,6 +529,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "grm-02",
+    gender: "unisex",
     slug: "dreevv-280gsm-drop-shoulder-tee",
     name: "Dreevv 280GSM Drop-Shoulder Tee",
     category: "Garments",
@@ -585,6 +596,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "grm-03",
+    gender: "men",
     slug: "matte-nylon-coach-track-jacket",
     name: "Technical Matte Nylon Track Jacket",
     category: "Garments",
@@ -651,6 +663,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "grm-04",
+    gender: "women",
     slug: "wide-leg-piped-track-pants",
     name: "Wide-Leg Architectural Track Pants",
     category: "Garments",
@@ -715,6 +728,7 @@ export const PRODUCTS: Product[] = [
   // ================= JERSEYS =================
   {
     id: "jrs-01",
+    gender: "unisex",
     slug: "real-madrid-home-player-issue-jersey",
     name: "Real Madrid Home Player Issue Jersey",
     category: "Jerseys",
@@ -780,6 +794,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "jrs-02",
+    gender: "men",
     slug: "fc-barcelona-home-player-edition-jersey",
     name: "FC Barcelona Split Home Player Jersey",
     category: "Jerseys",
@@ -843,6 +858,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "jrs-03",
+    gender: "unisex",
     slug: "manchester-united-terrace-third-jersey",
     name: "Manchester United Off-White Terrace Jersey",
     category: "Jerseys",
@@ -895,6 +911,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "jrs-04",
+    gender: "men",
     slug: "arsenal-retro-long-sleeve-classic-jersey",
     name: "Arsenal Heritage Retro Club Jersey",
     category: "Jerseys",
@@ -948,6 +965,7 @@ export const PRODUCTS: Product[] = [
   // ================= CAPS =================
   {
     id: "cap-01",
+    gender: "unisex",
     slug: "structured-6-panel-twill-cap",
     name: "Dreevv 6-Panel Brushed Twill Cap",
     category: "Caps",
@@ -1013,6 +1031,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "cap-02",
+    gender: "men",
     slug: "archival-fitted-flat-brim-cap",
     name: "Archival Structured Fitted Cap",
     category: "Caps",
@@ -1066,6 +1085,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "cap-03",
+    gender: "women",
     slug: "ribbed-fisherman-cuff-beanie",
     name: "Heavy Ribbed Fisherman Beanie",
     category: "Caps",
@@ -1130,6 +1150,7 @@ export const PRODUCTS: Product[] = [
   // ================= ACCESSORIES =================
   {
     id: "acc-01",
+    gender: "women",
     slug: "cordura-modular-crossbody-bag",
     name: "Cordura Ballistic Crossbody Bag",
     category: "Accessories",
@@ -1183,6 +1204,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "acc-02",
+    gender: "unisex",
     slug: "dreevv-heavy-rib-crew-socks-3pack",
     name: "Dreevv Cushioned Rib Crew Socks (3-Pack)",
     category: "Accessories",
@@ -1236,6 +1258,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "acc-03",
+    gender: "men",
     slug: "matte-alloy-tactical-webbing-belt",
     name: "Quick-Release Heavy Webbing Belt",
     category: "Accessories",
@@ -1288,6 +1311,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "acc-04",
+    gender: "unisex",
     slug: "suede-leather-sneaker-care-kit",
     name: "Master Suede & Leather Sneaker Care Kit",
     category: "Accessories",

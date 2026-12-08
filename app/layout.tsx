@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import {
   Big_Shoulders,
@@ -7,7 +8,7 @@ import {
   Unbounded,
 } from "next/font/google";
 import { CartProvider } from "@/src/context/CartContext";
-import { Footer } from "@/src/components/layout/Footer";
+import { StorefrontFooterGate } from "@/src/components/layout/StorefrontFooterGate";
 import "./globals.css";
 
 const bigShoulders = Big_Shoulders({
@@ -75,7 +76,9 @@ export default function RootLayout({
       <body className="flex min-h-[100dvh] flex-col bg-[#FFFFFF] text-[#0A0A0A]">
         <CartProvider>
           <div className="flex-1">{children}</div>
-          <Footer />
+          <Suspense fallback={null}>
+            <StorefrontFooterGate />
+          </Suspense>
         </CartProvider>
       </body>
     </html>

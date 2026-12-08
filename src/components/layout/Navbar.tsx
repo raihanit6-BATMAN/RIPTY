@@ -33,7 +33,7 @@ import {
   type CatalogNavigationPayload,
 } from "@/src/lib/catalogNavigation";
 
-type NavMenuKey = "clothing" | "sneakers" | "new-collection" | "sale";
+type NavMenuKey = "new" | "men" | "women" | "sale";
 
 type ProductWithOptionalStock = Product & {
   inStock?: boolean;
@@ -155,266 +155,313 @@ function queryLiveProducts(
 
 const TOP_NAV_ITEMS: readonly TopNavItem[] = [
   {
-    id: "clothing",
-    label: "Clothing",
-    href: "/shop/garments",
-    shopAllLabel: "Shop All Clothing",
-    shopAllHref: "/shop",
+    id: "new",
+    label: "New",
+    href: "/shop?collection=new",
+    shopAllLabel: "Shop All New",
+    shopAllHref: "/shop?collection=new",
     subCategories: [
       {
-        id: "clothing-garments",
-        label: "Garments",
-        href: "/shop/garments",
-        viewAllLabel: "View all Garments",
-        tagline:
-          "480GSM boxy hoodies, 280GSM drop-shoulder tees & technical outerwear.",
-        catalogPayload: { category: "Garments" },
-        filter: (p) => p.category === "Garments",
-      },
-      {
-        id: "clothing-jerseys",
-        label: "Jerseys",
-        href: "/shop/jerseys",
-        viewAllLabel: "View all Jerseys",
-        tagline: "Player-issue club kits & archival terrace football jerseys.",
-        catalogPayload: { category: "Jerseys" },
-        filter: (p) => p.category === "Jerseys",
-      },
-      {
-        id: "clothing-caps",
-        label: "Caps",
-        href: "/shop/caps",
-        viewAllLabel: "View all Caps",
-        tagline:
-          "Structured 6-panel twill caps, archival fitteds & heavy rib beanies.",
-        catalogPayload: { category: "Caps" },
-        filter: (p) => p.category === "Caps",
-      },
-      {
-        id: "clothing-accessories",
-        label: "Accessories",
-        href: "/shop/accessories",
-        viewAllLabel: "View all Accessories",
-        tagline:
-          "Cordura crossbody bags, tactical webbing belts & daily rotation hardware.",
-        catalogPayload: { category: "Accessories" },
-        filter: (p) => p.category === "Accessories",
-      },
-    ],
-    featuredSpecs: [
-      {
-        id: "feat-clothing-1",
-        eyebrow: "HEAVYWEIGHT FLEECE",
-        title: "480GSM Studio Garments",
-        subtitle: "Engineered boxy drape built for daily streetwear rotation.",
-        href: "/shop/garments",
-        filter: (p) => p.category === "Garments",
-      },
-      {
-        id: "feat-clothing-2",
-        eyebrow: "TERRACE ARCHIVE",
-        title: "Player-Issue Football Kits",
-        subtitle: "Iconic European club jerseys with breathable jacquard mesh.",
-        href: "/shop/jerseys",
-        filter: (p) => p.category === "Jerseys",
-      },
-    ],
-  },
-  {
-    id: "sneakers",
-    label: "Sneakers",
-    href: "/shop/sneakers",
-    shopAllLabel: "Shop All Sneakers",
-    shopAllHref: "/shop/sneakers",
-    subCategories: [
-      {
-        id: "sneakers-featured",
-        label: "Featured Drops",
-        href: "/shop/sneakers?sub=Nike",
-        viewAllLabel: "View all Featured Drops",
-        tagline:
-          "High-demand monochrome dunks & court icons cleared by 3-point QC.",
-        catalogPayload: { category: "Sneakers", subCategory: "Nike" },
-        filter: (p) =>
-          p.category === "Sneakers" &&
-          (p.subCategory === "Nike" || isNewArrivalProduct(p)),
-      },
-      {
-        id: "sneakers-everyday",
-        label: "Everyday Rotation",
-        href: "/shop/sneakers?sub=Adidas",
-        viewAllLabel: "View all Everyday Rotation",
-        tagline:
-          "Low-profile suede gum-sole classics & crisp leather daily staples.",
-        catalogPayload: { category: "Sneakers", subCategory: "Adidas" },
-        filter: (p) =>
-          p.category === "Sneakers" &&
-          (p.subCategory === "Adidas" || p.subCategory === "Classics"),
-      },
-      {
-        id: "sneakers-limited",
-        label: "Limited Edition",
-        href: "/shop/sneakers?sub=New%20Balance",
-        viewAllLabel: "View all Limited Edition",
-        tagline:
-          "Sculpted runner silhouettes & collector-grade suede colorways.",
-        catalogPayload: { category: "Sneakers", subCategory: "New Balance" },
-        filter: (p) =>
-          p.category === "Sneakers" &&
-          (p.subCategory === "New Balance" || isNewArrivalProduct(p)),
-      },
-      {
-        id: "sneakers-all",
-        label: "All Sneakers",
-        href: "/shop/sneakers",
-        viewAllLabel: "View all Sneakers",
-        tagline: "Complete 1:1 master-grade footwear rotation in EU 40–45.",
-        catalogPayload: { category: "Sneakers" },
-        filter: (p) => p.category === "Sneakers",
-      },
-    ],
-    featuredSpecs: [
-      {
-        id: "feat-sneakers-1",
-        eyebrow: "TERRACE SUEDE",
-        title: "Gum-Sole Classics",
-        subtitle:
-          "Brushed calfskin suede uppers with calibrated low-profile cupsoles.",
-        href: "/shop/sneakers?sub=Adidas",
-        filter: (p) => p.category === "Sneakers" && p.subCategory === "Adidas",
-      },
-      {
-        id: "feat-sneakers-2",
-        eyebrow: "SCULPTED RUNNERS",
-        title: "Next-Gen Rotation",
-        subtitle:
-          "Layered tonal mesh & suede runners built for all-day comfort.",
-        href: "/shop/sneakers?sub=New%20Balance",
-        filter: (p) =>
-          p.category === "Sneakers" && p.subCategory === "New Balance",
-      },
-    ],
-  },
-  {
-    id: "new-collection",
-    label: "New Collection",
-    href: "/shop",
-    shopAllLabel: "Shop All New Arrivals",
-    shopAllHref: "/shop",
-    subCategories: [
-      {
-        id: "new-drop-01",
-        label: "Drop 01 Releases",
-        href: "/shop",
-        viewAllLabel: "View all Drop 01",
+        id: "new-arrivals",
+        label: "New Arrivals",
+        href: "/shop?collection=new",
+        viewAllLabel: "View all New Arrivals",
         tagline: "Freshly landed Drop 01 sneakers, garments & matchday kits.",
-        catalogPayload: { category: "All" },
         filter: (p) => isNewArrivalProduct(p),
       },
       {
-        id: "new-footwear",
-        label: "New In Sneakers",
-        href: "/shop/sneakers",
-        viewAllLabel: "View all Sneakers",
-        tagline:
-          "Latest footwear silhouettes added to the DREEVV studio vault.",
-        catalogPayload: { category: "Sneakers" },
-        filter: (p) => p.category === "Sneakers" && isNewArrivalProduct(p),
+        id: "new-drop-01",
+        label: "Drop 01",
+        href: "/shop?collection=new&sort=newest",
+        viewAllLabel: "View all Drop 01",
+        tagline: "Signature Drop 01 silhouettes from the DREEVV studio vault.",
+        filter: (p) => isNewArrivalProduct(p) || p.category === "Sneakers",
       },
       {
-        id: "new-apparel",
-        label: "New In Apparel",
-        href: "/shop/garments",
-        viewAllLabel: "View all Garments",
-        tagline: "New-season boxy fleece, matte nylon track jackets & club kits.",
-        catalogPayload: { category: "Garments" },
-        filter: (p) =>
-          (p.category === "Garments" || p.category === "Jerseys") &&
-          isNewArrivalProduct(p),
+        id: "new-best-sellers",
+        label: "Best Sellers",
+        href: "/shop?sort=featured",
+        viewAllLabel: "View all Best Sellers",
+        tagline: "Most-requested studio staples cleared by 3-point QC.",
+        filter: (p) => p.rating >= 4.8,
       },
       {
-        id: "new-headwear",
-        label: "Headwear & Hardware",
-        href: "/shop/accessories",
-        viewAllLabel: "View all Accessories",
-        tagline:
-          "Newly released fitted caps, ballistic bags & quick-release belts.",
-        catalogPayload: { category: "Accessories" },
+        id: "new-unisex",
+        label: "Unisex Essentials",
+        href: "/shop?gender=unisex",
+        viewAllLabel: "View all Unisex Essentials",
+        tagline: "Heavyweight boxy fleece, drop-shoulder tees & everyday icons.",
+        filter: (p) => p.gender === "unisex",
+      },
+      {
+        id: "new-shop-fit",
+        label: "Shop The Fit",
+        href: "/#shop-the-fit",
+        viewAllLabel: "Explore Shop The Fit",
+        tagline: "Complete head-to-toe studio looks curated on one floor.",
         filter: (p) =>
-          (p.category === "Caps" || p.category === "Accessories") &&
-          isNewArrivalProduct(p),
+          p.category === "Garments" || p.category === "Sneakers",
       },
     ],
     featuredSpecs: [
       {
         id: "feat-new-1",
-        eyebrow: "DROP 01 • 2026",
-        title: "Latest Footwear Landings",
-        subtitle:
-          "Hand-inspected limited colorways ready for immediate dispatch.",
-        href: "/shop/sneakers",
-        filter: (p) => p.category === "Sneakers" && isNewArrivalProduct(p),
+        eyebrow: "DROP 01 · 2026",
+        title: "Latest Studio Landings",
+        subtitle: "Hand-inspected limited releases ready for immediate dispatch.",
+        href: "/shop?collection=new",
+        filter: (p) => isNewArrivalProduct(p),
       },
       {
         id: "feat-new-2",
-        eyebrow: "STUDIO EDITION",
+        eyebrow: "UNISEX ROTATION",
+        title: "480GSM Heavyweight Essentials",
+        subtitle: "Engineered boxy drape built for modern daily rotation.",
+        href: "/shop?gender=unisex",
+        filter: (p) => p.gender === "unisex" && p.category === "Garments",
+      },
+    ],
+  },
+  {
+    id: "men",
+    label: "Men",
+    href: "/shop?gender=men",
+    shopAllLabel: "Shop All Men",
+    shopAllHref: "/shop?gender=men",
+    subCategories: [
+      {
+        id: "men-all",
+        label: "All Men",
+        href: "/shop?gender=men",
+        viewAllLabel: "View all Men",
+        tagline: "Complete men's & unisex rotation across apparel, kits & sneakers.",
+        filter: (p) => p.gender === "men" || p.gender === "unisex",
+      },
+      {
+        id: "men-garments",
+        label: "Garments & Tees",
+        href: "/shop?gender=men&category=garments",
+        viewAllLabel: "View all Garments & Tees",
+        tagline: "280GSM drop-shoulder tees & structured studio garments.",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Garments",
+      },
+      {
+        id: "men-hoodies",
+        label: "Hoodies & Layers",
+        href: "/shop?gender=men&category=garments&sub=Hoodies",
+        viewAllLabel: "View all Hoodies & Layers",
+        tagline: "480GSM boxy hoodies & technical matte nylon outerwear.",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Garments" &&
+          (p.subCategory === "Hoodies" || p.subCategory === "Jackets"),
+      },
+      {
+        id: "men-jerseys",
+        label: "Jerseys",
+        href: "/shop?gender=men&category=jerseys",
+        viewAllLabel: "View all Jerseys",
+        tagline: "Player-issue club kits & archival terrace football jerseys.",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Jerseys",
+      },
+      {
+        id: "men-caps-acc",
+        label: "Caps & Accessories",
+        href: "/shop?gender=men&category=caps",
+        viewAllLabel: "View all Caps & Accessories",
+        tagline: "Structured 6-panel caps, fitteds, webbing belts & crew socks.",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          (p.category === "Caps" || p.category === "Accessories"),
+      },
+      {
+        id: "men-sneakers",
+        label: "Men's Sneakers",
+        href: "/shop?gender=men&category=sneakers",
+        viewAllLabel: "View all Men's Sneakers",
+        tagline: "Master-grade monochrome dunks, terrace suede & crisp leather.",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Sneakers",
+      },
+      {
+        id: "men-unisex",
+        label: "Unisex",
+        href: "/shop?gender=unisex",
+        viewAllLabel: "View all Unisex",
+        tagline: "Core unisex streetwear staples built for any rotation.",
+        filter: (p) => p.gender === "unisex",
+      },
+    ],
+    featuredSpecs: [
+      {
+        id: "feat-men-1",
+        eyebrow: "MEN'S ROTATION",
         title: "Technical Outerwear & Kits",
-        subtitle: "Matte nylon silhouettes & new-season player-issue jerseys.",
-        href: "/shop/garments",
-        filter: (p) => p.category === "Garments" && p.slug.includes("jacket"),
+        subtitle: "Matte nylon silhouettes & player-issue European club jerseys.",
+        href: "/shop?gender=men&category=jerseys",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Jerseys",
+      },
+      {
+        id: "feat-men-2",
+        eyebrow: "FOOTWEAR VAULT",
+        title: "Men's Master-Grade Sneakers",
+        subtitle: "3-point QC inspected court icons & gum-sole terrace classics.",
+        href: "/shop?gender=men&category=sneakers",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Sneakers",
+      },
+    ],
+  },
+  {
+    id: "women",
+    label: "Women",
+    href: "/shop?gender=women",
+    shopAllLabel: "Shop All Women",
+    shopAllHref: "/shop?gender=women",
+    subCategories: [
+      {
+        id: "women-all",
+        label: "All Women",
+        href: "/shop?gender=women",
+        viewAllLabel: "View all Women",
+        tagline: "Curated women's & unisex streetwear, sculpted runners & bags.",
+        filter: (p) => p.gender === "women" || p.gender === "unisex",
+      },
+      {
+        id: "women-tops",
+        label: "Tops & Tees",
+        href: "/shop?gender=women&category=garments",
+        viewAllLabel: "View all Tops & Tees",
+        tagline: "Drop-shoulder heavyweight tees & terrace club jerseys.",
+        filter: (p) =>
+          (p.gender === "women" || p.gender === "unisex") &&
+          (p.category === "Garments" || p.category === "Jerseys"),
+      },
+      {
+        id: "women-hoodies",
+        label: "Hoodies & Layers",
+        href: "/shop?gender=women&category=garments&sub=Hoodies",
+        viewAllLabel: "View all Hoodies & Layers",
+        tagline: "480GSM boxy fleece built for effortless oversized layering.",
+        filter: (p) =>
+          (p.gender === "women" || p.gender === "unisex") &&
+          p.category === "Garments" &&
+          p.subCategory === "Hoodies",
+      },
+      {
+        id: "women-bottoms",
+        label: "Bottoms",
+        href: "/shop?gender=women&category=garments&sub=Track%20Pants",
+        viewAllLabel: "View all Bottoms",
+        tagline: "Wide-leg architectural track pants & relaxed studio drape.",
+        filter: (p) =>
+          (p.gender === "women" || p.gender === "unisex") &&
+          p.subCategory === "Track Pants",
+      },
+      {
+        id: "women-bags",
+        label: "Bags & Accessories",
+        href: "/shop?gender=women&category=accessories",
+        viewAllLabel: "View all Bags & Accessories",
+        tagline: "Cordura crossbody bags, ribbed beanies & everyday hardware.",
+        filter: (p) =>
+          (p.gender === "women" || p.gender === "unisex") &&
+          (p.category === "Accessories" || p.category === "Caps"),
+      },
+      {
+        id: "women-sneakers",
+        label: "Women's Sneakers",
+        href: "/shop?gender=women&category=sneakers",
+        viewAllLabel: "View all Women's Sneakers",
+        tagline: "Sculpted 9060 runners, Grey Fog dunks & suede classics.",
+        filter: (p) =>
+          (p.gender === "women" || p.gender === "unisex") &&
+          p.category === "Sneakers",
+      },
+      {
+        id: "women-unisex",
+        label: "Unisex",
+        href: "/shop?gender=unisex",
+        viewAllLabel: "View all Unisex",
+        tagline: "Core unisex streetwear staples built for any rotation.",
+        filter: (p) => p.gender === "unisex",
+      },
+    ],
+    featuredSpecs: [
+      {
+        id: "feat-women-1",
+        eyebrow: "SCULPTED RUNNERS",
+        title: "Women's Footwear Edit",
+        subtitle: "Layered tonal mesh & suede silhouettes for daily comfort.",
+        href: "/shop?gender=women&category=sneakers",
+        filter: (p) =>
+          (p.gender === "women" || p.gender === "unisex") &&
+          p.category === "Sneakers",
+      },
+      {
+        id: "feat-women-2",
+        eyebrow: "STUDIO DRAPE",
+        title: "Wide-Leg & Carry Hardware",
+        subtitle: "Architectural track pants paired with Cordura crossbody bags.",
+        href: "/shop?gender=women&category=accessories",
+        filter: (p) =>
+          p.gender === "women" &&
+          (p.category === "Accessories" || p.category === "Garments"),
       },
     ],
   },
   {
     id: "sale",
     label: "Sale",
-    href: "/shop",
+    href: "/shop?sale=true",
     isAccent: true,
-    shopAllLabel: "Shop All Sale Items",
-    shopAllHref: "/shop",
+    shopAllLabel: "Shop All Sale",
+    shopAllHref: "/shop?sale=true",
     subCategories: [
       {
-        id: "sale-sneakers",
-        label: "Sneaker Markdowns",
-        href: "/shop/sneakers",
-        viewAllLabel: "View all Sneaker Deals",
-        tagline: "Up to 33% off master-grade sneakers while studio sizes last.",
-        catalogPayload: { category: "Sneakers" },
-        filter: (p) => p.category === "Sneakers" && isSaleProduct(p),
+        id: "sale-all",
+        label: "All Sale",
+        href: "/shop?sale=true",
+        viewAllLabel: "View all Sale",
+        tagline: "Up to 33% off archive sneakers, heavyweight fleece & kits.",
+        filter: (p) => isSaleProduct(p),
         preferSaleSort: true,
       },
       {
-        id: "sale-garments",
-        label: "Apparel Offers",
-        href: "/shop/garments",
-        viewAllLabel: "View all Garments",
-        tagline: "Special pricing on 480GSM boxy hoodies, tees & track pants.",
-        catalogPayload: { category: "Garments" },
-        filter: (p) => p.category === "Garments" && isSaleProduct(p),
-        preferSaleSort: true,
-      },
-      {
-        id: "sale-jerseys",
-        label: "Jersey Specials",
-        href: "/shop/jerseys",
-        viewAllLabel: "View all Jerseys",
-        tagline:
-          "Collector pricing on Real Madrid, Barcelona & Premier League kits.",
-        catalogPayload: { category: "Jerseys" },
-        filter: (p) => p.category === "Jerseys" && isSaleProduct(p),
-        preferSaleSort: true,
-      },
-      {
-        id: "sale-accessories",
-        label: "Caps & Essentials",
-        href: "/shop/accessories",
-        viewAllLabel: "View all Accessories",
-        tagline:
-          "Seasonal markdowns across headwear, bags & rotation care kits.",
-        catalogPayload: { category: "Accessories" },
+        id: "sale-men",
+        label: "Men's Sale",
+        href: "/shop?sale=true&gender=men",
+        viewAllLabel: "View all Men's Sale",
+        tagline: "Limited-time markdowns across men's & unisex rotation.",
         filter: (p) =>
-          (p.category === "Caps" || p.category === "Accessories") &&
-          isSaleProduct(p),
+          isSaleProduct(p) && (p.gender === "men" || p.gender === "unisex"),
+        preferSaleSort: true,
+      },
+      {
+        id: "sale-women",
+        label: "Women's Sale",
+        href: "/shop?sale=true&gender=women",
+        viewAllLabel: "View all Women's Sale",
+        tagline: "Special studio pricing on women's & unisex pieces.",
+        filter: (p) =>
+          isSaleProduct(p) && (p.gender === "women" || p.gender === "unisex"),
+        preferSaleSort: true,
+      },
+      {
+        id: "sale-sneakers",
+        label: "Sneakers Sale",
+        href: "/shop?sale=true&category=sneakers",
+        viewAllLabel: "View all Sneakers Sale",
+        tagline: "Up to 33% off master-grade sneakers while studio sizes last.",
+        filter: (p) => isSaleProduct(p) && p.category === "Sneakers",
         preferSaleSort: true,
       },
     ],
@@ -423,40 +470,34 @@ const TOP_NAV_ITEMS: readonly TopNavItem[] = [
         id: "feat-sale-1",
         eyebrow: "UP TO 33% OFF",
         title: "Archive Footwear Markdowns",
-        subtitle:
-          "Selected core sneakers at limited-time studio archive pricing.",
-        href: "/shop/sneakers",
-        filter: (p) =>
-          p.category === "Sneakers" && p.slug === "nike-dunk-low-retro-panda",
+        subtitle: "Selected core sneakers at limited-time studio archive pricing.",
+        href: "/shop?sale=true&category=sneakers",
+        filter: (p) => p.category === "Sneakers" && isSaleProduct(p),
       },
       {
         id: "feat-sale-2",
         eyebrow: "ROTATION VALUE",
         title: "Heavyweight Fits on Offer",
-        subtitle:
-          "Save on 480GSM fleece & matchday jerseys before restock reset.",
-        href: "/shop/garments",
-        filter: (p) =>
-          p.category === "Garments" && p.slug === "dreevv-480gsm-boxy-hoodie",
+        subtitle: "Save on 480GSM fleece & matchday jerseys before restock reset.",
+        href: "/shop?sale=true",
+        filter: (p) => p.category === "Garments" && isSaleProduct(p),
       },
     ],
   },
 ];
 
 function isNavItemRouteActive(item: TopNavItem, pathname: string): boolean {
-  if (item.id === "clothing") {
-    return (
-      pathname.startsWith("/shop/garments") ||
-      pathname.startsWith("/shop/jerseys") ||
-      pathname.startsWith("/shop/caps") ||
-      pathname.startsWith("/shop/accessories")
-    );
+  if (item.id === "new") {
+    return pathname === "/shop/new-collection";
   }
-  if (item.id === "sneakers") {
-    return pathname.startsWith("/shop/sneakers");
+  if (item.id === "men") {
+    return pathname === "/shop/men";
   }
-  if (item.id === "new-collection") {
-    return pathname === "/shop";
+  if (item.id === "women") {
+    return pathname === "/shop/women";
+  }
+  if (item.id === "sale") {
+    return pathname === "/shop/sale";
   }
   return false;
 }
@@ -566,7 +607,8 @@ export function Navbar() {
   const [isPastHero, setIsPastHero] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedMobileSection, setExpandedMobileSection] =
-    useState<NavMenuKey | null>("clothing");
+    useState<NavMenuKey | null>("new");
+  const [mobileSubId, setMobileSubId] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
@@ -1210,11 +1252,7 @@ export function Navbar() {
                   {/* LEFT COLUMN (4 Cols): Blush-White Editorial Directory + Large Condensed Subcategories */}
                   <div className="col-span-4 flex flex-col justify-between rounded-xl border border-[#E11D2E]/15 bg-[#FFF6F7] p-6">
                     <div>
-                      <p className="inline-flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.2em] text-[#E11D2E] uppercase">
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 rounded-full bg-[#E11D2E]"
-                        />
+                      <p className="inline-flex items-center font-mono text-[10px] font-bold tracking-[0.2em] text-[#E11D2E] uppercase">
                         <span>
                           {activeMenu.isAccent
                             ? "LIMITED ARCHIVE OFFERS"
@@ -1222,10 +1260,7 @@ export function Navbar() {
                         </span>
                       </p>
 
-                      <ul
-                        onMouseLeave={() => setHoveredSubId(null)}
-                        className="mt-4 flex flex-col gap-1"
-                      >
+                      <ul className="mt-4 flex flex-col gap-1">
                         {activeMenu.subCategories.map((sub, subIdx) => {
                           const isSubHovered = hoveredSubId === sub.id;
                           const isDimmed =
@@ -1737,11 +1772,12 @@ export function Navbar() {
                       >
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setMobileSubId(null);
                             setExpandedMobileSection((prev) =>
                               prev === section.id ? null : section.id
-                            )
-                          }
+                            );
+                          }}
                           aria-expanded={isExpanded}
                           className="flex w-full items-center justify-between py-3.5 text-left"
                         >
@@ -1762,63 +1798,200 @@ export function Navbar() {
                         </button>
 
                         <AnimatePresence initial={false}>
-                          {isExpanded && (
-                            <motion.div
-                              initial={
-                                prefersReducedMotion
-                                  ? { opacity: 0 }
-                                  : { height: 0, opacity: 0 }
-                              }
-                              animate={
-                                prefersReducedMotion
-                                  ? { opacity: 1 }
-                                  : { height: "auto", opacity: 1 }
-                              }
-                              exit={
-                                prefersReducedMotion
-                                  ? { opacity: 0 }
-                                  : { height: 0, opacity: 0 }
-                              }
-                              transition={{ duration: 0.24, ease: SLOT_EASE }}
-                              className="overflow-hidden"
-                            >
-                              <ul className="flex flex-col gap-1 pb-4 pl-1">
-                                {section.subCategories.map((sub) => (
-                                  <li key={sub.id}>
-                                    <Link
-                                      href={sub.href}
-                                      onClick={() =>
-                                        handleCatalogLinkActivation(
-                                          sub.catalogPayload
-                                        )
-                                      }
-                                      className="flex items-center justify-between rounded-sm py-2 pr-2 font-sans text-sm font-semibold text-white/90 transition-colors hover:text-white"
-                                    >
-                                      <span>{sub.label}</span>
-                                      <ArrowRight
-                                        className="h-3.5 w-3.5 opacity-70"
-                                        strokeWidth={2}
-                                      />
-                                    </Link>
-                                  </li>
-                                ))}
+                          {isExpanded && (() => {
+                            const activeMobileSub =
+                              section.subCategories.find(
+                                (s) => s.id === mobileSubId
+                              ) ?? null;
 
-                                <li className="mt-1.5 pt-1">
+                            const mobileSubProducts = activeMobileSub
+                              ? queryLiveProducts(
+                                  activeMobileSub.filter,
+                                  3,
+                                  Boolean(activeMobileSub.preferSaleSort)
+                                )
+                              : [];
+
+                            const mobileFeaturedCards = !activeMobileSub
+                              ? section.featuredSpecs.map((spec) => {
+                                  const match =
+                                    queryLiveProducts(
+                                      spec.filter,
+                                      1,
+                                      section.id === "sale"
+                                    )[0] ?? PRODUCTS[0];
+                                  return {
+                                    ...spec,
+                                    image: match?.colors[0]?.images[0] ?? "",
+                                  };
+                                })
+                              : [];
+
+                            const ctaHref = activeMobileSub
+                              ? activeMobileSub.href
+                              : section.shopAllHref;
+                            const ctaLabel = activeMobileSub
+                              ? activeMobileSub.viewAllLabel
+                              : section.shopAllLabel;
+
+                            return (
+                              <motion.div
+                                initial={
+                                  prefersReducedMotion
+                                    ? { opacity: 0 }
+                                    : { height: 0, opacity: 0 }
+                                }
+                                animate={
+                                  prefersReducedMotion
+                                    ? { opacity: 1 }
+                                    : { height: "auto", opacity: 1 }
+                                }
+                                exit={
+                                  prefersReducedMotion
+                                    ? { opacity: 0 }
+                                    : { height: 0, opacity: 0 }
+                                }
+                                transition={{ duration: 0.24, ease: SLOT_EASE }}
+                                className="overflow-hidden"
+                              >
+                                <div className="space-y-3.5 pb-4">
+                                  {/* Horizontally Scrollable Tappable Sub-Category Pills */}
+                                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setMobileSubId(null)}
+                                      className={`shrink-0 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.1em] uppercase transition-colors ${
+                                        mobileSubId === null
+                                          ? "bg-white text-[#C8102E]"
+                                          : "bg-white/15 text-white hover:bg-white/25"
+                                      }`}
+                                    >
+                                      Featured
+                                    </button>
+                                    {section.subCategories.map((sub) => {
+                                      const isSubActive =
+                                        mobileSubId === sub.id;
+                                      return (
+                                        <button
+                                          key={sub.id}
+                                          type="button"
+                                          onClick={() => setMobileSubId(sub.id)}
+                                          className={`shrink-0 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.1em] uppercase transition-colors ${
+                                            isSubActive
+                                              ? "bg-white text-[#C8102E]"
+                                              : "bg-white/15 text-white hover:bg-white/25"
+                                          }`}
+                                        >
+                                          {sub.label}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Tap-to-Preview Horizontal Swipeable Card Strip */}
+                                  <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1">
+                                    {activeMobileSub
+                                      ? mobileSubProducts.map((product) => {
+                                          const img =
+                                            product.colors[0]?.images[0] ?? "";
+                                          const onSale = Boolean(
+                                            product.discountLabel ||
+                                              (product.originalPrice &&
+                                                product.originalPrice >
+                                                  product.price)
+                                          );
+                                          return (
+                                            <Link
+                                              key={product.id}
+                                              href={`/product/${product.slug}`}
+                                              onClick={() =>
+                                                setIsMobileMenuOpen(false)
+                                              }
+                                              className="w-36 shrink-0 snap-start overflow-hidden rounded-lg bg-white text-[#0A0A0A] shadow-sm transition-transform active:scale-[0.98]"
+                                            >
+                                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-100">
+                                                {onSale && (
+                                                  <span className="absolute top-2 left-2 z-10 bg-[#E11D2E] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.1em] text-white uppercase">
+                                                    SALE
+                                                  </span>
+                                                )}
+                                                {img && (
+                                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                                  <img
+                                                    src={img}
+                                                    alt={product.name}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="h-full w-full object-cover object-center"
+                                                  />
+                                                )}
+                                              </div>
+                                              <div className="p-2">
+                                                <p className="line-clamp-1 font-sans text-xs font-semibold text-[#0A0A0A]">
+                                                  {product.name}
+                                                </p>
+                                                <p className="mt-0.5 font-mono text-[11px] font-bold text-[#E11D2E] tabular-nums">
+                                                  {formatPrice(product.price)}
+                                                </p>
+                                              </div>
+                                            </Link>
+                                          );
+                                        })
+                                      : mobileFeaturedCards.map((card) => (
+                                          <Link
+                                            key={card.id}
+                                            href={card.href}
+                                            onClick={() =>
+                                              setIsMobileMenuOpen(false)
+                                            }
+                                            className="relative flex h-44 w-56 shrink-0 snap-start flex-col justify-end overflow-hidden rounded-lg bg-[#0A0A0A] p-3 text-white shadow-sm transition-transform active:scale-[0.98]"
+                                          >
+                                            {card.image && (
+                                              /* eslint-disable-next-line @next/next/no-img-element */
+                                              <img
+                                                src={card.image}
+                                                alt={card.title}
+                                                loading="lazy"
+                                                decoding="async"
+                                                className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
+                                              />
+                                            )}
+                                            <div
+                                              aria-hidden="true"
+                                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"
+                                            />
+                                            <div className="relative z-10">
+                                              <span className="font-mono text-[9px] font-bold tracking-[0.14em] text-white/80 uppercase">
+                                                {card.eyebrow}
+                                              </span>
+                                              <p className="mt-0.5 line-clamp-1 font-display text-xl leading-none font-black uppercase">
+                                                {card.title}
+                                              </p>
+                                            </div>
+                                          </Link>
+                                        ))}
+                                  </div>
+
+                                  {/* Dynamic Full-Width CTA Button */}
                                   <Link
-                                    href={section.shopAllHref}
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-bold tracking-[0.12em] text-white uppercase"
+                                    href={ctaHref}
+                                    onClick={() =>
+                                      handleCatalogLinkActivation(
+                                        activeMobileSub?.catalogPayload
+                                      )
+                                    }
+                                    className="flex w-full items-center justify-between rounded-md bg-white/15 px-3.5 py-2.5 font-mono text-[11px] font-bold tracking-[0.12em] text-white uppercase transition-colors hover:bg-white hover:text-[#C8102E] active:scale-[0.98]"
                                   >
-                                    <span>{section.shopAllLabel}</span>
+                                    <span>{ctaLabel}</span>
                                     <ArrowRight
-                                      className="h-3 w-3"
+                                      className="h-3.5 w-3.5"
                                       strokeWidth={2}
                                     />
                                   </Link>
-                                </li>
-                              </ul>
-                            </motion.div>
-                          )}
+                                </div>
+                              </motion.div>
+                            );
+                          })()}
                         </AnimatePresence>
                       </motion.div>
                     );

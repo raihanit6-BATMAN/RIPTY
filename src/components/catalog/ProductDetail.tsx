@@ -1,1198 +1,965 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  AnimatePresence,
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-  type PanInfo,
-} from "framer-motion";
-import {
-  ArrowRight,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Heart,
-  Layers,
-  PackageCheck,
   Ruler,
   ShoppingBag,
   X,
   ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import { formatPrice, type StoreCategory } from "@/src/config/store";
 import type { Product } from "@/src/data/products";
-import { ProductCard } from "@/src/components/catalog/ProductCard";
 import { useCart } from "@/src/context/CartContext";
+import {
+  getDiscountPercent,
+  getSizeStock,
+  isNewArrivalProduct,
+} from "@/src/lib/catalog";
+import { EditorialProductCard } from "@/src/components/catalog/EditorialProductCard";
 
-type InfoTabKey = "details" | "materials" | "sizeAndFit" | "shippingAndReturns";
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-const INFO_TABS: readonly { id: InfoTabKey; label: string }[] = [
-  { id: "details", label: "Details" },
-  { id: "materials", label: "Materials" },
-  { id: "sizeAndFit", label: "Size & Fit" },
-  { id: "shippingAndReturns", label: "Shipping & Returns" },
-];
-
-function SizeGuideTable({ category }: { category: StoreCategory }) {
-  if (category === "Sneakers") {
-    const rows = [
-      { eu: "40", uk: "6.5", us: "7", cm: "25.0 cm" },
-      { eu: "41", uk: "7.5", us: "8", cm: "26.0 cm" },
-      { eu: "42", uk: "8", us: "8.5", cm: "26.5 cm" },
-      { eu: "43", uk: "9", us: "9.5", cm: "27.5 cm" },
-      { eu: "44", uk: "9.5", us: "10", cm: "28.0 cm" },
-      { eu: "45", uk: "10.5", us: "11", cm: "29.0 cm" },
-    ];
-    return (
-      <table className="w-full border-collapse text-left font-sans text-sm">
-        <thead>
-          <tr className="border-b border-[#E5E5E5] bg-[#F4F4F4] text-xs font-bold uppercase">
-            <th className="px-4 py-3">EU</th>
-            <th className="px-4 py-3">US</th>
-            <th className="px-4 py-3">UK</th>
-            <th className="px-4 py-3">Foot Length</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.eu} className="border-b border-[#E5E5E5]">
-              <td className="px-4 py-3 font-semibold">{r.eu}</td>
-              <td className="px-4 py-3 text-[#555555]">{r.us}</td>
-              <td className="px-4 py-3 text-[#555555]">{r.uk}</td>
-              <td className="px-4 py-3 text-[#555555]">{r.cm}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    );
-  }
-
-  if (category === "Garments") {
-    const rows = [
-      { size: "S", chest: '42"', length: '27"', shoulder: '20.5"' },
-      { size: "M", chest: '44"', length: '28"', shoulder: '21.5"' },
-      { size: "L", chest: '46"', length: '29"', shoulder: '22.5"' },
-      { size: "XL", chest: '48"', length: '30"', shoulder: '23.5"' },
-      { size: "XXL", chest: '50"', length: '31"', shoulder: '24.5"' },
-    ];
-    return (
-      <table className="w-full border-collapse text-left font-sans text-sm">
-        <thead>
-          <tr className="border-b border-[#E5E5E5] bg-[#F4F4F4] text-xs font-bold uppercase">
-            <th className="px-4 py-3">Size</th>
-            <th className="px-4 py-3">Chest</th>
-            <th className="px-4 py-3">Body Length</th>
-            <th className="px-4 py-3">Shoulder</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.size} className="border-b border-[#E5E5E5]">
-              <td className="px-4 py-3 font-semibold">{r.size}</td>
-              <td className="px-4 py-3 text-[#555555]">{r.chest}</td>
-              <td className="px-4 py-3 text-[#555555]">{r.length}</td>
-              <td className="px-4 py-3 text-[#555555]">{r.shoulder}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    );
-  }
-
-  return (
-    <table className="w-full border-collapse text-left font-sans text-sm">
-      <thead>
-        <tr className="border-b border-[#E5E5E5] bg-[#F4F4F4] text-xs font-bold uppercase">
-          <th className="px-4 py-3">Size</th>
-          <th className="px-4 py-3">Fit Range</th>
-          <th className="px-4 py-3">Adjustment</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr className="border-b border-[#E5E5E5]">
-          <td className="px-4 py-3 font-semibold">One Size</td>
-          <td className="px-4 py-3 text-[#555555]">55 cm – 60.5 cm</td>
-          <td className="px-4 py-3 text-[#555555]">Adjustable / Stretch Fit</td>
-        </tr>
-      </tbody>
-    </table>
-  );
-}
-
-interface LightboxModalProps {
-  productName: string;
-  galleryImages: string[];
-  activeImageIdx: number;
-  activeImageSrc: string;
-  isMagnified: boolean;
-  origin: { x: number; y: number };
-  onClose: () => void;
-  onToggleMagnify: () => void;
-  onMouseMove: (e: ReactMouseEvent<HTMLDivElement>) => void;
-  onPrev: () => void;
-  onNext: () => void;
-}
-
-function LightboxModal({
-  productName,
-  galleryImages,
-  activeImageIdx,
-  activeImageSrc,
-  isMagnified,
-  origin,
-  onClose,
-  onToggleMagnify,
-  onMouseMove,
-  onPrev,
-  onNext,
-}: LightboxModalProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const dragY = useMotionValue(0);
-  const backdropOpacity = useTransform(dragY, [0, 300], [1, 0.25]);
-  const panelScale = useTransform(dragY, [0, 300], [1, 0.94]);
-
-  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.y > 110 || info.velocity.y > 450) {
-      onClose();
-    } else {
-      animate(dragY, 0, {
-        type: "spring",
-        stiffness: 420,
-        damping: 34,
-        velocity: info.velocity.y,
-      });
-    }
-  };
-
-  return (
-    <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Product image zoom viewer"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-50 bg-[#FFFFFF]/95"
-      style={{ opacity: backdropOpacity }}
-    >
-      <motion.div
-        drag={!isMagnified && !shouldReduceMotion ? "y" : false}
-        dragConstraints={{ top: 0 }}
-        dragElastic={{ top: 0, bottom: 0.45 }}
-        dragMomentum={false}
-        onDragEnd={handleDragEnd}
-        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.98 }}
-        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 40, scale: 0.97 }}
-        transition={
-          shouldReduceMotion
-            ? { duration: 0.16 }
-            : { type: "spring", bounce: 0, duration: 0.34 }
-        }
-        style={{
-          y: dragY,
-          scale: panelScale,
-          touchAction: isMagnified ? "auto" : "pan-x",
-        }}
-        className="flex h-[100dvh] flex-col bg-[#FFFFFF] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
-      >
-        {/* Mobile Swipe-Down Handle */}
-        <div className="flex justify-center pt-2 pb-1 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-[#D4D4D4]" />
-        </div>
-
-        {/* Lightbox Top Bar */}
-        <div className="flex items-center justify-between border-b border-[#E5E5E5] px-4 py-3 sm:px-6 sm:py-4">
-          <span className="truncate pr-3 font-mono text-xs font-medium text-[#555555] tabular-nums">
-            {activeImageIdx + 1} / {galleryImages.length} — {productName}
-          </span>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={onToggleMagnify}
-              aria-label={isMagnified ? "Zoom out" : "Zoom in"}
-              className="flex h-10 items-center gap-1.5 border border-[#E5E5E5] bg-[#FFFFFF] px-3.5 font-sans text-xs font-semibold text-[#111111] transition-transform duration-150 hover:border-[#111111] active:scale-[0.97]"
-            >
-              {isMagnified ? (
-                <>
-                  <ZoomOut className="h-4 w-4" strokeWidth={1.8} />
-                  <span>1x</span>
-                </>
-              ) : (
-                <>
-                  <ZoomIn className="h-4 w-4" strokeWidth={1.8} />
-                  <span>2x Zoom</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close zoom viewer"
-              className="flex h-10 w-10 items-center justify-center border border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] transition-transform duration-150 hover:border-[#111111] active:scale-[0.95]"
-            >
-              <X className="h-5 w-5" strokeWidth={1.8} />
-            </button>
-          </div>
-        </div>
-
-        {/* Lightbox Main Stage */}
-        <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#F4F4F4] p-4 sm:p-8">
-          {galleryImages.length > 1 && (
-            <button
-              type="button"
-              onClick={onPrev}
-              aria-label="Previous image"
-              className="absolute left-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] transition-transform duration-150 hover:border-[#111111] active:scale-[0.93] sm:left-8"
-            >
-              <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
-            </button>
-          )}
-
-          <div
-            onMouseMove={onMouseMove}
-            onClick={onToggleMagnify}
-            className={`relative flex h-full max-h-[78dvh] w-full max-w-4xl items-center justify-center overflow-hidden ${
-              isMagnified ? "cursor-zoom-out" : "cursor-zoom-in"
-            }`}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={activeImageSrc}
-              alt={productName}
-              draggable={false}
-              style={{
-                transformOrigin: `${origin.x}% ${origin.y}%`,
-              }}
-              className={`max-h-full max-w-full object-contain transition-transform duration-200 ease-out select-none ${
-                isMagnified ? "scale-[2]" : "scale-100"
-              }`}
-            />
-          </div>
-
-          {galleryImages.length > 1 && (
-            <button
-              type="button"
-              onClick={onNext}
-              aria-label="Next image"
-              className="absolute right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] transition-transform duration-150 hover:border-[#111111] active:scale-[0.93] sm:right-8"
-            >
-              <ChevronRight className="h-5 w-5" strokeWidth={1.8} />
-            </button>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
-interface SizeGuideSheetProps {
+interface SizeGuideModalProps {
   category: StoreCategory;
   onClose: () => void;
 }
 
-function SizeGuideSheet({ category, onClose }: SizeGuideSheetProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const dragY = useMotionValue(0);
-  const backdropOpacity = useTransform(dragY, [0, 280], [1, 0]);
+function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const [unit, setUnit] = useState<"in" | "cm">("in");
 
-  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.y > 90 || info.velocity.y > 450) {
-      onClose();
-    } else {
-      animate(dragY, 0, {
-        type: "spring",
-        stiffness: 420,
-        damping: 32,
-        velocity: info.velocity.y,
-      });
-    }
-  };
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const isFootwear = category === "Sneakers";
+
+  const sneakerRows = [
+    { eu: "40", us: "7", uk: "6.5", cm: 25.0 },
+    { eu: "41", us: "8", uk: "7.5", cm: 26.0 },
+    { eu: "42", us: "8.5", uk: "8", cm: 26.5 },
+    { eu: "43", us: "9.5", uk: "9", cm: 27.5 },
+    { eu: "44", us: "10", uk: "9.5", cm: 28.0 },
+    { eu: "45", us: "11", uk: "10.5", cm: 29.0 },
+  ];
+
+  const apparelRows = [
+    { size: "S", chestIn: 42, lengthIn: 27, shoulderIn: 20.5 },
+    { size: "M", chestIn: 44, lengthIn: 28, shoulderIn: 21.5 },
+    { size: "L", chestIn: 46, lengthIn: 29, shoulderIn: 22.5 },
+    { size: "XL", chestIn: 48, lengthIn: 30, shoulderIn: 23.5 },
+    { size: "XXL", chestIn: 50, lengthIn: 31, shoulderIn: 24.5 },
+  ];
+
+  const fmtMeasure = (inches: number) =>
+    unit === "in" ? `${inches}"` : `${(inches * 2.54).toFixed(1)} cm`;
+
+  const fmtFoot = (cm: number) =>
+    unit === "cm" ? `${cm.toFixed(1)} cm` : `${(cm / 2.54).toFixed(1)}"`;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="size-guide-title"
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+      aria-label="Size Guide"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        style={{ opacity: backdropOpacity }}
         onClick={onClose}
-        className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+        aria-hidden="true"
+        className="fixed inset-0 bg-black/55 backdrop-blur-xs"
       />
 
       <motion.div
-        drag={!shouldReduceMotion ? "y" : false}
-        dragConstraints={{ top: 0 }}
-        dragElastic={{ top: 0.05, bottom: 0.4 }}
-        dragMomentum={false}
-        onDragEnd={handleDragEnd}
-        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 64 }}
-        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 80 }}
-        transition={
-          shouldReduceMotion
-            ? { duration: 0.16 }
-            : { type: "spring", bounce: 0, duration: 0.36 }
-        }
-        style={{ y: dragY, touchAction: "pan-x" }}
-        onClick={(e) => e.stopPropagation()}
-        className="relative z-10 max-h-[86dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-[#111111] bg-[#FFFFFF] px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:rounded-none sm:border sm:p-8"
+        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+        transition={{ duration: 0.24, ease: EASE_OUT }}
+        className="relative z-10 w-full max-w-lg overflow-hidden bg-[#FFFFFF] text-[#0A0A0A] shadow-2xl"
       >
-        {/* Mobile Drag Pill */}
-        <div className="mb-3 flex justify-center sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-[#D4D4D4]" />
-        </div>
-
-        <div className="mb-6 flex items-center justify-between border-b border-[#E5E5E5] pb-4">
-          <div>
-            <p className="font-mono text-[11px] text-[#666666] uppercase">
-              DREEVV FIT REFERENCE
-            </p>
-            <h3
-              id="size-guide-title"
-              className="mt-1 font-display text-xl font-bold text-[#111111] uppercase"
-            >
-              {category} Size Guide
-            </h3>
+        <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Ruler className="h-4 w-4 text-[#E11D2E]" strokeWidth={2} />
+            <h2 className="font-display text-2xl leading-none font-black tracking-[0.02em] uppercase">
+              SIZE GUIDE
+            </h2>
           </div>
 
+          <div className="flex items-center gap-2">
+            {/* Inches / CM Toggle */}
+            <div className="inline-flex border border-neutral-300 bg-neutral-50 p-0.5">
+              <button
+                type="button"
+                onClick={() => setUnit("in")}
+                className={`px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition-colors ${
+                  unit === "in"
+                    ? "bg-[#0A0A0A] text-white"
+                    : "text-neutral-600 hover:text-[#0A0A0A]"
+                }`}
+              >
+                IN
+              </button>
+              <button
+                type="button"
+                onClick={() => setUnit("cm")}
+                className={`px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition-colors ${
+                  unit === "cm"
+                    ? "bg-[#0A0A0A] text-white"
+                    : "text-neutral-600 hover:text-[#0A0A0A]"
+                }`}
+              >
+                CM
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close size guide"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-[#0A0A0A]"
+            >
+              <X className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+
+        <div className="max-h-[70dvh] overflow-x-auto overflow-y-auto p-5">
+          {isFootwear ? (
+            <table className="w-full border-collapse text-left font-mono text-xs">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+                  <th className="px-3 py-2.5">EU</th>
+                  <th className="px-3 py-2.5">US</th>
+                  <th className="px-3 py-2.5">UK</th>
+                  <th className="px-3 py-2.5">Foot Length</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sneakerRows.map((row) => (
+                  <tr
+                    key={row.eu}
+                    className="border-b border-neutral-100 tabular-nums"
+                  >
+                    <td className="px-3 py-2.5 font-bold text-[#0A0A0A]">
+                      {row.eu}
+                    </td>
+                    <td className="px-3 py-2.5 text-neutral-600">{row.us}</td>
+                    <td className="px-3 py-2.5 text-neutral-600">{row.uk}</td>
+                    <td className="px-3 py-2.5 text-neutral-600">
+                      {fmtFoot(row.cm)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full border-collapse text-left font-mono text-xs">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+                  <th className="px-3 py-2.5">Size</th>
+                  <th className="px-3 py-2.5">Chest</th>
+                  <th className="px-3 py-2.5">Length</th>
+                  <th className="px-3 py-2.5">Shoulder</th>
+                </tr>
+              </thead>
+              <tbody>
+                {apparelRows.map((row) => (
+                  <tr
+                    key={row.size}
+                    className="border-b border-neutral-100 tabular-nums"
+                  >
+                    <td className="px-3 py-2.5 font-bold text-[#0A0A0A]">
+                      {row.size}
+                    </td>
+                    <td className="px-3 py-2.5 text-neutral-600">
+                      {fmtMeasure(row.chestIn)}
+                    </td>
+                    <td className="px-3 py-2.5 text-neutral-600">
+                      {fmtMeasure(row.lengthIn)}
+                    </td>
+                    <td className="px-3 py-2.5 text-neutral-600">
+                      {fmtMeasure(row.shoulderIn)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <p className="mt-4 font-sans text-xs leading-relaxed text-neutral-500">
+            {isFootwear
+              ? "Standard EU calibration. Between sizes? We recommend sizing up for relaxed daily comfort."
+              : "Relaxed studio boxy drape. Measurements are taken flat and may vary by ±0.5 inch."}
+          </p>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+interface LightboxModalProps {
+  images: string[];
+  activeIdx: number;
+  productName: string;
+  onSelect: (idx: number) => void;
+  onClose: () => void;
+}
+
+function ImageLightboxModal({
+  images,
+  activeIdx,
+  productName,
+  onSelect,
+  onClose,
+}: LightboxModalProps) {
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") onSelect((activeIdx + 1) % images.length);
+      if (e.key === "ArrowLeft")
+        onSelect((activeIdx - 1 + images.length) % images.length);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [activeIdx, images.length, onClose, onSelect]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${productName} image zoom`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close zoom preview"
+        className="absolute top-5 right-5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white hover:text-[#0A0A0A]"
+      >
+        <X className="h-5 w-5" strokeWidth={2} />
+      </button>
+
+      {images.length > 1 && (
+        <>
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close size guide"
-            className="flex h-9 w-9 items-center justify-center border border-[#E5E5E5] text-[#111111] transition-transform duration-150 hover:border-[#111111] active:scale-[0.94]"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect((activeIdx - 1 + images.length) % images.length);
+            }}
+            aria-label="Previous image"
+            className="absolute left-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white hover:text-[#0A0A0A]"
           >
-            <X className="h-4 w-4" strokeWidth={1.8} />
+            <ChevronLeft className="h-5 w-5" strokeWidth={2} />
           </button>
-        </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect((activeIdx + 1) % images.length);
+            }}
+            aria-label="Next image"
+            className="absolute right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white hover:text-[#0A0A0A]"
+          >
+            <ChevronRight className="h-5 w-5" strokeWidth={2} />
+          </button>
+        </>
+      )}
 
-        <div className="overflow-x-auto">
-          <SizeGuideTable category={category} />
-        </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={images[activeIdx]}
+        alt={`${productName} — angle ${activeIdx + 1}`}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[88dvh] max-w-[92vw] object-contain"
+      />
 
-        <p className="mt-4 font-sans text-xs leading-relaxed text-[#666666]">
-          Between sizes? Need a quick exchange? Every Dreevv order includes a
-          7-day unworn size swap guarantee.
-        </p>
-      </motion.div>
+      <span className="absolute bottom-5 font-mono text-xs font-bold tracking-[0.16em] text-white/80 tabular-nums">
+        {String(activeIdx + 1).padStart(2, "0")} /{" "}
+        {String(images.length).padStart(2, "0")}
+      </span>
     </div>
   );
 }
 
 interface ProductDetailProps {
   product: Product;
-  similarProducts: Product[];
+  similarProducts?: Product[];
   relatedProducts: Product[];
 }
 
 export function ProductDetail({
   product,
-  similarProducts,
   relatedProducts,
 }: ProductDetailProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotion();
   const { addToCart, isWishlisted, toggleWishlist } = useCart();
 
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
-  // Pre-select only for single-size products ("One Size"); multi-size items validate on Add to Cart
-  const [selectedSize, setSelectedSize] = useState<string>(
-    product.sizes.length === 1 ? (product.sizes[0] ?? "") : ""
+  const [mobileSlideIdx, setMobileSlideIdx] = useState(0);
+  const [selectedSize, setSelectedSize] = useState<string | null>(
+    product.sizes.length === 1 ? product.sizes[0] : null
   );
   const [sizeError, setSizeError] = useState(false);
-  const [sizeShakeKey, setSizeShakeKey] = useState(0);
-  const [activeTab, setActiveTab] = useState<InfoTabKey>("details");
-
-  // Hover Zoom State
-  const [isHoverZoomed, setIsHoverZoomed] = useState(false);
-  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
-
-  // Lightbox Modal & Size Guide Modal State
-  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-  const [isLightboxMagnified, setIsLightboxMagnified] = useState(false);
-  const [lightboxOrigin, setLightboxOrigin] = useState({ x: 50, y: 50 });
+  const [addedFeedback, setAddedFeedback] = useState(false);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [openAccordion, setOpenAccordion] = useState<
+    "description" | "materials" | "delivery" | null
+  >("description");
+  const [showMobileStickyBar, setShowMobileStickyBar] = useState(false);
 
-  // Added to Cart feedback
-  const [isAddedFeedback, setIsAddedFeedback] = useState(false);
-  const addedTimerRef = useRef<number | null>(null);
-  const didSwipeRef = useRef(false);
-  const thumbRailRef = useRef<HTMLDivElement>(null);
+  const primaryCtaRef = useRef<HTMLDivElement>(null);
+  const sizeSectionRef = useRef<HTMLDivElement>(null);
+  const mobileCarouselRef = useRef<HTMLDivElement>(null);
 
   const activeColor = product.colors[selectedColorIdx] ?? product.colors[0];
-  const galleryImages = activeColor?.images ?? [];
-  const activeImageSrc = galleryImages[activeImageIdx] ?? galleryImages[0] ?? "";
+  const images = useMemo(
+    () => (activeColor?.images ?? []).filter(Boolean),
+    [activeColor]
+  );
+
+  const sizeStockMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const sz of product.sizes) {
+      map[sz] = getSizeStock(product, sz);
+    }
+    return map;
+  }, [product]);
+
+  const totalStock = useMemo(
+    () => Object.values(sizeStockMap).reduce((sum, n) => sum + n, 0),
+    [sizeStockMap]
+  );
+  const isSoldOut = totalStock <= 0;
+  const selectedSizeStock = selectedSize ? (sizeStockMap[selectedSize] ?? 0) : 0;
+
+  const discountPct = getDiscountPercent(product);
+  const isNew = isNewArrivalProduct(product);
   const wishlisted = isWishlisted(product.id);
 
+  // Observe primary CTA to toggle slim glassy mobile sticky bottom bar
   useEffect(() => {
-    return () => {
-      if (addedTimerRef.current) {
-        window.clearTimeout(addedTimerRef.current);
-      }
-    };
+    const el = primaryCtaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowMobileStickyBar(!entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  // Keyboard navigation for Lightbox & Size Guide modals
-  useEffect(() => {
-    if (!isLightboxOpen && !isSizeGuideOpen) return;
-
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsLightboxOpen(false);
-        setIsLightboxMagnified(false);
-        setIsSizeGuideOpen(false);
-      } else if (isLightboxOpen && e.key === "ArrowRight") {
-        setIsLightboxMagnified(false);
-        setActiveImageIdx((prev) => (prev + 1) % galleryImages.length);
-      } else if (isLightboxOpen && e.key === "ArrowLeft") {
-        setIsLightboxMagnified(false);
-        setActiveImageIdx(
-          (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
-        );
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isLightboxOpen, isSizeGuideOpen, galleryImages.length]);
-
-  const handleMainImageMouseEnter = () => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(hover: hover) and (pointer: fine)").matches
-    ) {
-      setIsHoverZoomed(true);
-    }
+  const handleMobileCarouselScroll = () => {
+    const container = mobileCarouselRef.current;
+    if (!container || container.clientWidth === 0) return;
+    const idx = Math.round(container.scrollLeft / container.clientWidth);
+    setMobileSlideIdx(Math.max(0, Math.min(images.length - 1, idx)));
   };
 
-  const handleMainImageMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (!isHoverZoomed) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setZoomOrigin({
-      x: Math.max(0, Math.min(100, x)),
-      y: Math.max(0, Math.min(100, y)),
-    });
-  };
-
-  const handleLightboxMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (!isLightboxMagnified) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setLightboxOrigin({
-      x: Math.max(0, Math.min(100, x)),
-      y: Math.max(0, Math.min(100, y)),
-    });
-  };
-
-  const handleNextThumbnail = () => {
-    const nextIdx = (activeImageIdx + 1) % galleryImages.length;
-    setActiveImageIdx(nextIdx);
-    if (thumbRailRef.current) {
-      thumbRailRef.current.scrollBy({ top: 88, behavior: "smooth" });
-    }
-  };
-
-  const handleGalleryDragEnd = (
-    _: MouseEvent | TouchEvent | PointerEvent,
-    info: PanInfo
-  ) => {
-    if (galleryImages.length <= 1) return;
-    if (info.offset.x < -45 || info.velocity.x < -300) {
-      setActiveImageIdx((prev) => (prev + 1) % galleryImages.length);
-    } else if (info.offset.x > 45 || info.velocity.x > 300) {
-      setActiveImageIdx(
-        (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
-      );
-    }
-    window.setTimeout(() => {
-      didSwipeRef.current = false;
-    }, 80);
-  };
-
-  const handleAddToCart = () => {
+  const handleAddToBag = () => {
+    if (isSoldOut) return;
     if (!selectedSize) {
       setSizeError(true);
-      setSizeShakeKey((prev) => prev + 1);
+      sizeSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
       return;
     }
 
-    setSizeError(false);
     addToCart({
       name: product.name,
       size: selectedSize,
       price: product.price,
       colorName: activeColor?.name,
-      image: activeImageSrc,
+      image: images[0],
     });
-    setIsAddedFeedback(true);
-    if (addedTimerRef.current) {
-      window.clearTimeout(addedTimerRef.current);
-    }
-    addedTimerRef.current = window.setTimeout(() => {
-      setIsAddedFeedback(false);
-    }, 1500);
+
+    setSizeError(false);
+    setAddedFeedback(true);
+    window.setTimeout(() => setAddedFeedback(false), 1600);
   };
 
-  const renderTabIcon = (tab: InfoTabKey) => {
-    switch (tab) {
-      case "details":
-        return <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" strokeWidth={2} />;
-      case "materials":
-        return <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" strokeWidth={1.8} />;
-      case "sizeAndFit":
-        return <Ruler className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" strokeWidth={1.8} />;
-      case "shippingAndReturns":
-        return <PackageCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" strokeWidth={1.8} />;
-    }
-  };
+  const statusPill = isSoldOut
+    ? { label: "SOLD OUT", className: "bg-[#0A0A0A]/85 text-white" }
+    : discountPct
+      ? { label: `SALE -${discountPct}%`, className: "bg-[#E11D2E] text-white" }
+      : isNew
+        ? { label: "NEW", className: "bg-[#0A0A0A] text-white" }
+        : null;
 
-  const getActiveTabContent = () => {
-    switch (activeTab) {
-      case "details":
-        return {
-          lead: product.tabs.details.summary,
-          bullets: product.tabs.details.highlights,
-        };
-      case "materials":
-        return {
-          lead: "Selected for durability, structure, and tactile comfort across repeated daily wear.",
-          bullets: product.tabs.materials,
-        };
-      case "sizeAndFit":
-        return {
-          lead: "Calibrated proportions designed for clean modern streetwear styling without guesswork.",
-          bullets: product.tabs.sizeAndFit,
-        };
-      case "shippingAndReturns":
-        return {
-          lead: "Every item passes our 3-point quality inspection prior to careful dispatch.",
-          bullets: product.tabs.shippingAndReturns,
-        };
-    }
-  };
+  const genderLabel =
+    product.gender === "men"
+      ? "MEN"
+      : product.gender === "women"
+        ? "WOMEN"
+        : "UNISEX";
 
-  const tabContent = getActiveTabContent();
+  const accordionItems: readonly {
+    id: "description" | "materials" | "delivery";
+    title: string;
+    content: React.ReactNode;
+  }[] = [
+    {
+      id: "description",
+      title: "Description & Fit",
+      content: (
+        <div className="space-y-2.5 font-sans text-sm leading-relaxed text-neutral-600">
+          <p>{product.tabs.details.summary || product.shortDescription}</p>
+          {product.tabs.details.highlights.length > 0 && (
+            <ul className="list-disc space-y-1 pl-4 text-xs text-neutral-600">
+              {product.tabs.details.highlights.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+          {product.tabs.sizeAndFit.length > 0 && (
+            <p className="pt-1 text-xs font-medium text-[#0A0A0A]">
+              Fit Note: {product.tabs.sizeAndFit[0]}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "materials",
+      title: "Materials & Care",
+      content: (
+        <ul className="list-disc space-y-1.5 pl-4 font-sans text-xs leading-relaxed text-neutral-600">
+          {product.tabs.materials.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ),
+    },
+    {
+      id: "delivery",
+      title: "Delivery & Exchange",
+      content: (
+        <ul className="list-disc space-y-1.5 pl-4 font-sans text-xs leading-relaxed text-neutral-600">
+          <li>Inside Dhaka: 24-hour express courier delivery.</li>
+          <li>Nationwide Bangladesh: 48–72 hours via tracked courier.</li>
+          <li>
+            7-day easy size exchange at our Dhaka studio showroom or via courier.
+          </li>
+        </ul>
+      ),
+    },
+  ];
 
   return (
-    <div className="w-full overflow-x-clip bg-[#FFFFFF] pb-[env(safe-area-inset-bottom,0px)] text-[#111111]">
-      {/* Breadcrumb Bar */}
-      <div className="border-b border-[#E5E5E5] bg-[#FFFFFF]">
-        <div className="mx-auto flex w-full max-w-[1680px] min-w-0 items-center gap-2 px-4 py-3.5 font-sans text-xs text-[#666666] md:px-8">
-          <Link href="/" className="shrink-0 hover:text-[#111111] hover:underline">
-            Home
-          </Link>
-          <span className="shrink-0">/</span>
-          <Link
-            href={`/shop/${product.category.toLowerCase()}`}
-            className="shrink-0 hover:text-[#111111] hover:underline"
-          >
-            {product.category}
-          </Link>
-          <span className="shrink-0">/</span>
-          <span className="min-w-0 truncate font-medium text-[#111111]">
-            {product.name}
-          </span>
-        </div>
-      </div>
+    <div className="w-full overflow-x-clip bg-[#FFFFFF] pb-24 text-[#0A0A0A]">
+      <div className="mx-auto w-full max-w-[1680px] px-0 sm:px-6 md:px-10 lg:pt-6">
+        {/* Main Editorial Split Layout */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-12">
+          {/* LEFT COLUMN: Editorial Multi-Angle Gallery */}
+          <div className="lg:col-span-7">
+            {/* Mobile Full-Bleed Swipe Carousel (< lg) */}
+            <div className="relative lg:hidden">
+              {statusPill && (
+                <span
+                  className={`pointer-events-none absolute top-3 left-3 z-20 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.12em] uppercase ${statusPill.className}`}
+                >
+                  {statusPill.label}
+                </span>
+              )}
 
-      {/* ================= TOP SPLIT LAYOUT ================= */}
-      <div className="mx-auto w-full max-w-[1680px] px-4 pt-6 pb-16 md:px-8 md:pt-10 md:pb-20">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
-          {/* LEFT GALLERY AREA (7 Columns on Desktop) */}
-          <div className="flex flex-col-reverse gap-4 sm:flex-row lg:col-span-7">
-            {/* Far-Left Vertical Thumbnail Column (Desktop/Tablet) + Mobile Horizontal Strip */}
-            <div className="flex flex-row items-center gap-2.5 sm:w-20 sm:shrink-0 sm:flex-col">
               <div
-                ref={thumbRailRef}
-                className="flex flex-row gap-2.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] sm:max-h-[420px] sm:flex-col sm:overflow-y-auto [&::-webkit-scrollbar]:hidden"
+                ref={mobileCarouselRef}
+                onScroll={handleMobileCarouselScroll}
+                className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
               >
-                {galleryImages.map((imgSrc, idx) => {
-                  const isActive = idx === activeImageIdx;
-                  return (
-                    <button
-                      key={`${activeColor?.name}-${idx}`}
-                      type="button"
-                      onClick={() => setActiveImageIdx(idx)}
-                      aria-label={`View product angle ${idx + 1}`}
-                      aria-current={isActive ? "true" : undefined}
-                      className={`relative h-18 w-18 shrink-0 overflow-hidden rounded-md bg-[#F4F4F4] transition-[border-color,opacity,transform] duration-150 active:scale-[0.95] sm:h-20 sm:w-20 ${
-                        isActive
-                          ? "border-2 border-[#111111]"
-                          : "border border-[#E5E5E5] opacity-75 hover:border-[#999999] hover:opacity-100"
+                {images.map((src, idx) => (
+                  <div
+                    key={`${src}-${idx}`}
+                    className="relative aspect-[3/4] w-full shrink-0 snap-center bg-[#F5F5F5]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`${product.name} — view ${idx + 1}`}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                      className={`h-full w-full object-cover object-center ${
+                        isSoldOut ? "opacity-70 grayscale" : ""
                       }`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={imgSrc}
-                        alt=""
-                        className="h-full w-full object-cover object-center"
-                      />
-                    </button>
-                  );
-                })}
+                    />
+                  </div>
+                ))}
               </div>
 
-              {/* Circular Down-Arrow Scroll / Next Angle Button */}
-              {galleryImages.length > 3 && (
-                <button
-                  type="button"
-                  onClick={handleNextThumbnail}
-                  aria-label="Next product image"
-                  className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] transition-[border-color,transform] duration-150 hover:border-[#111111] active:scale-[0.93] sm:flex"
-                >
-                  <ChevronDown className="h-4 w-4" strokeWidth={1.8} />
-                </button>
+              {images.length > 1 && (
+                <span className="pointer-events-none absolute right-3 bottom-3 z-20 bg-black/70 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.14em] text-white tabular-nums backdrop-blur-xs">
+                  {String(mobileSlideIdx + 1).padStart(2, "0")} /{" "}
+                  {String(images.length).padStart(2, "0")}
+                </span>
               )}
             </div>
 
-            {/* Large Main Photo Container with Mobile Horizontal Swipe + Desktop Hover Zoom + Click Lightbox */}
-            <div
-              onMouseEnter={handleMainImageMouseEnter}
-              onMouseLeave={() => setIsHoverZoomed(false)}
-              onMouseMove={handleMainImageMouseMove}
-              onClick={() => {
-                if (didSwipeRef.current) return;
-                setIsLightboxMagnified(false);
-                setIsLightboxOpen(true);
-              }}
-              className="relative aspect-[4/4.5] flex-1 cursor-zoom-in overflow-hidden rounded-xl bg-[#F4F4F4]"
-            >
-              <motion.div
-                drag={!isHoverZoomed && galleryImages.length > 1 ? "x" : false}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.22}
-                dragMomentum={false}
-                onDragStart={() => {
-                  didSwipeRef.current = true;
-                }}
-                onDragEnd={handleGalleryDragEnd}
-                style={{ touchAction: "pan-y" }}
-                className="h-full w-full"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.img
-                    key={`${activeColor?.name}-${activeImageIdx}`}
-                    src={activeImageSrc}
-                    alt={`${product.name} — ${activeColor?.name ?? ""}`}
-                    draggable={false}
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.72, scale: 0.99 }}
-                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0.72 }}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                    style={{
-                      transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                    }}
-                    className={`h-full w-full object-cover object-center transition-transform duration-200 ease-out select-none ${
-                      isHoverZoomed ? "md:scale-[1.75]" : "scale-100"
-                    }`}
-                  />
-                </AnimatePresence>
-              </motion.div>
-
-              {/* Mobile Pagination Dots Synced with Swipe & Thumbnails */}
-              {galleryImages.length > 1 && (
-                <div
-                  aria-label="Gallery slide indicators"
-                  className="pointer-events-none absolute right-0 bottom-3.5 left-0 z-10 flex items-center justify-center gap-1.5 sm:hidden"
-                >
-                  {galleryImages.map((_, idx) => {
-                    const isCurrent = idx === activeImageIdx;
+            {/* Desktop Primary Canvas + Thumbnail Rail (lg+) */}
+            <div className="hidden gap-3 lg:flex">
+              {images.length > 1 && (
+                <div className="flex w-20 shrink-0 flex-col gap-2.5">
+                  {images.map((src, idx) => {
+                    const isActive = idx === activeImageIdx;
                     return (
-                      <span
-                        key={idx}
-                        className={`h-1.5 rounded-full transition-all duration-200 ${
-                          isCurrent
-                            ? "w-5 bg-[#111111]"
-                            : "w-1.5 bg-[#111111]/30"
+                      <button
+                        key={`${src}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveImageIdx(idx)}
+                        aria-label={`View angle ${idx + 1}`}
+                        className={`relative aspect-[3/4] w-full overflow-hidden border bg-[#F5F5F5] transition-colors ${
+                          isActive
+                            ? "border-[#0A0A0A] opacity-100"
+                            : "border-transparent opacity-60 hover:opacity-100"
                         }`}
-                      />
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover object-center"
+                        />
+                      </button>
                     );
                   })}
                 </div>
               )}
 
-              {/* Floating Circular Magnifying Glass Lightbox Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsLightboxMagnified(false);
-                  setIsLightboxOpen(true);
-                }}
-                aria-label="Open full-screen image zoom"
-                className="absolute right-4 bottom-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] transition-[border-color,transform] duration-150 hover:border-[#111111] active:scale-[0.93] focus-visible:outline-2 focus-visible:outline-[#111111]"
-              >
-                <ZoomIn className="h-5 w-5" strokeWidth={1.75} />
-              </button>
+              <div className="group relative aspect-[3/4] flex-1 overflow-hidden bg-[#F5F5F5]">
+                {statusPill && (
+                  <span
+                    className={`pointer-events-none absolute top-4 left-4 z-20 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.12em] uppercase ${statusPill.className}`}
+                  >
+                    {statusPill.label}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsLightboxOpen(true)}
+                  aria-label="Zoom product image"
+                  className="relative block h-full w-full cursor-zoom-in"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={images[activeImageIdx] ?? images[0]}
+                    alt={`${product.name} — ${activeColor?.name ?? ""}`}
+                    className={`h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02] ${
+                      isSoldOut ? "opacity-70 grayscale" : ""
+                    }`}
+                  />
+                  <span className="pointer-events-none absolute right-4 bottom-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#0A0A0A] opacity-0 shadow-sm transition-opacity duration-200 group-hover:opacity-100">
+                    <ZoomIn className="h-4 w-4" strokeWidth={1.8} />
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* RIGHT BUY MENU (5 Columns on Desktop) */}
-          <div className="flex flex-col items-start lg:col-span-5">
-            {/* Subtle Pill Badge */}
-            {product.badge && (
-              <span className="mb-3 inline-flex items-center rounded-full border border-[#E5E5E5] bg-[#F4F4F4] px-3 py-1 font-sans text-xs font-semibold text-[#111111]">
-                {product.badge}
-              </span>
-            )}
+          {/* RIGHT COLUMN: Sticky Purchase & Info Panel */}
+          <div className="px-4 sm:px-0 lg:sticky lg:top-20 lg:col-span-5">
+            {/* Minimal Breadcrumb (No Eyebrow Dots) */}
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-3 flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-neutral-500 uppercase"
+            >
+              <Link
+                href="/shop"
+                className="transition-colors hover:text-[#0A0A0A]"
+              >
+                SHOP
+              </Link>
+              <span>/</span>
+              <Link
+                href={`/shop?gender=${product.gender}`}
+                className="transition-colors hover:text-[#0A0A0A]"
+              >
+                {genderLabel}
+              </Link>
+              <span>/</span>
+              <Link
+                href={`/shop/${product.category.toLowerCase()}`}
+                className="text-[#0A0A0A] transition-colors hover:text-[#E11D2E]"
+              >
+                {product.category.toUpperCase()}
+              </Link>
+            </nav>
 
-            {/* Bold Product Title */}
-            <h1 className="font-display text-3xl leading-[1.08] font-bold tracking-tight text-[#111111] md:text-4xl">
+            {/* Brand / Drop Micro-Label */}
+            <p className="font-mono text-[11px] font-bold tracking-[0.16em] text-neutral-500 uppercase">
+              DREEVV · {product.subCategory}
+            </p>
+
+            {/* Editorial Product Title */}
+            <h1 className="mt-1.5 font-display text-4xl leading-[0.94] font-black tracking-[-0.015em] text-[#0A0A0A] uppercase sm:text-5xl">
               {product.name}
             </h1>
 
-            {/* 5-Star Rating Row */}
-            <div className="mt-3 flex items-center gap-2">
-              <span
-                aria-label={`Rated ${product.rating} out of 5 stars`}
-                className="text-sm tracking-[0.14em] text-[#111111] select-none"
-              >
-                ★★★★★
-              </span>
-              <span className="font-sans text-xs font-medium text-[#555555] sm:text-sm">
-                <strong className="font-semibold text-[#111111]">
-                  {product.rating.toFixed(1)}
-                </strong>{" "}
-                ({product.reviewCount} reviews)
-              </span>
-            </div>
-
-            {/* Price Row: Current Price + Strikethrough + Solid Black Discount Badge */}
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <span className="font-sans text-2xl font-bold tracking-tight text-[#111111] tabular-nums md:text-[1.75rem]">
+            {/* Price in ৳ */}
+            <div className="mt-4 flex flex-wrap items-baseline gap-2.5 border-b border-neutral-200 pb-5">
+              <span className="font-mono text-2xl font-bold text-[#0A0A0A] tabular-nums">
                 {formatPrice(product.price)}
               </span>
-
-              {product.originalPrice && (
-                <span className="font-sans text-base text-[#888888] line-through tabular-nums">
-                  {formatPrice(product.originalPrice)}
-                </span>
-              )}
-
-              {product.discountLabel && (
-                <span className="bg-[#111111] px-2.5 py-1 font-mono text-[11px] leading-none font-bold tracking-wider text-[#FFFFFF] uppercase">
-                  {product.discountLabel}
-                </span>
+              {product.originalPrice && product.originalPrice > product.price && (
+                <>
+                  <span className="font-mono text-sm text-neutral-400 line-through tabular-nums">
+                    {formatPrice(product.originalPrice)}
+                  </span>
+                  {discountPct && (
+                    <span className="bg-[#E11D2E] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.1em] text-white uppercase">
+                      -{discountPct}%
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
-            {/* Clean 2-Line Product Description */}
-            <p className="mt-4 line-clamp-2 max-w-[54ch] font-sans text-sm leading-relaxed text-[#555555] sm:text-[15px]">
-              {product.shortDescription}
-            </p>
-
-            <div className="my-6 h-px w-full bg-[#E5E5E5]" />
-
-            {/* Color Selector with Smooth Spring Active Ring */}
-            <div className="w-full">
-              <p className="font-sans text-sm text-[#555555]">
-                Color:{" "}
-                <strong className="font-semibold text-[#111111]">
-                  {activeColor?.name}
-                </strong>
-              </p>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                {product.colors.map((color, idx) => {
-                  const isSelected = idx === selectedColorIdx;
-                  return (
-                    <motion.button
-                      key={color.name}
-                      type="button"
-                      whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }}
-                      onClick={() => {
-                        setSelectedColorIdx(idx);
-                        setActiveImageIdx(0);
-                      }}
-                      aria-label={`Select color ${color.name}`}
-                      aria-pressed={isSelected}
-                      className="relative flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#111111]"
-                    >
-                      {isSelected && (
-                        <motion.span
-                          layoutId="pdp-active-color-ring"
-                          transition={
-                            shouldReduceMotion
-                              ? { duration: 0.14 }
-                              : { type: "spring", stiffness: 500, damping: 32 }
+            {/* Color / Variant Selector (If Multiple Colors) */}
+            {product.colors.length > 1 && (
+              <div className="mt-5">
+                <p className="mb-2.5 font-mono text-[11px] font-bold tracking-[0.14em] text-neutral-500 uppercase">
+                  COLOR:{" "}
+                  <span className="text-[#0A0A0A]">{activeColor?.name}</span>
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {product.colors.map((color, idx) => {
+                    const isSelected = idx === selectedColorIdx;
+                    return (
+                      <button
+                        key={color.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedColorIdx(idx);
+                          setActiveImageIdx(0);
+                          setMobileSlideIdx(0);
+                          if (mobileCarouselRef.current) {
+                            mobileCarouselRef.current.scrollTo({ left: 0 });
                           }
-                          className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-[#111111]"
-                        />
-                      )}
-                      <span
-                        style={{ backgroundColor: color.hex }}
-                        className="h-7.5 w-7.5 rounded-full border border-black/15"
-                      />
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Size Selector + Gentle Shake Validation + Size Guide Modal Trigger */}
-            <div className="mt-6 w-full">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <p className="font-sans text-sm text-[#555555]">
-                    Size:{" "}
-                    <strong className="font-semibold text-[#111111]">
-                      {selectedSize || "Select"}
-                    </strong>
-                  </p>
-                  <AnimatePresence>
-                    {sizeError && (
-                      <motion.span
-                        initial={{ opacity: 0, x: -4 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0 }}
-                        className="font-mono text-[11px] font-semibold text-[#DC2626] uppercase"
+                        }}
+                        aria-label={`Select color ${color.name}`}
+                        aria-pressed={isSelected}
+                        className={`flex h-9 w-9 items-center justify-center rounded-full border-2 p-0.5 transition-transform active:scale-95 ${
+                          isSelected
+                            ? "border-[#0A0A0A]"
+                            : "border-transparent hover:border-neutral-300"
+                        }`}
                       >
-                        Please select a size
-                      </motion.span>
+                        <span
+                          className="h-full w-full rounded-full border border-black/15"
+                          style={{ backgroundColor: color.hex }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Size Selector & Variant Stock Logic */}
+            <div ref={sizeSectionRef} className="mt-6">
+              <div className="mb-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold tracking-[0.14em] text-[#0A0A0A] uppercase">
+                    SIZE
+                  </span>
+                  {selectedSize &&
+                    selectedSizeStock > 0 &&
+                    selectedSizeStock <= 3 && (
+                      <span className="font-mono text-[10px] font-bold tracking-[0.08em] text-[#E11D2E] uppercase">
+                        Only {selectedSizeStock} left
+                      </span>
                     )}
-                  </AnimatePresence>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setIsSizeGuideOpen(true)}
-                  className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#111111] underline underline-offset-4 transition-opacity hover:opacity-70 active:scale-[0.97]"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-neutral-600 underline underline-offset-4 transition-colors hover:text-[#0A0A0A]"
                 >
                   <Ruler className="h-3.5 w-3.5" strokeWidth={1.8} />
                   <span>Size Guide</span>
                 </button>
               </div>
 
-              <motion.div
-                key={sizeShakeKey}
-                animate={
-                  sizeShakeKey > 0 && sizeError && !shouldReduceMotion
-                    ? { x: [0, -8, 8, -5, 5, -2, 0] }
-                    : { x: 0 }
-                }
-                transition={{ duration: 0.38, ease: "easeInOut" }}
-                className={`mt-3 grid gap-2 ${
-                  product.sizes.length === 1
-                    ? "grid-cols-2 sm:grid-cols-3"
-                    : "grid-cols-3 sm:grid-cols-6"
+              <div
+                className={`grid grid-cols-5 gap-2 transition-shadow sm:grid-cols-6 ${
+                  sizeError ? "ring-2 ring-[#E11D2E] ring-offset-2" : ""
                 }`}
               >
                 {product.sizes.map((size) => {
-                  const isSelected = size === selectedSize;
+                  const stock = sizeStockMap[size] ?? 0;
+                  const outOfStock = stock <= 0;
+                  const isSelected = selectedSize === size;
+
                   return (
-                    <motion.button
+                    <button
                       key={size}
                       type="button"
-                      whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
-                      transition={{ type: "spring", stiffness: 520, damping: 28 }}
+                      disabled={outOfStock}
                       onClick={() => {
                         setSelectedSize(size);
                         setSizeError(false);
                       }}
-                      aria-pressed={isSelected}
-                      className={`h-11 rounded-xs border font-sans text-sm font-semibold transition-colors duration-150 ${
-                        isSelected
-                          ? "border-[#111111] bg-[#111111] text-[#FFFFFF]"
-                          : sizeError
-                            ? "border-[#DC2626]/60 bg-[#FFFFFF] text-[#111111] hover:border-[#111111]"
-                            : "border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] hover:border-[#111111]"
+                      className={`relative h-11 border font-mono text-xs font-bold transition-colors ${
+                        outOfStock
+                          ? "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-300 line-through"
+                          : isSelected
+                            ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
+                            : "border-neutral-300 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]"
                       }`}
                     >
                       {size}
-                    </motion.button>
+                    </button>
                   );
                 })}
-              </motion.div>
+              </div>
+
+              {sizeError && (
+                <p
+                  role="alert"
+                  className="mt-2 font-mono text-[11px] font-bold tracking-[0.08em] text-[#E11D2E] uppercase"
+                >
+                  Select a size first
+                </p>
+              )}
             </div>
 
-            {/* Action Row: Morphing Add to Cart + Tactile Wishlist Button */}
-            {/* Strict Exclusion: Zero shipping/returns/payment icons below this row */}
-            <div className="mt-8 flex w-full items-stretch gap-3">
-              <motion.button
+            {/* Primary Actions: ADD TO BAG + Wishlist */}
+            <div ref={primaryCtaRef} className="mt-6 flex items-center gap-2.5">
+              <button
                 type="button"
-                whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-                transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                onClick={handleAddToCart}
-                className="relative flex flex-1 items-center justify-center overflow-hidden rounded-md bg-[#111111] px-6 py-4 font-sans text-sm font-semibold text-[#FFFFFF] transition-colors duration-150 hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                disabled={isSoldOut}
+                onClick={handleAddToBag}
+                className={`flex h-13 flex-1 items-center justify-center gap-2 font-mono text-xs font-bold tracking-[0.16em] uppercase transition-colors active:scale-[0.99] ${
+                  isSoldOut
+                    ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
+                    : addedFeedback
+                      ? "bg-[#E11D2E] text-white"
+                      : "bg-[#0A0A0A] text-white hover:bg-[#E11D2E]"
+                }`}
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  {isAddedFeedback ? (
-                    <motion.span
-                      key="added"
-                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="inline-flex items-center gap-2"
-                    >
-                      <svg
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        className="h-4 w-4 text-[#FFFFFF]"
-                        aria-hidden="true"
-                      >
-                        <motion.path
-                          d="M4 10.5L8.2 14.5L16 6"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          initial={{ pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={{ duration: 0.28, ease: "easeOut" }}
-                        />
-                      </svg>
-                      <span>Added ✓</span>
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="idle"
-                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="inline-flex items-center gap-2.5"
-                    >
-                      <ShoppingBag className="h-4 w-4" strokeWidth={1.85} />
-                      <span>Add to Cart</span>
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.button>
+                {isSoldOut ? (
+                  <span>SOLD OUT</span>
+                ) : addedFeedback ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={2.5} />
+                    <span>ADDED TO BAG</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="h-4 w-4" strokeWidth={1.9} />
+                    <span>ADD TO BAG</span>
+                  </>
+                )}
+              </button>
 
-              <motion.button
+              <button
                 type="button"
-                whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
-                transition={{ type: "spring", stiffness: 520, damping: 24 }}
                 onClick={() => toggleWishlist(product.id)}
                 aria-label={
-                  wishlisted ? "Remove from wishlist" : "Save to wishlist"
+                  wishlisted ? "Remove from wishlist" : "Add to wishlist"
                 }
                 aria-pressed={wishlisted}
-                className="flex w-14 shrink-0 items-center justify-center rounded-md border border-[#E5E5E5] bg-[#FFFFFF] text-[#111111] transition-colors duration-150 hover:border-[#111111] focus-visible:outline-2 focus-visible:outline-[#111111]"
+                className={`flex h-13 w-13 shrink-0 items-center justify-center border transition-colors active:scale-95 ${
+                  wishlisted
+                    ? "border-[#E11D2E] bg-[#FFF5F6] text-[#E11D2E]"
+                    : "border-neutral-300 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]"
+                }`}
               >
-                <motion.span
-                  key={wishlisted ? "saved" : "unsaved"}
-                  initial={
-                    wishlisted && !shouldReduceMotion ? { scale: 0.72 } : false
-                  }
-                  animate={
-                    wishlisted && !shouldReduceMotion
-                      ? { scale: [0.72, 1.32, 0.94, 1] }
-                      : { scale: 1 }
-                  }
-                  transition={{ type: "spring", stiffness: 520, damping: 18 }}
-                  className="flex items-center justify-center"
-                >
-                  <Heart
-                    className="h-5 w-5"
-                    strokeWidth={1.75}
-                    fill={wishlisted ? "#111111" : "none"}
-                  />
-                </motion.span>
-              </motion.button>
+                <Heart
+                  className="h-5 w-5"
+                  strokeWidth={1.8}
+                  fill={wishlisted ? "#E11D2E" : "none"}
+                />
+              </button>
             </div>
 
-            {/* Same-Brand / Sub-Category Compact Image-Only Strip */}
-            {similarProducts.length > 0 && (
-              <div className="mt-5 w-full">
-                <p className="mb-2.5 font-sans text-xs font-medium tracking-wider text-neutral-500 uppercase">
-                  Similar from {product.subCategory}
-                </p>
-                <div className="grid grid-cols-3 gap-3">
-                  {similarProducts.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={`/product/${item.slug}`}
-                      title={item.name}
-                      aria-label={item.name}
-                      className="group aspect-square overflow-hidden rounded-lg border border-neutral-200 bg-[#F4F4F4] transition-all hover:border-[#111111] active:scale-[0.97]"
+            {/* Minimalist Collapsible Accordions */}
+            <div className="mt-8 divide-y divide-neutral-200 border-y border-neutral-200">
+              {accordionItems.map((item) => {
+                const isOpen = openAccordion === item.id;
+                return (
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenAccordion((prev) =>
+                          prev === item.id ? null : item.id
+                        )
+                      }
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center justify-between py-4 text-left"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.colors[0]?.images[0] ?? ""}
-                        alt={item.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                      <span className="font-mono text-xs font-bold tracking-[0.12em] text-[#0A0A0A] uppercase">
+                        {item.title}
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 text-neutral-500 transition-transform duration-200 ${
+                          isOpen ? "rotate-180 text-[#0A0A0A]" : ""
+                        }`}
+                        strokeWidth={2}
                       />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { height: 0, opacity: 0 }
+                          }
+                          animate={
+                            prefersReducedMotion
+                              ? { opacity: 1 }
+                              : { height: "auto", opacity: 1 }
+                          }
+                          exit={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { height: 0, opacity: 0 }
+                          }
+                          transition={{ duration: 0.22, ease: EASE_OUT }}
+                          className="overflow-hidden"
+                        >
+                          <div className="pb-4">{item.content}</div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
+
+        {/* "YOU MAY ALSO LIKE" Related Strip */}
+        {relatedProducts.length > 0 && (
+          <section
+            aria-labelledby="related-heading"
+            className="mt-16 border-t border-neutral-200 px-4 pt-12 sm:px-0 md:mt-24 md:pt-16"
+          >
+            <div className="mb-8 flex items-end justify-between">
+              <h2
+                id="related-heading"
+                className="font-display text-3xl leading-none font-black tracking-[-0.015em] text-[#0A0A0A] uppercase sm:text-4xl"
+              >
+                YOU MAY ALSO LIKE
+              </h2>
+              <Link
+                href="/shop"
+                className="font-mono text-[11px] font-bold tracking-[0.12em] text-[#E11D2E] uppercase underline underline-offset-4 hover:opacity-80"
+              >
+                View All
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4 lg:grid-cols-4 lg:gap-x-5">
+              {relatedProducts.map((item) => (
+                <EditorialProductCard key={item.id} product={item} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* ================= MIDDLE TABBED INFORMATION SECTION ================= */}
-      <section
-        aria-label="Product specifications"
-        className="border-t border-[#E5E5E5] bg-[#FFFFFF] py-14 md:py-20"
-      >
-        <div className="mx-auto w-full max-w-[1680px] px-4 md:px-8">
-          {/* Clean Horizontal Tab Bar */}
-          <div
-            role="tablist"
-            aria-label="Product details tabs"
-            className="flex items-center gap-8 overflow-x-auto border-b border-[#E5E5E5] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {INFO_TABS.map((tab) => {
-              const isSelected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative shrink-0 pb-4 font-sans text-sm font-semibold transition-colors duration-150 ${
-                    isSelected
-                      ? "border-b-2 border-[#111111] text-[#111111]"
-                      : "border-b-2 border-transparent text-[#666666] hover:text-[#111111]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 2-Column Tab Content Grid */}
-          <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
-            {/* Left: Paragraph + Clean Bullet List with Minimal Outline Icons */}
-            <div className="lg:col-span-7">
-              <p className="max-w-[60ch] font-sans text-base leading-relaxed text-[#333333]">
-                {tabContent.lead}
-              </p>
-
-              <ul className="mt-6 space-y-3.5">
-                {tabContent.bullets.map((bullet, idx) => (
-                  <li
-                    key={`${activeTab}-${idx}`}
-                    className="flex items-start gap-3 font-sans text-sm leading-relaxed text-[#444444]"
-                  >
-                    {renderTabIcon(activeTab)}
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Right: Crisp Rounded Close-Up Detail Photo */}
-            <div className="lg:col-span-5">
-              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#F4F4F4]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={product.tabs.detailImage}
-                  alt={`${product.name} material and stitching detail`}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover object-center"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= BOTTOM RECOMMENDATIONS (YOU MAY ALSO LIKE) ================= */}
-      <section
-        aria-labelledby="related-products-heading"
-        className="border-t border-[#E5E5E5] bg-[#FFFFFF] py-16 md:py-24"
-      >
-        <div className="mx-auto w-full max-w-[1680px] px-4 md:px-8">
-          <div className="mb-8 flex items-end justify-between gap-4">
-            <h2
-              id="related-products-heading"
-              className="font-display text-2xl leading-none font-bold tracking-tight text-[#111111] uppercase md:text-3xl"
-            >
-              You May Also Like
-            </h2>
-
-            <Link
-              href="/shop"
-              className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-[#111111] hover:underline hover:underline-offset-4 active:scale-[0.97]"
-            >
-              <span>View All</span>
-              <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-2.5 gap-y-6 md:gap-x-3 md:gap-y-8 lg:grid-cols-4">
-            {relatedProducts.map((item) => (
-              <ProductCard key={item.id} product={item} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================= FULL-SCREEN ZOOM LIGHTBOX MODAL (SWIPE DOWN TO CLOSE) ================= */}
+      {/* Mobile Sticky Bottom Bar (< md) */}
       <AnimatePresence>
-        {isLightboxOpen && (
-          <LightboxModal
-            productName={product.name}
-            galleryImages={galleryImages}
-            activeImageIdx={activeImageIdx}
-            activeImageSrc={activeImageSrc}
-            isMagnified={isLightboxMagnified}
-            origin={lightboxOrigin}
-            onClose={() => {
-              setIsLightboxOpen(false);
-              setIsLightboxMagnified(false);
-            }}
-            onToggleMagnify={() => setIsLightboxMagnified((prev) => !prev)}
-            onMouseMove={handleLightboxMouseMove}
-            onPrev={() => {
-              setIsLightboxMagnified(false);
-              setActiveImageIdx(
-                (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
-              );
-            }}
-            onNext={() => {
-              setIsLightboxMagnified(false);
-              setActiveImageIdx((prev) => (prev + 1) % galleryImages.length);
-            }}
+        {showMobileStickyBar && (
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+            className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-neutral-200 bg-white/90 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-xl md:hidden"
+          >
+            <div className="min-w-0">
+              <p className="truncate font-sans text-xs font-semibold text-[#0A0A0A]">
+                {product.name}
+              </p>
+              <p className="font-mono text-sm font-bold text-[#0A0A0A] tabular-nums">
+                {formatPrice(product.price)}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={isSoldOut}
+              onClick={handleAddToBag}
+              className={`h-11 shrink-0 px-5 font-mono text-[11px] font-bold tracking-[0.14em] uppercase transition-colors active:scale-[0.98] ${
+                isSoldOut
+                  ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
+                  : addedFeedback
+                    ? "bg-[#E11D2E] text-white"
+                    : "bg-[#0A0A0A] text-white"
+              }`}
+            >
+              {isSoldOut
+                ? "SOLD OUT"
+                : addedFeedback
+                  ? "ADDED ✓"
+                  : selectedSize
+                    ? `ADD · ${selectedSize}`
+                    : "ADD TO BAG"}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Interactive Size Guide Modal */}
+      <AnimatePresence>
+        {isSizeGuideOpen && (
+          <SizeGuideModal
+            category={product.category}
+            onClose={() => setIsSizeGuideOpen(false)}
           />
         )}
       </AnimatePresence>
 
-      {/* ================= RESPONSIVE SIZE GUIDE MODAL / MOBILE BOTTOM SHEET ================= */}
+      {/* Desktop Lightbox Zoom Modal */}
       <AnimatePresence>
-        {isSizeGuideOpen && (
-          <SizeGuideSheet
-            category={product.category}
-            onClose={() => setIsSizeGuideOpen(false)}
+        {isLightboxOpen && (
+          <ImageLightboxModal
+            images={images}
+            activeIdx={activeImageIdx}
+            productName={product.name}
+            onSelect={setActiveImageIdx}
+            onClose={() => setIsLightboxOpen(false)}
           />
         )}
       </AnimatePresence>

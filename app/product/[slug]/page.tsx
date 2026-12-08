@@ -4,15 +4,14 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { ProductDetail } from "@/src/components/catalog/ProductDetail";
 import {
-  PRODUCTS,
+  getAllCatalogSlugs,
   getProductBySlug,
   getRelatedProducts,
-  getSimilarSubCategoryProducts,
-} from "@/src/data/products";
+} from "@/src/lib/catalog";
 
 export async function generateStaticParams() {
-  return PRODUCTS.map((product) => ({
-    slug: product.slug,
+  return getAllCatalogSlugs().map((slug) => ({
+    slug,
   }));
 }
 
@@ -64,16 +63,9 @@ async function ProductDetailContent({
     notFound();
   }
 
-  const similarProducts = getSimilarSubCategoryProducts(product, 3);
   const relatedProducts = getRelatedProducts(product, 4);
 
-  return (
-    <ProductDetail
-      product={product}
-      similarProducts={similarProducts}
-      relatedProducts={relatedProducts}
-    />
-  );
+  return <ProductDetail product={product} relatedProducts={relatedProducts} />;
 }
 
 export default function ProductDetailPage({

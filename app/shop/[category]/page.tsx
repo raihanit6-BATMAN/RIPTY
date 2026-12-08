@@ -6,9 +6,17 @@ import { ShopCatalogView } from "@/src/components/catalog/ShopCatalogView";
 import { STORE_CONFIG, getCategoryBySlug } from "@/src/config/store";
 
 export async function generateStaticParams() {
-  return STORE_CONFIG.categories.map((cat) => ({
-    category: cat.slug,
-  }));
+  return [
+    ...STORE_CONFIG.categories.map((cat) => ({
+      category: cat.slug,
+    })),
+    { category: "clothing" },
+    { category: "new-collection" },
+    { category: "sale" },
+    { category: "men" },
+    { category: "women" },
+    { category: "unisex" },
+  ];
 }
 
 export async function generateMetadata({
@@ -17,6 +25,46 @@ export async function generateMetadata({
   params: Promise<{ category: string }>;
 }): Promise<Metadata> {
   const { category } = await params;
+  const slug = category.toLowerCase();
+
+  if (slug === "clothing") {
+    return {
+      title: "Clothing — DREEVV",
+      description:
+        "Explore DREEVV heavyweight garments, football jerseys, caps, and everyday accessories.",
+    };
+  }
+  if (slug === "new-collection") {
+    return {
+      title: "New Collection — DREEVV",
+      description: "Latest Drop 01 arrivals from the DREEVV studio vault.",
+    };
+  }
+  if (slug === "sale") {
+    return {
+      title: "Sale — DREEVV",
+      description: "Limited-time studio archive markdowns across sneakers and apparel.",
+    };
+  }
+  if (slug === "men") {
+    return {
+      title: "Men — DREEVV",
+      description: "Men's & unisex streetwear, jerseys, headwear, and master-grade sneakers.",
+    };
+  }
+  if (slug === "women") {
+    return {
+      title: "Women — DREEVV",
+      description: "Women's & unisex streetwear, sculpted runners, bags, and accessories.",
+    };
+  }
+  if (slug === "unisex") {
+    return {
+      title: "Unisex — DREEVV",
+      description: "Core unisex DREEVV streetwear staples built for everyday rotation.",
+    };
+  }
+
   const matched = getCategoryBySlug(category);
 
   if (!matched) {
@@ -50,6 +98,27 @@ async function ShopCategoryContent({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
+  const slug = category.toLowerCase();
+
+  if (slug === "clothing") {
+    return <ShopCatalogView category={null} initialCategoryFilter="clothing" />;
+  }
+  if (slug === "new-collection") {
+    return <ShopCatalogView category={null} initialCollection="new" />;
+  }
+  if (slug === "sale") {
+    return <ShopCatalogView category={null} initialCollection="sale" />;
+  }
+  if (slug === "men") {
+    return <ShopCatalogView category={null} initialGender="men" />;
+  }
+  if (slug === "women") {
+    return <ShopCatalogView category={null} initialGender="women" />;
+  }
+  if (slug === "unisex") {
+    return <ShopCatalogView category={null} initialGender="unisex" />;
+  }
+
   const matched = getCategoryBySlug(category);
 
   if (!matched) {

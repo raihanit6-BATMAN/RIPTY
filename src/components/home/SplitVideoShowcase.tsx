@@ -413,12 +413,8 @@ export function SplitVideoShowcase() {
         >
           <motion.p
             style={{ opacity: eyebrowOpacity }}
-            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E11D2E]/25 bg-[#FFF5F6] px-4 py-1 font-mono text-[11px] font-bold tracking-[0.24em] text-[#E11D2E] uppercase"
+            className="mb-4 inline-flex items-center rounded-full border border-[#E11D2E]/25 bg-[#FFF5F6] px-4 py-1 font-mono text-[11px] font-bold tracking-[0.24em] text-[#E11D2E] uppercase"
           >
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-[#E11D2E]"
-            />
             <span>WHY DREEVV?</span>
           </motion.p>
 
