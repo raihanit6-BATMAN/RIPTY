@@ -19,10 +19,19 @@
 
 # production
 /build
+dist/
+.vite/
 
 # misc
 .DS_Store
+Thumbs.db
 *.pem
+
+# unnecessary archive / raw files
+*.zip
+*.rar
+*.psd
+*.mov
 
 # debug
 npm-debug.log*
@@ -31,6 +40,8 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
+.env
+.env.local
 .env*
 
 # vercel
