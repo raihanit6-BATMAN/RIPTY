@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+:root {
+  --obsidian: #000000;
+  --asphalt: #0c0d0f;
+  --chalk: #f5f4f0;
+  --pewter: #9a9ca2;
+  --chrome: #d4c5a9;
+  --dreevv-red: #e11d2e;
+  --dreevv-red-deep: #c8102e;
+  --dreevv-red-soft: rgba(225, 29, 46, 0.08);
+  --dreevv-blush: #fff5f6;
+  --dreevv-white: #ffffff;
+  --dreevv-ink: #0a0a0a;
+  --background: var(--dreevv-white);
+  --foreground: var(--dreevv-ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-obsidian: var(--obsidian);
+  --color-asphalt: var(--asphalt);
+  --color-chalk: var(--chalk);
+  --color-pewter: var(--pewter);
+  --color-chrome: var(--chrome);
+  --font-display: var(--font-big-shoulders), ui-sans-serif, system-ui, sans-serif;
+  --font-brand: var(--font-unbounded), ui-sans-serif, system-ui, sans-serif;
+  --font-inline: var(--font-big-shoulders-inline), var(--font-big-shoulders), sans-serif;
+  --font-sans: var(--font-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  background-color: #ffffff;
+  color: var(--dreevv-ink);
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: #ffffff;
+  color: var(--dreevv-ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  text-rendering: optimizeLegibility;
+}
+
+/* Native touch responsiveness: eliminate 300ms click delay & accidental text selection on controls */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Prevent iOS Safari auto-zoom when focusing inputs on coarse touch devices */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+::selection {
+  background-color: #e11d2e;
+  color: #ffffff;
+}
+
+/* Two-line / double-layer outline & hover fill typography utilities */
+.dreevv-stroke-red {
+  color: transparent;
+  -webkit-text-stroke: 1.5px #e11d2e;
+}
+
+.dreevv-stroke-white {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.85);
+}
+
+.dreevv-stroke-ink {
+  color: transparent;
+  -webkit-text-stroke: 1.5px #0a0a0a;
+}
+
+@keyframes dreevv-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes dreevv-marquee-reverse {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.animate-dreevv-marquee {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: dreevv-marquee 30s linear infinite;
+}
+
+.animate-dreevv-product-reel {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: dreevv-marquee 48s linear infinite;
+}
+
+.animate-dreevv-logo-reel-ltr {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: dreevv-marquee-reverse 38s linear infinite;
+}
+
+.animate-dreevv-brand-marquee {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: dreevv-marquee 42s linear infinite;
+}
+
+/* Gate marquee hover-pause strictly to fine-pointer hover devices so touch taps never freeze tracks */
+@media (hover: hover) and (pointer: fine) {
+  .animate-dreevv-marquee:hover,
+  .animate-dreevv-product-reel:hover,
+  .animate-dreevv-brand-marquee:hover {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dreevv-marquee,
+  .animate-dreevv-brand-marquee,
+  .animate-dreevv-product-reel,
+  .animate-dreevv-logo-reel-ltr {
+    animation: none;
+  }
+}
+
+/* Subtle studio film grain for editorial video fallback */
+.dreevv-studio-grain {
+  background-image: radial-gradient(
+    rgba(245, 244, 240, 0.055) 1px,
+    transparent 0
+  );
+  background-size: 24px 24px;
+}
+
+/* Hide native scrollbar when paired with custom progress track */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

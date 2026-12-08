@@ -1,0 +1,240 @@
+export type StoreCategory =
+  | "Sneakers"
+  | "Garments"
+  | "Jerseys"
+  | "Caps"
+  | "Accessories";
+
+export interface SubCategoryDefinition {
+  id: string;
+  label: string;
+  category: StoreCategory;
+  image: string;
+}
+
+export interface CategoryDefinition {
+  id: StoreCategory;
+  slug: string;
+  label: string;
+  anchor: string;
+  defaultSizes: readonly string[];
+  subCategories: readonly SubCategoryDefinition[];
+}
+
+/**
+ * Centralized Store & Currency Configuration.
+ * Change `currencySymbol` to `"$"` or `"€"` anytime to update pricing store-wide.
+ */
+export const STORE_CONFIG = {
+  storeName: "DREEVV",
+  currencySymbol: "৳",
+  business: {
+    address: "House 14, Road 11, Banani, Dhaka 1213",
+    hours: "Daily · 11:30 AM – 9:30 PM",
+    phone: "+880 1700-000000",
+    email: "studio@dreevv.com",
+    instagram: "@dreevv.studio",
+  },
+  categories: [
+    {
+      id: "Sneakers",
+      slug: "sneakers",
+      label: "Sneakers",
+      anchor: "sneakers",
+      defaultSizes: ["40", "41", "42", "43", "44", "45"],
+      subCategories: [
+        {
+          id: "Nike",
+          label: "Nike",
+          category: "Sneakers",
+          image:
+            "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Adidas",
+          label: "Adidas",
+          category: "Sneakers",
+          image:
+            "https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "New Balance",
+          label: "New Balance",
+          category: "Sneakers",
+          image:
+            "https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Classics",
+          label: "Classics",
+          category: "Sneakers",
+          image:
+            "https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+    {
+      id: "Garments",
+      slug: "garments",
+      label: "Garments",
+      anchor: "garments",
+      defaultSizes: ["S", "M", "L", "XL", "XXL"],
+      subCategories: [
+        {
+          id: "Hoodies",
+          label: "Hoodies",
+          category: "Garments",
+          image:
+            "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Oversized Tees",
+          label: "Oversized Tees",
+          category: "Garments",
+          image:
+            "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Jackets",
+          label: "Jackets",
+          category: "Garments",
+          image:
+            "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Track Pants",
+          label: "Track Pants",
+          category: "Garments",
+          image:
+            "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+    {
+      id: "Jerseys",
+      slug: "jerseys",
+      label: "Jerseys",
+      anchor: "jerseys",
+      defaultSizes: ["S", "M", "L", "XL", "XXL"],
+      subCategories: [
+        {
+          id: "Real Madrid",
+          label: "Real Madrid",
+          category: "Jerseys",
+          image:
+            "https://images.unsplash.com/photo-1577212017184-80cc0da11082?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "FC Barcelona",
+          label: "FC Barcelona",
+          category: "Jerseys",
+          image:
+            "https://images.unsplash.com/photo-1518091043644-c1d4457512c6?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Premier League",
+          label: "Premier League",
+          category: "Jerseys",
+          image:
+            "https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Retro Classics",
+          label: "Retro Classics",
+          category: "Jerseys",
+          image:
+            "https://images.unsplash.com/photo-1551958219-acbc608c6377?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+    {
+      id: "Caps",
+      slug: "caps",
+      label: "Caps",
+      anchor: "caps",
+      defaultSizes: ["One Size"],
+      subCategories: [
+        {
+          id: "Fitted",
+          label: "Fitted",
+          category: "Caps",
+          image:
+            "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Baseball",
+          label: "Baseball",
+          category: "Caps",
+          image:
+            "https://images.unsplash.com/photo-1534215754734-18e55d13e346?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Trucker",
+          label: "Trucker",
+          category: "Caps",
+          image:
+            "https://images.unsplash.com/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Beanies",
+          label: "Beanies",
+          category: "Caps",
+          image:
+            "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+    {
+      id: "Accessories",
+      slug: "accessories",
+      label: "Accessories",
+      anchor: "accessories",
+      defaultSizes: ["One Size"],
+      subCategories: [
+        {
+          id: "Crossbody Bags",
+          label: "Crossbody Bags",
+          category: "Accessories",
+          image:
+            "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Crew Socks",
+          label: "Crew Socks",
+          category: "Accessories",
+          image:
+            "https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Webbing Belts",
+          label: "Webbing Belts",
+          category: "Accessories",
+          image:
+            "https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Care Kits",
+          label: "Care Kits",
+          category: "Accessories",
+          image:
+            "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+  ] satisfies readonly CategoryDefinition[],
+} as const;
+
+export function formatPrice(amount: number): string {
+  return `${STORE_CONFIG.currencySymbol}${amount.toLocaleString("en-US")}`;
+}
+
+export function getAllSubCategories(): SubCategoryDefinition[] {
+  return STORE_CONFIG.categories.flatMap((cat) => [...cat.subCategories]);
+}
+
+export function getCategoryBySlug(
+  slug: string
+): CategoryDefinition | undefined {
+  const normalized = slug.trim().toLowerCase();
+  return STORE_CONFIG.categories.find((cat) => cat.slug === normalized);
+}
