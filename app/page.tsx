@@ -15,6 +15,7 @@ import {
   getLiveHomepageCategories,
   getLiveStorefrontSettings,
 } from "@/src/lib/storefront";
+import { getLiveTryTheLooks } from "@/src/lib/lookbook";
 
 const SUPPORTED_LOGO_EXTENSIONS = new Set([
   ".webp",
@@ -61,15 +62,17 @@ function getHomepageLogos(): string[] {
 }
 
 async function LiveHomeContent({ logos }: { logos: string[] }) {
-  const [liveSettings, liveProducts, liveCategories] = await Promise.all([
-    getLiveStorefrontSettings(),
-    getLiveCatalogProducts(),
-    getLiveHomepageCategories(),
-  ]);
+  const [liveSettings, liveProducts, liveCategories, liveLooks] =
+    await Promise.all([
+      getLiveStorefrontSettings(),
+      getLiveCatalogProducts(),
+      getLiveHomepageCategories(),
+      getLiveTryTheLooks(),
+    ]);
 
   return (
     <StorefrontShell liveSettings={liveSettings}>
-      <ShopTheFitLookbook />
+      <ShopTheFitLookbook liveLooks={liveLooks} />
       <SectionTransition>
         <NewArrivals liveProducts={liveProducts} />
       </SectionTransition>

@@ -203,30 +203,30 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {/* 1. Bold Crisp Price */}
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="font-display text-xl leading-none font-black tracking-[0.02em] text-[#0A0A0A] tabular-nums">
+        {/* 1. Clean Sans Price */}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
+          <span className="font-sans text-[15px] leading-snug font-semibold tracking-[-0.01em] text-[#111111]">
             {formatPrice(product.price)}
           </span>
           {product.originalPrice && (
-            <span className="font-sans text-xs text-neutral-400 line-through tabular-nums">
+            <span className="font-sans text-xs font-normal text-neutral-400 line-through">
               {formatPrice(product.originalPrice)}
             </span>
           )}
         </div>
 
-        {/* 2. Clean Product Title */}
-        <h3 className="mt-1.5 line-clamp-1 font-sans text-sm font-semibold text-[#0A0A0A] transition-colors duration-200 group-hover:text-[#E11D2E]">
+        {/* 2. Clean Sans Product Title */}
+        <h3 className="mt-1 line-clamp-1 font-sans text-[13.5px] font-medium text-[#111111] transition-colors duration-200 group-hover:text-[#E11D2E]">
           {product.name}
         </h3>
 
-        {/* 3. Subtle Category Label */}
-        <p className="mt-0.5 truncate font-sans text-xs text-neutral-500">
+        {/* 3. Subtle Clean Sans Category Label */}
+        <p className="mt-0.5 truncate font-sans text-[11.5px] font-normal text-[#737373]">
           {getCategoryDisplayLabel(product.category)}
         </p>
 
-        {/* 4. Subtle Red Micro-Tag */}
-        <p className="mt-1 font-mono text-[10px] font-bold tracking-[0.12em] text-[#E11D2E] uppercase">
+        {/* 4. Subtle Clean Sans Micro-Tag */}
+        <p className="mt-1 font-sans text-[10px] font-semibold tracking-[0.08em] text-[#E11D2E] uppercase">
           {microTag}
         </p>
       </div>

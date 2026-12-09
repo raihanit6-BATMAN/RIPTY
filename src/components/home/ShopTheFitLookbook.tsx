@@ -6,1383 +6,1953 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
-  type TouchEvent as ReactTouchEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type TouchEvent,
 } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Plus,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, ArrowRight, Check, Pause, Play, Plus, X } from "lucide-react";
 import { formatPrice } from "@/src/config/store";
 import { useCart } from "@/src/context/CartContext";
 import {
-  LOOKS_DATA,
-  getLookBundleTotals,
-  resolveLookItems,
-  type LookbookEntry,
-  type ResolvedLookItem,
-} from "@/src/data/looksData";
+  getFallbackTryTheLooks,
+  type LiveLook,
+  type LiveLookPiece,
+} from "@/src/lib/lookbook";
 
-const ZOOM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const IS_DEV = process.env.NODE_ENV === "development";
-const RELATIVE_SLOTS = [-3, -2, -1, 0, 1, 2, 3] as const;
+const AUTOPLAY_MS = 5000;
+const ORBIT_SLOT_COUNT = 8;
+const WINDOW_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
+const DRAG_PIXELS_PER_SLOT = 275;
+const CLICK_DRAG_LIMIT_PX = 6;
+const CURSOR_SIZE_PX = 68;
+const CURSOR_LERP_FACTOR = 0.22;
+const ORBIT_DRAG_LERP = 0.34;
+const ORBIT_SETTLE_LERP = 0.11;
+const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
+const CARD_EXIT_BEAT_MS = 120;
+const CURSOR_RELEASE_DOT_MS = 310;
+const LOOK_AMBIENT_TINTS = [
+  "#F4F4F5", // Look 1: Cool Studio Gray
+  "#F5F2EE", // Look 2: Soft Warm Sand
+  "#F2F4F2", // Look 3: Subtle Sage Mist
+  "#F1F3F6", // Look 4: Soft Cool Slate
+  "#F6F3F0", // Look 5: Warm Alabaster
+  "#F3F3F5", // Look 6: Crisp Neutral Pearl
+] as const;
 
-function getShortestCircularDelta(
-  fromIdx: number,
-  toIdx: number,
-  total: number
-) {
-  let delta = ((toIdx - fromIdx) % total + total) % total;
-  if (delta > Math.floor(total / 2)) {
-    delta -= total;
-  }
-  return delta;
+interface AvatarFramingMetrics {
+  bottomPadPct: number;
+  heightBoost: number;
+}
+
+interface OrbitalSlotStyles {
+  xPct: number;
+  yPct: number;
+  scale: number;
+  blurPx: number;
+  opacity: number;
+  zIndex: number;
+  interactive: boolean;
 }
 
 /**
- * Full-width 3D circular orbit pose for each relative slot `rel ∈ [-3..+3]`.
- * Slots ±3 curve inward behind ±2 so entering/exiting models revolve around
- * the back of the circle rather than flying straight across.
+ * Exact measured transparent margins for starter look PNGs so every avatar's
+ * shoes align on one studio floor plane and each flipped floor reflection
+ * touches the soles seamlessly with zero gap.
  */
-function getOrbitPose(rel: number, containerWidth: number) {
-  const sign = rel < 0 ? -1 : 1;
-  const abs = Math.abs(rel);
+function getAvatarFraming(src: string): AvatarFramingMetrics {
+  if (src.includes("look-1.png") || src.includes("look-3.png")) {
+    return { bottomPadPct: 4.55, heightBoost: 1.0 };
+  }
+  if (src.includes("look-2.png") || src.includes("look-4.png")) {
+    return { bottomPadPct: 6.76, heightBoost: 1.08 };
+  }
+  if (src.includes("look-5.png")) {
+    return { bottomPadPct: 6.29, heightBoost: 1.06 };
+  }
+  return { bottomPadPct: 4.0, heightBoost: 1.0 };
+}
 
-  if (abs === 0) {
-    return { x: 0, y: 8, scale: 1.0, opacity: 1, blur: 0, zIndex: 30 };
-  }
+function wrapMod(index: number, length: number): number {
+  return ((index % length) + length) % length;
+}
 
-  // Desktop (>= 1024px)
-  if (containerWidth >= 1024) {
-    if (abs === 1) {
-      return {
-        x: sign * containerWidth * 0.225,
-        y: -14,
-        scale: 0.85,
-        opacity: 0.94,
-        blur: 1.2,
-        zIndex: 20,
-      };
-    }
-    if (abs === 2) {
-      return {
-        x: sign * containerWidth * 0.355,
-        y: -28,
-        scale: 0.74,
-        opacity: 0.82,
-        blur: 2.5,
-        zIndex: 10,
-      };
-    }
-    return {
-      x: sign * containerWidth * 0.285,
-      y: -46,
-      scale: 0.56,
-      opacity: 0,
-      blur: 6,
-      zIndex: 1,
-    };
-  }
+function getCircularOffset(index: number, active: number, total: number): number {
+  let diff = index - active;
+  const half = Math.floor(total / 2);
+  if (diff > half) diff -= total;
+  if (diff < -half) diff += total;
+  return diff;
+}
 
-  // Tablet (768px – 1023px)
-  if (containerWidth >= 768) {
-    if (abs === 1) {
-      return {
-        x: sign * containerWidth * 0.25,
-        y: -12,
-        scale: 0.82,
-        opacity: 0.92,
-        blur: 1.5,
-        zIndex: 20,
-      };
-    }
-    if (abs === 2) {
-      return {
-        x: sign * containerWidth * 0.39,
-        y: -24,
-        scale: 0.68,
-        opacity: 0.75,
-        blur: 3,
-        zIndex: 10,
-      };
-    }
-    return {
-      x: sign * containerWidth * 0.3,
-      y: -40,
-      scale: 0.5,
-      opacity: 0,
-      blur: 6,
-      zIndex: 1,
-    };
-  }
+function getForwardOffset(index: number, active: number, total: number): number {
+  return (index - active + total) % total;
+}
 
-  // Mobile (< 768px)
-  if (abs === 1) {
-    return {
-      x: sign * containerWidth * 0.34,
-      y: -10,
-      scale: 0.78,
-      opacity: 0.88,
-      blur: 1.5,
-      zIndex: 20,
-    };
+function getDefaultSizeForPiece(piece: LiveLookPiece): string {
+  const firstInStock = piece.sizes.find((s) => s.stock > 0);
+  return firstInStock?.size ?? piece.sizes[0]?.size ?? "One Size";
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function samplePiecewiseSmooth(
+  x: number,
+  knots: readonly (readonly [number, number])[]
+): number {
+  if (x <= knots[0][0]) return knots[0][1];
+  const last = knots[knots.length - 1];
+  if (x >= last[0]) return last[1];
+
+  for (let i = 0; i < knots.length - 1; i++) {
+    const [x0, y0] = knots[i];
+    const [x1, y1] = knots[i + 1];
+    if (x >= x0 && x <= x1) {
+      const t = smoothstep(x0, x1, x);
+      return y0 + (y1 - y0) * t;
+    }
   }
-  if (abs === 2) {
-    return {
-      x: sign * containerWidth * 0.54,
-      y: -20,
-      scale: 0.62,
-      opacity: 0.45,
-      blur: 3,
-      zIndex: 10,
-    };
-  }
+  return last[1];
+}
+
+// Smooth orbital depth curves for the 8-slot 360° ring
+const SCALE_KNOTS = [
+  [0, 1.0],
+  [1, 0.85],
+  [2, 0.74],
+  [3, 0.63],
+  [4, 0.56],
+] as const;
+
+const BLUR_KNOTS = [
+  [0, 0],
+  [0.35, 0],
+  [1.0, 1.4],
+  [2.0, 4.5],
+  [3.0, 7.8],
+  [4.0, 9.5],
+] as const;
+
+const OPACITY_KNOTS = [
+  [0, 1.0],
+  [1.0, 0.96],
+  [1.25, 0.94],
+  [2.0, 0.88],
+  [2.65, 0.34],
+  [3.0, 0.24],
+  [3.45, 0.14],
+  [3.85, 0],
+  [4.0, 0],
+] as const;
+
+/**
+ * Pure continuous 8-slot 360° orbital math driven by floating-point offset:
+ * - Front center (0°): sharp, full scale, centered.
+ * - Inner flanks (±45°): ±30.4%, crisp, scale 0.85.
+ * - Outer edges (±90°): ±43%, rich Gaussian blur (4.2px), scale 0.74.
+ * - Deep back ghost silhouettes (±135°): curve smoothly back inward (~±26.9%)
+ *   directly behind the inner flanks' shoulders at soft 0.24 atmospheric opacity,
+ *   emerging seamlessly on drag and fading to 0 before dead back (±180°).
+ */
+function computeOrbitalSlotStyles(
+  offset: number,
+  framing: AvatarFramingMetrics,
+  inspectProgress: number
+): OrbitalSlotStyles {
+  const absOffset = Math.min(4, Math.abs(offset));
+  const theta = (offset / ORBIT_SLOT_COUNT) * Math.PI * 2;
+  const depth = (Math.cos(theta) + 1) / 2;
+
+  const sinTheta = Math.sin(theta);
+  const rearConvergence = Math.max(0, 0.5 - depth) * 14.5;
+  const xPct = sinTheta * (43 - rearConvergence);
+  const yPct = (1 - depth) * -7.2;
+
+  const baseScale = samplePiecewiseSmooth(absOffset, SCALE_KNOTS);
+  const isFrontSlot = absOffset < 0.35;
+  const inspectScale = isFrontSlot
+    ? 1 + 0.035 * inspectProgress
+    : 1 - 0.12 * inspectProgress;
+  const scale = baseScale * framing.heightBoost * inspectScale;
+
+  const baseBlur = samplePiecewiseSmooth(absOffset, BLUR_KNOTS);
+  const blurPx = isFrontSlot ? baseBlur : baseBlur + inspectProgress * 5;
+
+  const baseOpacity = samplePiecewiseSmooth(absOffset, OPACITY_KNOTS);
+  const opacity = isFrontSlot
+    ? baseOpacity
+    : baseOpacity * (1 - inspectProgress);
+
+  const zIndex = Math.round(depth * 30);
+  const interactive = opacity > 0.35 && (isFrontSlot || inspectProgress < 0.2);
+
   return {
-    x: sign * containerWidth * 0.42,
-    y: -32,
-    scale: 0.46,
-    opacity: 0,
-    blur: 5,
-    zIndex: 1,
+    xPct,
+    yPct,
+    scale,
+    blurPx,
+    opacity,
+    zIndex,
+    interactive,
   };
 }
 
-/**
- * Clean editorial full-body mannequin silhouette SVG rendered ONLY if a local
- * `/images/looks/look-X.png` cutout has not been dropped into `public/images/looks/` yet.
- * Never shows a broken image icon and never draws a rectangular card box.
- */
-function EditorialMannequinSilhouette({
-  filename,
-  compact = false,
+export function ShopTheFitLookbook({
+  liveLooks,
 }: {
-  filename: string;
-  compact?: boolean;
+  liveLooks?: LiveLook[];
 }) {
-  return (
-    <div className="relative flex h-full w-full flex-col items-center justify-end">
-      <svg
-        viewBox="0 0 220 520"
-        fill="none"
-        aria-hidden="true"
-        className="h-full w-auto max-w-full drop-shadow-[0_14px_24px_rgba(10,10,10,0.08)]"
-      >
-        <defs>
-          <linearGradient id="dreevv-mannequin" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1D191A" stopOpacity="0.88" />
-            <stop offset="55%" stopColor="#2A2224" stopOpacity="0.82" />
-            <stop offset="100%" stopColor="#151213" stopOpacity="0.9" />
-          </linearGradient>
-        </defs>
-        {/* Head */}
-        <ellipse cx="110" cy="46" rx="22" ry="27" fill="url(#dreevv-mannequin)" />
-        {/* Neck */}
-        <rect x="100" y="70" width="20" height="18" rx="6" fill="url(#dreevv-mannequin)" />
-        {/* Boxy Streetwear Shoulders & Oversized Hoodie / Jersey Torso */}
-        <path
-          d="M52 104C58 90 76 86 110 86C144 86 162 90 168 104L184 224C185 234 176 242 166 240L154 236L148 168L146 266C146 274 139 280 130 280H90C81 280 74 274 74 266L72 168L66 236L54 240C44 242 35 234 36 224L52 104Z"
-          fill="url(#dreevv-mannequin)"
-        />
-        {/* Wide-Leg Architectural Trousers */}
-        <path
-          d="M74 276H146L154 468C154 474 149 478 143 478H118C113 478 110 474 110 468L108 352L106 468C106 474 103 478 98 478H73C67 478 62 474 62 468L74 276Z"
-          fill="url(#dreevv-mannequin)"
-        />
-        {/* Sculpted Low-Top Sneakers */}
-        <path
-          d="M64 478H102L106 498C106 504 101 508 94 508H56C50 508 46 503 48 497L64 478Z"
-          fill="#111111"
-        />
-        <path
-          d="M118 478H156L172 497C174 503 170 508 164 508H126C119 508 114 504 114 498L118 478Z"
-          fill="#111111"
-        />
-        {/* Subtle Crimson Accent Seam */}
-        <line
-          x1="110"
-          y1="102"
-          x2="110"
-          y2="262"
-          stroke="#E11D2E"
-          strokeOpacity="0.45"
-          strokeWidth="1.5"
-          strokeDasharray="3 5"
-        />
-      </svg>
-
-      {!compact && (
-        <span className="pointer-events-none absolute bottom-10 rounded-full bg-white/80 px-2.5 py-1 font-mono text-[10px] tracking-[0.04em] whitespace-nowrap text-[#0A0A0A]/65 backdrop-blur-xs">
-          Drop {filename} in /public/images/looks/
-        </span>
-      )}
-    </div>
-  );
-}
-
-interface CutoutAvatarProps {
-  look: LookbookEntry;
-  alt: string;
-  compact?: boolean;
-  className?: string;
-}
-
-function CutoutAvatar({
-  look,
-  alt,
-  compact = false,
-  className = "",
-}: CutoutAvatarProps) {
-  const [hasError, setHasError] = useState(false);
-
-  if (hasError) {
-    return (
-      <EditorialMannequinSilhouette
-        filename={look.filename}
-        compact={compact}
-      />
-    );
-  }
-
-  return (
-    /* eslint-disable-next-line @next/next/no-img-element */
-    <img
-      src={look.avatarSrc}
-      alt={alt}
-      draggable={false}
-      onError={() => setHasError(true)}
-      className={className}
-    />
-  );
-}
-
-interface DrawerBodyProps {
-  look: LookbookEntry;
-  items: ResolvedLookItem[];
-  activeItemId: string | null;
-  selectedSizes: Record<string, string>;
-  addedItemIds: Record<string, boolean>;
-  sizeErrorItemId: string | null;
-  fullLookAdded: boolean;
-  onSelectItem: (itemId: string) => void;
-  onSelectSize: (itemId: string, size: string) => void;
-  onAddItem: (item: ResolvedLookItem) => void;
-  onAddFullLook: () => void;
-  onClose: () => void;
-  prefersReducedMotion: boolean | null;
-}
-
-function InThisLookDrawer({
-  look,
-  items,
-  activeItemId,
-  selectedSizes,
-  addedItemIds,
-  sizeErrorItemId,
-  fullLookAdded,
-  onSelectItem,
-  onSelectSize,
-  onAddItem,
-  onAddFullLook,
-  onClose,
-  prefersReducedMotion,
-}: DrawerBodyProps) {
-  const { inStockItems, originalSubtotal, discountedTotal } = useMemo(
-    () => getLookBundleTotals(items, look.bundleDiscountPercent),
-    [items, look.bundleDiscountPercent]
+  const looks = useMemo(
+    () =>
+      liveLooks && liveLooks.length > 0 ? liveLooks : getFallbackTryTheLooks(),
+    [liveLooks]
   );
 
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0B0B0B] text-white">
-      {/* Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4 sm:px-7 sm:py-5">
-        <div>
-          <h3 className="font-display text-lg leading-tight font-semibold tracking-[-0.02em] text-white sm:text-xl">
-            In this look
-          </h3>
-          <p className="mt-0.5 font-sans text-xs text-white/50">
-            {items.length} pieces
-          </p>
-        </div>
+  const { addToCart, addBundleToCart } = useCart();
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close In this look drawer"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition-colors duration-200 hover:border-[#E11D2E] hover:bg-[#E11D2E] active:scale-95"
-        >
-          <X className="h-4 w-4" strokeWidth={1.9} />
-        </button>
-      </div>
-
-      {/* Scrollable Piece List */}
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5">
-        {items.map((item) => {
-          const isExpanded = activeItemId === item.id;
-          const isAdded = Boolean(addedItemIds[item.id]);
-          const chosenSize =
-            selectedSizes[item.id] ??
-            (item.sizes.length === 1 ? item.sizes[0] : "");
-          const hasSizeError = sizeErrorItemId === item.id;
-
-          return (
-            <div
-              key={item.id}
-              className={`overflow-hidden rounded-xl border transition-colors duration-200 ${
-                isExpanded
-                  ? "border-white/25 bg-white/[0.06]"
-                  : "border-white/10 bg-white/[0.025] hover:border-white/20"
-              }`}
-            >
-              {/* Row Header */}
-              <button
-                type="button"
-                onClick={() => onSelectItem(item.id)}
-                aria-expanded={isExpanded}
-                className="flex w-full items-center gap-3.5 p-3 text-left sm:p-3.5"
-              >
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[#1A1A1A]">
-                  {item.image ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover object-center"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center font-mono text-[10px] text-white/35 uppercase">
-                      Item
-                    </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-sans text-sm font-medium text-white">
-                    {item.title}
-                  </p>
-                  <p className="mt-0.5 font-sans text-xs text-white/50">
-                    {item.category}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span className="font-sans text-xs font-semibold text-white tabular-nums">
-                      {formatPrice(item.price)}
-                    </span>
-                    {!item.inStock && (
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-sans text-[10px] font-medium text-white/70">
-                        Restocking Soon
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Circular + / Checkmark Toggle */}
-                <span
-                  aria-hidden="true"
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${
-                    isAdded
-                      ? "border-[#E11D2E] bg-[#E11D2E] text-white"
-                      : isExpanded
-                        ? "border-white bg-white text-[#0A0A0A]"
-                        : "border-white/20 bg-white/5 text-white"
-                  }`}
-                >
-                  {isAdded ? (
-                    <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
-                  ) : (
-                    <Plus
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                        isExpanded ? "rotate-45" : ""
-                      }`}
-                      strokeWidth={2}
-                    />
-                  )}
-                </span>
-              </button>
-
-              {/* Smoothly Expanding Size Picker + Add to Bag */}
-              <AnimatePresence initial={false}>
-                {isExpanded && (
-                  <motion.div
-                    initial={
-                      prefersReducedMotion
-                        ? { opacity: 0 }
-                        : { height: 0, opacity: 0 }
-                    }
-                    animate={
-                      prefersReducedMotion
-                        ? { opacity: 1 }
-                        : { height: "auto", opacity: 1 }
-                    }
-                    exit={
-                      prefersReducedMotion
-                        ? { opacity: 0 }
-                        : { height: 0, opacity: 0 }
-                    }
-                    transition={{ duration: 0.28, ease: ZOOM_EASE }}
-                    className="overflow-hidden border-t border-white/10"
-                  >
-                    <div className="space-y-3.5 p-3.5 sm:p-4">
-                      {item.inStock ? (
-                        <>
-                          <div>
-                            <div className="mb-2 flex items-center justify-between">
-                              <span className="font-sans text-[11px] font-medium text-white/55">
-                                Size
-                              </span>
-                              {hasSizeError && (
-                                <span className="font-sans text-[11px] font-medium text-[#FF3B4E]">
-                                  Select a size
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex flex-wrap gap-1.5">
-                              {item.sizes.map((size) => {
-                                const isPicked = chosenSize === size;
-                                return (
-                                  <button
-                                    key={size}
-                                    type="button"
-                                    onClick={() => onSelectSize(item.id, size)}
-                                    aria-pressed={isPicked}
-                                    className={`min-w-[40px] rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-all duration-150 active:scale-95 ${
-                                      isPicked
-                                        ? "border-white bg-white text-[#0A0A0A]"
-                                        : hasSizeError
-                                          ? "border-[#E11D2E]/70 bg-white/5 text-white hover:border-white"
-                                          : "border-white/20 bg-white/5 text-white/80 hover:border-white/60 hover:text-white"
-                                    }`}
-                                  >
-                                    {size}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          <div className="flex flex-col gap-2">
-                            <button
-                              type="button"
-                              onClick={() => onAddItem(item)}
-                              className={`w-full rounded-full py-2.5 font-sans text-xs font-medium transition-colors duration-200 active:scale-[0.98] ${
-                                isAdded
-                                  ? "bg-[#E11D2E] text-white"
-                                  : "bg-white text-[#0A0A0A] hover:bg-[#E11D2E] hover:text-white"
-                              }`}
-                            >
-                              {isAdded ? "Added ✓" : "Add to bag"}
-                            </button>
-
-                            <Link
-                              href={item.productHref}
-                              className="inline-flex items-center justify-center gap-1 py-0.5 font-sans text-[11px] text-white/55 transition-colors hover:text-white"
-                            >
-                              <span>View product</span>
-                              <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
-                            </Link>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-sans text-xs text-white/60">
-                            Restocking Soon
-                          </span>
-                          <Link
-                            href={item.productHref}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/25 px-3.5 py-1.5 font-sans text-xs font-medium text-white transition-colors hover:border-[#E11D2E] hover:bg-[#E11D2E]"
-                          >
-                            <span>View Product</span>
-                            <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
-                          </Link>
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Sticky Bottom "Complete the look" Bundle Footer */}
-      <div className="shrink-0 border-t border-white/10 bg-[#0B0B0B] px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:px-7 sm:py-5">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="font-sans text-xs font-medium text-white/80">
-            Complete the look
-          </span>
-          <span className="rounded-full border border-[#E11D2E]/40 bg-[#E11D2E]/15 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#FF3B4E] uppercase">
-            SAVE {look.bundleDiscountPercent}%
-          </span>
-        </div>
-
-        <button
-          type="button"
-          disabled={inStockItems.length === 0}
-          onClick={onAddFullLook}
-          className={`flex w-full items-center justify-between rounded-full px-5 py-3.5 font-sans text-xs font-semibold transition-colors duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm ${
-            fullLookAdded
-              ? "bg-[#E11D2E] text-white"
-              : "bg-white text-[#0A0A0A] hover:bg-[#E11D2E] hover:text-white"
-          }`}
-        >
-          <span>
-            {fullLookAdded ? "Full look added ✓" : "Add full look"}
-          </span>
-          <span className="flex items-baseline gap-2 tabular-nums">
-            {originalSubtotal > 0 && (
-              <span className="text-xs font-normal line-through opacity-55">
-                {formatPrice(originalSubtotal)}
-              </span>
-            )}
-            <span className="font-bold">{formatPrice(discountedTotal)}</span>
-          </span>
-        </button>
-      </div>
-    </div>
+  // Settled look state (never mutates mid-drag so right-side cards stay calm & flicker-free)
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [displayedCardIndex, setDisplayedCardIndex] = useState(0);
+  const [cardPhase, setCardPhase] = useState<"idle" | "exiting" | "entering">(
+    "idle"
   );
-}
+  const [sweepKey, setSweepKey] = useState(0);
+  // Sliding virtual window center (integer round of currentFloatIndex)
+  const [baseSlot, setBaseSlot] = useState(0);
 
-export function ShopTheFitLookbook() {
-  const prefersReducedMotion = useReducedMotion();
-  const { addToCart } = useCart();
-
-  const [virtualIndex, setVirtualIndex] = useState(0);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [inspectMode, setInspectMode] = useState(false);
+  const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+  const [isUserPaused, setIsUserPaused] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [sizePickerPieceId, setSizePickerPieceId] = useState<string | null>(
+    null
+  );
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>(
     {}
   );
-  const [addedItemIds, setAddedItemIds] = useState<Record<string, boolean>>({});
-  const [sizeErrorItemId, setSizeErrorItemId] = useState<string | null>(null);
-  const [fullLookAdded, setFullLookAdded] = useState(false);
-  const [bagToast, setBagToast] = useState<string | null>(null);
-  const [devToast, setDevToast] = useState<string | null>(null);
-  const [containerWidth, setContainerWidth] = useState(1440);
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
-  const sectionRef = useRef<HTMLElement>(null);
-  const stepTimersRef = useRef<number[]>([]);
+  // Mouse-following circular cursor state (idle | dragging | releasing black-dot shrink)
+  const [cursorVisible, setCursorVisible] = useState(false);
+  const [cursorMode, setCursorMode] = useState<"view" | "drag">("drag");
+  const [cursorPhase, setCursorPhase] = useState<
+    "idle" | "dragging" | "releasing"
+  >("idle");
+
+  // Direct-DOM orbital physics & cursor refs (60fps zero-React-render motion)
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cursorElRef = useRef<HTMLDivElement>(null);
+  const slotOuterMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const slotInnerMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const slotFramingMapRef = useRef<Map<number, AvatarFramingMetrics>>(
+    new Map()
+  );
+
+  const currentFloatRef = useRef(0);
+  const targetFloatRef = useRef(0);
+  const baseSlotRef = useRef(0);
+  const activeIndexRef = useRef(0);
+  const inspectTargetRef = useRef(0);
+  const inspectProgressRef = useRef(0);
+
+  const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const pointerCurrRef = useRef({ x: 0, y: 0 });
+  const cursorVisibleRef = useRef(false);
+  const cursorPhaseRef = useRef<"idle" | "dragging" | "releasing">("idle");
+  const cursorReleaseTimerRef = useRef<number | null>(null);
+  const cardTransitionTimerRef = useRef<number | null>(null);
+
+  // Active grab-and-rotate refs
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartFloatRef = useRef(0);
+  const totalDragPxRef = useRef(0);
+  const lastMoveXRef = useRef(0);
+  const lastMoveTimeRef = useRef(0);
+  const velocitySlotsPerSecRef = useRef(0);
+
+  // Mobile touch swipe ref
   const touchStartXRef = useRef<number | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-  const devToastTimerRef = useRef<number | null>(null);
-  const fullLookTimerRef = useRef<number | null>(null);
 
-  const totalLooks = LOOKS_DATA.length;
-  const activeLookIdx =
-    ((virtualIndex % totalLooks) + totalLooks) % totalLooks;
-  const isMobileViewport = containerWidth < 1024;
+  // Pause-aware remaining-time auto-play refs
+  const remainingMsRef = useRef(AUTOPLAY_MS);
+  const playStartAtRef = useRef<number | null>(null);
 
-  const activeLook = LOOKS_DATA[activeLookIdx] ?? LOOKS_DATA[0];
-  const resolvedItems = useMemo(
-    () => resolveLookItems(activeLook),
-    [activeLook]
-  );
-  const activeItem = useMemo(
-    () => resolvedItems.find((it) => it.id === activeItemId) ?? null,
-    [resolvedItems, activeItemId]
-  );
+  // Unified rAF handle
+  const rafIdRef = useRef<number | null>(null);
 
-  // Measure live full-width runway stage width via ResizeObserver
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
+  const safeIndex = wrapMod(activeIndex, looks.length);
+  const activeLook = looks[safeIndex];
+  const displayedLook = looks[wrapMod(displayedCardIndex, looks.length)];
+  const activeAmbientBg =
+    LOOK_AMBIENT_TINTS[safeIndex % LOOK_AMBIENT_TINTS.length];
+  const isEffectivelyPaused = isUserPaused || inspectMode || isDragging;
 
-    const updateWidth = (w: number) => {
-      if (w > 0) setContainerWidth(w);
-    };
-    updateWidth(el.getBoundingClientRect().width);
+  // Apply orbital geometry directly to all mounted virtual slot DOM nodes
+  const paintOrbitFrame = useCallback(() => {
+    const currFloat = currentFloatRef.current;
+    const inspectP = inspectProgressRef.current;
 
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width) updateWidth(width);
+    slotOuterMapRef.current.forEach((outerEl, slotIndex) => {
+      const innerEl = slotInnerMapRef.current.get(slotIndex);
+      if (!innerEl) return;
+      const framing = slotFramingMapRef.current.get(slotIndex) ?? {
+        bottomPadPct: 4.0,
+        heightBoost: 1.0,
+      };
+      const offset = slotIndex - currFloat;
+      const s = computeOrbitalSlotStyles(offset, framing, inspectP);
+
+      outerEl.style.zIndex = String(s.zIndex);
+      outerEl.style.transform = `translate3d(${s.xPct.toFixed(3)}%, 0, 0)`;
+
+      innerEl.style.transform = `translate3d(0, ${s.yPct.toFixed(3)}%, 0) scale(${s.scale.toFixed(4)})`;
+      innerEl.style.filter =
+        s.blurPx <= 0.05 ? "none" : `blur(${s.blurPx.toFixed(2)}px)`;
+      innerEl.style.opacity = s.opacity.toFixed(3);
+      innerEl.style.pointerEvents = s.interactive ? "auto" : "none";
     });
-    observer.observe(el);
-    return () => observer.disconnect();
   }, []);
 
-  // Lock body scroll cleanly when mobile overlay is open
-  useEffect(() => {
-    if (!isDrawerOpen || !isMobileViewport) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isDrawerOpen, isMobileViewport]);
+  // Kick off unified 60fps rAF loop (stops cleanly when settled & cursor hidden)
+  const ensureAnimationLoop = useCallback(() => {
+    if (rafIdRef.current !== null) return;
 
-  // Escape closes drawer/zoom cleanly
-  useEffect(() => {
-    if (!isDrawerOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsDrawerOpen(false);
-        setActiveItemId(null);
+    const halfCursor = CURSOR_SIZE_PX / 2;
+
+    const tick = () => {
+      const target = targetFloatRef.current;
+      let curr = currentFloatRef.current;
+      const diff = target - curr;
+      const lerpFactor = isDraggingRef.current
+        ? ORBIT_DRAG_LERP
+        : ORBIT_SETTLE_LERP;
+
+      let keepRunning = false;
+
+      if (Math.abs(diff) > 0.0008) {
+        curr += diff * lerpFactor;
+        currentFloatRef.current = curr;
+        keepRunning = true;
+      } else if (diff !== 0 && !isDraggingRef.current) {
+        curr = target;
+        currentFloatRef.current = curr;
+      }
+
+      const inspectDiff = inspectTargetRef.current - inspectProgressRef.current;
+      if (Math.abs(inspectDiff) > 0.002) {
+        inspectProgressRef.current += inspectDiff * 0.16;
+        keepRunning = true;
+      } else if (inspectDiff !== 0) {
+        inspectProgressRef.current = inspectTargetRef.current;
+      }
+
+      const roundedBase = Math.round(curr);
+      if (roundedBase !== baseSlotRef.current) {
+        baseSlotRef.current = roundedBase;
+        setBaseSlot(roundedBase);
+      }
+
+      paintOrbitFrame();
+
+      // Smooth floating cursor interpolation
+      if (
+        (cursorVisibleRef.current || cursorPhaseRef.current === "releasing") &&
+        inspectTargetRef.current < 0.5
+      ) {
+        const c = pointerCurrRef.current;
+        const t = pointerTargetRef.current;
+        c.x += (t.x - c.x) * CURSOR_LERP_FACTOR;
+        c.y += (t.y - c.y) * CURSOR_LERP_FACTOR;
+        if (cursorElRef.current) {
+          cursorElRef.current.style.transform = `translate3d(${(c.x - halfCursor).toFixed(2)}px, ${(c.y - halfCursor).toFixed(2)}px, 0)`;
+        }
+        keepRunning = true;
+      }
+
+      if (keepRunning || isDraggingRef.current) {
+        rafIdRef.current = window.requestAnimationFrame(tick);
+      } else {
+        rafIdRef.current = null;
       }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [isDrawerOpen]);
 
-  const clearStepQueue = useCallback(() => {
-    for (const id of stepTimersRef.current) {
-      window.clearTimeout(id);
+    rafIdRef.current = window.requestAnimationFrame(tick);
+  }, [paintOrbitFrame]);
+
+  // Sync inspectMode target into orbital animation loop
+  useEffect(() => {
+    inspectTargetRef.current = inspectMode ? 1 : 0;
+    ensureAnimationLoop();
+  }, [inspectMode, ensureAnimationLoop]);
+
+  // Ensure newly mounted virtual slots paint immediately on baseSlot shift
+  useEffect(() => {
+    paintOrbitFrame();
+  }, [baseSlot, paintOrbitFrame]);
+
+  // Clean up rAF and transition timers on unmount
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      if (cardTransitionTimerRef.current !== null) {
+        window.clearTimeout(cardTransitionTimerRef.current);
+        cardTransitionTimerRef.current = null;
+      }
+      if (cursorReleaseTimerRef.current !== null) {
+        window.clearTimeout(cursorReleaseTimerRef.current);
+        cursorReleaseTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Two-stage card swap: 120ms clean blank-shell exit fade -> sequential cascade entry
+  const triggerCardCascadeTo = useCallback((nextLookIdx: number) => {
+    if (cardTransitionTimerRef.current !== null) {
+      window.clearTimeout(cardTransitionTimerRef.current);
+      cardTransitionTimerRef.current = null;
     }
-    stepTimersRef.current = [];
+    setCardPhase("exiting");
+    cardTransitionTimerRef.current = window.setTimeout(() => {
+      cardTransitionTimerRef.current = null;
+      setDisplayedCardIndex(nextLookIdx);
+      setSweepKey((k) => k + 1);
+      setCardPhase("entering");
+    }, CARD_EXIT_BEAT_MS);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      clearStepQueue();
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (devToastTimerRef.current)
-        window.clearTimeout(devToastTimerRef.current);
-      if (fullLookTimerRef.current)
-        window.clearTimeout(fullLookTimerRef.current);
-    };
-  }, [clearStepQueue]);
+  const settleOnSlot = useCallback(
+    (targetSlot: number, forceCardRefresh = false) => {
+      targetFloatRef.current = targetSlot;
+      const nextLookIdx = wrapMod(targetSlot, looks.length);
+      const changed = nextLookIdx !== activeIndexRef.current;
 
-  const showBagToast = useCallback((message: string) => {
-    setBagToast(message);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => {
-      setBagToast(null);
-    }, 2200);
-  }, []);
-
-  // Strict sequential stepping queue: never jumps ±2 in one frame; always orbits ±1 per tick
-  const rotateBy = useCallback(
-    (delta: number) => {
-      if (delta === 0) return;
-      clearStepQueue();
-      setActiveItemId(null);
-      setSizeErrorItemId(null);
-      setFullLookAdded(false);
-
-      const direction = delta > 0 ? 1 : -1;
-      const steps = Math.abs(delta);
-
-      setVirtualIndex((v) => v + direction);
-
-      for (let i = 1; i < steps; i++) {
-        const timerId = window.setTimeout(() => {
-          setVirtualIndex((v) => v + direction);
-        }, i * 210);
-        stepTimersRef.current.push(timerId);
+      if (changed || forceCardRefresh) {
+        activeIndexRef.current = nextLookIdx;
+        setActiveIndex(nextLookIdx);
+        setHoveredPinId(null);
+        setSizePickerPieceId(null);
+        triggerCardCascadeTo(nextLookIdx);
       }
+
+      remainingMsRef.current = AUTOPLAY_MS;
+      playStartAtRef.current = Date.now();
+      ensureAnimationLoop();
     },
-    [clearStepQueue]
+    [looks.length, ensureAnimationLoop, triggerCardCascadeTo]
   );
 
-  const selectLookByTargetIndex = useCallback(
+  const stepOrbitBy = useCallback(
+    (deltaSlots: number) => {
+      const nextSlot = Math.round(targetFloatRef.current) + deltaSlots;
+      settleOnSlot(nextSlot);
+    },
+    [settleOnSlot]
+  );
+
+  const jumpToLookIndex = useCallback(
     (targetIdx: number) => {
-      const delta = getShortestCircularDelta(
-        activeLookIdx,
+      const currentSlot = Math.round(targetFloatRef.current);
+      const currentMod = wrapMod(currentSlot, looks.length);
+      const shortestDelta = getCircularOffset(
         targetIdx,
-        totalLooks
+        currentMod,
+        looks.length
       );
-      rotateBy(delta);
+      settleOnSlot(currentSlot + shortestDelta);
     },
-    [activeLookIdx, rotateBy, totalLooks]
+    [looks.length, settleOnSlot]
   );
 
-  const handleOpenDrawer = useCallback(() => {
-    setIsDrawerOpen(true);
-    setActiveItemId(null);
-  }, []);
+  const goNext = useCallback(() => stepOrbitBy(1), [stepOrbitBy]);
+  const goPrev = useCallback(() => stepOrbitBy(-1), [stepOrbitBy]);
 
-  const handleCloseDrawer = useCallback(() => {
-    setIsDrawerOpen(false);
-    setActiveItemId(null);
-    setSizeErrorItemId(null);
-  }, []);
+  // Pause-aware 5000ms auto-play synced onto the exact same 8-slot orbital ring
+  useEffect(() => {
+    if (looks.length <= 1) return;
 
-  const handleSelectItem = useCallback((itemId: string) => {
-    setActiveItemId((prev) => (prev === itemId ? null : itemId));
-    setSizeErrorItemId(null);
-  }, []);
-
-  const handleSelectSize = useCallback((itemId: string, size: string) => {
-    setSelectedSizes((prev) => ({ ...prev, [itemId]: size }));
-    setSizeErrorItemId((prev) => (prev === itemId ? null : prev));
-  }, []);
-
-  const handleAddItem = useCallback(
-    (item: ResolvedLookItem) => {
-      if (!item.inStock) return;
-      const chosenSize =
-        selectedSizes[item.id] ??
-        (item.sizes.length === 1 ? item.sizes[0] : "");
-
-      if (!chosenSize) {
-        setSizeErrorItemId(item.id);
-        return;
+    if (isEffectivelyPaused) {
+      if (playStartAtRef.current !== null) {
+        const elapsed = Date.now() - playStartAtRef.current;
+        remainingMsRef.current = Math.max(200, remainingMsRef.current - elapsed);
+        playStartAtRef.current = null;
       }
-
-      addToCart({
-        name: item.title,
-        size: chosenSize,
-        price: item.price,
-        colorName: item.colorName,
-        image: item.image,
-      });
-
-      setAddedItemIds((prev) => ({ ...prev, [item.id]: true }));
-      showBagToast("Added to bag");
-    },
-    [addToCart, selectedSizes, showBagToast]
-  );
-
-  const handleAddFullLook = useCallback(() => {
-    const inStockItems = resolvedItems.filter((it) => it.inStock);
-    if (inStockItems.length === 0) return;
-
-    const discountMultiplier = 1 - activeLook.bundleDiscountPercent / 100;
-    const nextAdded: Record<string, boolean> = {};
-
-    for (const item of inStockItems) {
-      const size =
-        selectedSizes[item.id] ??
-        item.sizes[Math.min(1, item.sizes.length - 1)] ??
-        item.sizes[0] ??
-        "One Size";
-
-      addToCart({
-        name: item.title,
-        size,
-        price: Math.round(item.price * discountMultiplier),
-        colorName: item.colorName,
-        image: item.image,
-      });
-      nextAdded[item.id] = true;
-    }
-
-    setAddedItemIds((prev) => ({ ...prev, ...nextAdded }));
-    setFullLookAdded(true);
-    showBagToast("Full look added to bag");
-
-    if (fullLookTimerRef.current) {
-      window.clearTimeout(fullLookTimerRef.current);
-    }
-    fullLookTimerRef.current = window.setTimeout(() => {
-      setFullLookAdded(false);
-    }, 2200);
-  }, [
-    activeLook.bundleDiscountPercent,
-    addToCart,
-    resolvedItems,
-    selectedSizes,
-    showBagToast,
-  ]);
-
-  // Development-only Shift + Click hotspot coordinate helper
-  const handleModelClick = (
-    e: ReactMouseEvent<HTMLDivElement>,
-    onNormalClick?: () => void
-  ) => {
-    if (IS_DEV && e.shiftKey) {
-      e.preventDefault();
-      e.stopPropagation();
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = Math.max(
-        0,
-        Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)
-      );
-      const y = Math.max(
-        0,
-        Math.min(100, ((e.clientY - rect.top) / rect.height) * 100)
-      );
-      const xFixed = x.toFixed(1);
-      const yFixed = y.toFixed(1);
-      const snippet = `hotspot_x: ${xFixed}, hotspot_y: ${yFixed}`;
-
-      console.log(`[ShopTheFit Dev Helper] ${snippet}`);
-
-      try {
-        void navigator.clipboard?.writeText(snippet);
-      } catch {
-        // Ignore clipboard errors in restricted contexts
-      }
-
-      setDevToast(`hotspot_x: ${xFixed}, hotspot_y: ${yFixed}`);
-      if (devToastTimerRef.current) {
-        window.clearTimeout(devToastTimerRef.current);
-      }
-      devToastTimerRef.current = window.setTimeout(() => {
-        setDevToast(null);
-      }, 3000);
       return;
     }
 
-    onNormalClick?.();
+    playStartAtRef.current = Date.now();
+    const delay = Math.max(200, remainingMsRef.current);
+    const timer = window.setTimeout(() => {
+      remainingMsRef.current = AUTOPLAY_MS;
+      playStartAtRef.current = Date.now();
+      const nextSlot = Math.round(targetFloatRef.current) + 1;
+      targetFloatRef.current = nextSlot;
+      const nextLookIdx = wrapMod(nextSlot, looks.length);
+      activeIndexRef.current = nextLookIdx;
+      setActiveIndex(nextLookIdx);
+      setHoveredPinId(null);
+      setSizePickerPieceId(null);
+      triggerCardCascadeTo(nextLookIdx);
+      ensureAnimationLoop();
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    isEffectivelyPaused,
+    safeIndex,
+    looks.length,
+    ensureAnimationLoop,
+    triggerCardCascadeTo,
+  ]);
+
+  // Defensive cursor hide on scroll / blur (when not dragging)
+  useEffect(() => {
+    const hideOnWindowEvent = () => {
+      if (isDraggingRef.current) return;
+      cursorVisibleRef.current = false;
+      setCursorVisible(false);
+      setCursorMode("drag");
+    };
+
+    window.addEventListener("scroll", hideOnWindowEvent, { passive: true });
+    window.addEventListener("blur", hideOnWindowEvent);
+    return () => {
+      window.removeEventListener("scroll", hideOnWindowEvent);
+      window.removeEventListener("blur", hideOnWindowEvent);
+    };
+  }, []);
+
+  // Window-level pointermove / pointerup while dragging so 1:1 rotation never drops even outside stage
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (!isDraggingRef.current) return;
+
+      if (stageRef.current) {
+        const rect = stageRef.current.getBoundingClientRect();
+        pointerTargetRef.current = {
+          x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+          y: Math.max(0, Math.min(rect.height, e.clientY - rect.top)),
+        };
+      }
+
+      const now = performance.now();
+      const dt = Math.max(8, now - lastMoveTimeRef.current);
+      const stepDx = e.clientX - lastMoveXRef.current;
+      const instVel = (stepDx / DRAG_PIXELS_PER_SLOT / dt) * 1000;
+      velocitySlotsPerSecRef.current =
+        velocitySlotsPerSecRef.current * 0.55 + instVel * 0.45;
+      lastMoveXRef.current = e.clientX;
+      lastMoveTimeRef.current = now;
+
+      const deltaX = e.clientX - dragStartXRef.current;
+      totalDragPxRef.current = Math.max(
+        totalDragPxRef.current,
+        Math.abs(deltaX)
+      );
+      targetFloatRef.current =
+        dragStartFloatRef.current - deltaX / DRAG_PIXELS_PER_SLOT;
+      ensureAnimationLoop();
+    };
+
+    const finishDrag = (e: PointerEvent) => {
+      if (!isDraggingRef.current) return;
+      isDraggingRef.current = false;
+      setIsDragging(false);
+
+      let releasedInside = true;
+      if (stageRef.current) {
+        const rect = stageRef.current.getBoundingClientRect();
+        releasedInside =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+      }
+
+      const didDrag = totalDragPxRef.current >= CLICK_DRAG_LIMIT_PX;
+
+      if (didDrag) {
+        // Trigger smooth black-dot shrink (220ms shrink + 90ms hold) before returning to hover state
+        if (cursorReleaseTimerRef.current !== null) {
+          window.clearTimeout(cursorReleaseTimerRef.current);
+        }
+        cursorPhaseRef.current = "releasing";
+        setCursorPhase("releasing");
+        cursorReleaseTimerRef.current = window.setTimeout(() => {
+          cursorReleaseTimerRef.current = null;
+          cursorPhaseRef.current = "idle";
+          setCursorPhase("idle");
+          if (!releasedInside) {
+            cursorVisibleRef.current = false;
+            setCursorVisible(false);
+            setCursorMode("drag");
+          }
+        }, CURSOR_RELEASE_DOT_MS);
+
+        const inertia = Math.max(
+          -1.2,
+          Math.min(1.2, -velocitySlotsPerSecRef.current * 0.13)
+        );
+        const snappedSlot = Math.round(targetFloatRef.current + inertia);
+        settleOnSlot(snappedSlot);
+      } else {
+        cursorPhaseRef.current = "idle";
+        setCursorPhase("idle");
+        if (!releasedInside) {
+          cursorVisibleRef.current = false;
+          setCursorVisible(false);
+          setCursorMode("drag");
+        }
+        // Snap cleanly without firing a false look change
+        targetFloatRef.current = Math.round(targetFloatRef.current);
+        ensureAnimationLoop();
+      }
+    };
+
+    window.addEventListener("pointermove", onWindowPointerMove);
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+
+    return () => {
+      window.removeEventListener("pointermove", onWindowPointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+    };
+  }, [isDragging, ensureAnimationLoop, settleOnSlot]);
+
+  // Escape key exits Pin Inspect Mode
+  useEffect(() => {
+    if (!inspectMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setInspectMode(false);
+        setHoveredPinId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inspectMode]);
+
+  const handleStagePointerEnter = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!stageRef.current || inspectMode || e.pointerType !== "mouse") return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    pointerTargetRef.current = { x, y };
+    pointerCurrRef.current = { x, y };
+    cursorVisibleRef.current = true;
+    setCursorVisible(true);
+    ensureAnimationLoop();
   };
 
-  // Horizontal touch swipe for mobile runway carousel
-  const handleRunwayTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (isDrawerOpen) return;
-    touchStartXRef.current = e.touches[0]?.clientX ?? null;
-  };
+  const handleStagePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!stageRef.current || inspectMode || e.pointerType !== "mouse") return;
+    if (isDraggingRef.current) return;
 
-  const handleRunwayTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (isDrawerOpen || touchStartXRef.current === null) return;
-    const endX = e.changedTouches[0]?.clientX;
-    if (endX === undefined) return;
-    const diff = touchStartXRef.current - endX;
-    touchStartXRef.current = null;
-    if (Math.abs(diff) > 45) {
-      rotateBy(diff > 0 ? 1 : -1);
+    const rect = stageRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const isInside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
+
+    if (!isInside) {
+      cursorVisibleRef.current = false;
+      setCursorVisible(false);
+      setCursorMode("drag");
+    } else {
+      pointerTargetRef.current = { x, y };
+      if (!cursorVisibleRef.current) {
+        pointerCurrRef.current = { x, y };
+        cursorVisibleRef.current = true;
+        setCursorVisible(true);
+      }
+      ensureAnimationLoop();
     }
   };
 
-  const zoomScale = activeItem ? activeItem.zoomScale : 1;
-  const zoomOrigin = activeItem
-    ? `${activeItem.hotspot_x}% ${activeItem.hotspot_y}%`
-    : "50% 50%";
+  const handleStagePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (inspectMode || e.button !== 0) return;
 
-  const stageStyle = {
-    backgroundColor: "#FFFFFF",
-    "--active-glow": "transparent",
-  } as CSSProperties;
+    if (stageRef.current && e.pointerType === "mouse") {
+      const rect = stageRef.current.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      pointerTargetRef.current = { x, y };
+      if (!cursorVisibleRef.current) {
+        pointerCurrRef.current = { x, y };
+        cursorVisibleRef.current = true;
+        setCursorVisible(true);
+      }
+    }
+
+    if (cursorReleaseTimerRef.current !== null) {
+      window.clearTimeout(cursorReleaseTimerRef.current);
+      cursorReleaseTimerRef.current = null;
+    }
+    isDraggingRef.current = true;
+    cursorPhaseRef.current = "dragging";
+    dragStartXRef.current = e.clientX;
+    dragStartFloatRef.current = currentFloatRef.current;
+    targetFloatRef.current = currentFloatRef.current;
+    totalDragPxRef.current = 0;
+    lastMoveXRef.current = e.clientX;
+    lastMoveTimeRef.current = performance.now();
+    velocitySlotsPerSecRef.current = 0;
+
+    setCursorPhase("dragging");
+    setIsDragging(true);
+    ensureAnimationLoop();
+  };
+
+  const handleStagePointerLeave = () => {
+    if (isDraggingRef.current) return;
+    cursorVisibleRef.current = false;
+    setCursorVisible(false);
+    setCursorMode("drag");
+  };
+
+  const handleSectionKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
+    if (inspectMode) return;
+    if (e.key === "ArrowRight") goNext();
+    else if (e.key === "ArrowLeft") goPrev();
+  };
+
+  const getSizeForPiece = (piece: LiveLookPiece): string =>
+    selectedSizes[piece.hotspotId] ?? getDefaultSizeForPiece(piece);
+
+  const addPieceWithSize = (piece: LiveLookPiece, chosenSize: string) => {
+    if (!piece.inStock) return;
+    addToCart({
+      productId: piece.productId,
+      name: piece.name,
+      size: chosenSize,
+      price: piece.price,
+      colorName: piece.colorName,
+      image: piece.image,
+    });
+    setSizePickerPieceId(null);
+    setJustAddedId(piece.hotspotId);
+    window.setTimeout(() => {
+      setJustAddedId((curr) => (curr === piece.hotspotId ? null : curr));
+    }, 1300);
+  };
+
+  const handleQuickAddClick = (piece: LiveLookPiece) => {
+    if (!piece.inStock) return;
+    const inStockSizes = piece.sizes.filter((s) => s.stock > 0);
+    if (inStockSizes.length > 1 && sizePickerPieceId !== piece.hotspotId) {
+      setSizePickerPieceId(piece.hotspotId);
+      return;
+    }
+    addPieceWithSize(piece, getSizeForPiece(piece));
+  };
+
+  const handleChooseSizeAndAdd = (piece: LiveLookPiece, size: string) => {
+    setSelectedSizes((prev) => ({ ...prev, [piece.hotspotId]: size }));
+    addPieceWithSize(piece, size);
+  };
+
+  // Live bundle calculation (only in-stock pieces)
+  const inStockPieces = activeLook.pieces.filter((p) => p.inStock);
+  const bundleSubtotal = inStockPieces.reduce((sum, p) => sum + p.price, 0);
+  const allPiecesInStock =
+    activeLook.pieces.length > 0 &&
+    inStockPieces.length === activeLook.pieces.length;
+  const activeBundleDiscountPct =
+    allPiecesInStock && activeLook.bundleDiscountPercent > 0
+      ? activeLook.bundleDiscountPercent
+      : 0;
+  const bundleDiscountAmount = Math.round(
+    (bundleSubtotal * activeBundleDiscountPct) / 100
+  );
+  const bundleFinalTotal = Math.max(0, bundleSubtotal - bundleDiscountAmount);
+
+  const handleAddFullLook = () => {
+    if (inStockPieces.length === 0) return;
+    addBundleToCart({
+      lookId: activeLook.id,
+      lookTitle: activeLook.title,
+      discountPercent: activeBundleDiscountPct,
+      items: inStockPieces.map((p) => ({
+        productId: p.productId,
+        name: p.name,
+        size: getSizeForPiece(p),
+        price: p.price,
+        colorName: p.colorName,
+        image: p.image,
+      })),
+    });
+  };
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (inspectMode) return;
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (inspectMode || touchStartXRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (delta < -38) goNext();
+    else if (delta > 38) goPrev();
+  };
+
+  const pieceCount = displayedLook.pieces.length;
+
+  // Virtual sliding window of 9 continuous orbital slots keyed by stable slotIndex
+  const virtualSlots = useMemo(
+    () => WINDOW_OFFSETS.map((k) => baseSlot + k),
+    [baseSlot]
+  );
 
   return (
     <section
-      ref={sectionRef}
-      aria-label="Shop the Fit Runway Lookbook"
-      style={stageStyle}
-      className="relative h-[88dvh] min-h-[640px] max-h-[960px] w-full overflow-hidden bg-[#FFFFFF] text-[#0A0A0A] select-none md:h-[92vh]"
+      id="try-the-look"
+      aria-label="Try the Look."
+      onKeyDown={handleSectionKeyDown}
+      style={{ backgroundColor: activeAmbientBg }}
+      className="relative isolate z-0 w-full max-w-none overflow-hidden font-sans text-[#111111] transition-[background-color] duration-[800ms] ease-in-out"
     >
-      {/* Main Stage Wrapper (Full-Width Runway or Desktop 50/50 Split) */}
-      <div
-        onTouchStart={handleRunwayTouchStart}
-        onTouchEnd={handleRunwayTouchEnd}
-        className="relative flex h-full w-full flex-col lg:flex-row"
-      >
-        {/* LEFT / MAIN FRAMELESS STUDIO RUNWAY STAGE */}
-        <motion.div
-          layout={!prefersReducedMotion}
-          transition={{ duration: 0.55, ease: ZOOM_EASE }}
-          onClick={() => {
-            if (isDrawerOpen && activeItemId) {
-              setActiveItemId(null);
-            }
-          }}
-          className={`relative flex h-full flex-col justify-end overflow-hidden px-5 pb-6 sm:px-8 md:px-12 md:pb-8 ${
-            isDrawerOpen ? "w-full lg:w-1/2" : "w-full"
-          }`}
-        >
-          {/* Giant Sleek Lowercase Background Typography (Bruno. Style) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden select-none"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={activeLook.bgWord}
-                initial={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }
-                }
-                animate={
-                  prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }
-                }
-                exit={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -18 }
-                }
-                transition={{ duration: 0.45, ease: ZOOM_EASE }}
-                className={`font-display leading-none font-black tracking-[-0.02em] text-[#E11D2E]/85 uppercase ${
-                  isDrawerOpen
-                    ? "text-[22vw] lg:text-[12vw]"
-                    : "text-[26vw] md:text-[20vw]"
-                }`}
-              >
-                {activeLook.bgWord}
-              </motion.span>
+      {/* Local animations + ultra-slim light-gray pill scrollbar inside clean white track */}
+      <style>{`
+        html {
+          scrollbar-width: thin;
+          scrollbar-color: #d4d4d8 #ffffff;
+        }
+        html::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        html::-webkit-scrollbar-track {
+          background: #ffffff;
+        }
+        html::-webkit-scrollbar-thumb {
+          background-color: #d4d4d8;
+          border-radius: 9999px;
+          border: 1px solid #ffffff;
+        }
+        html::-webkit-scrollbar-thumb:hover {
+          background-color: #a1a1aa;
+        }
+        .dreevv-lookbook-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: #d4d4d8 transparent;
+        }
+        .dreevv-lookbook-scroll::-webkit-scrollbar {
+          width: 4px;
+        }
+        .dreevv-lookbook-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .dreevv-lookbook-scroll::-webkit-scrollbar-thumb {
+          background-color: #d4d4d8;
+          border-radius: 9999px;
+        }
+        .dreevv-lookbook-scroll::-webkit-scrollbar-thumb:hover {
+          background-color: #a1a1aa;
+        }
+        @keyframes dreevvCardCascadeIn {
+          0% {
+            opacity: 0;
+            transform: translate3d(0, 10px, 0);
+          }
+          100% {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        @keyframes dreevvCardLightSweep {
+          0% { transform: translateX(-130%) skewX(-18deg); opacity: 0; }
+          25% { opacity: 0.95; }
+          100% { transform: translateX(250%) skewX(-18deg); opacity: 0; }
+        }
+        @keyframes dreevvProgressFill {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+        .dreevv-card-reveal {
+          animation: dreevvCardCascadeIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .dreevv-card-shimmer {
+          animation: dreevvCardLightSweep 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .dreevv-card-reveal,
+          .dreevv-card-shimmer {
+            animation: none !important;
+            filter: none !important;
+          }
+        }
+      `}</style>
+
+      {/* ===================== DESKTOP 8-SLOT 360° ORBITAL RING + FLOATING WHITE CARDS (lg+) ===================== */}
+      <div className="relative hidden lg:flex lg:min-h-[92vh] lg:w-full lg:items-stretch">
+        {/* LEFT / CENTER STUDIO STAGE (~75% width, pure seamless #F4F4F5 — ZERO vertical divider) */}
+        <div className="relative flex min-w-0 flex-1 flex-col justify-end">
+          {/* Floating Top-Left Editorial Header */}
+          <div className="pointer-events-none absolute top-5 right-8 left-8 z-30 flex items-start justify-between xl:top-6 xl:right-10 xl:left-10">
+            <div>
+              <h2 className="font-sans text-[38px] leading-none font-normal tracking-[-0.025em] text-[#111111] [text-wrap:balance] xl:text-[44px]">
+                Try the Look.
+              </h2>
+              <p className="mt-2 font-sans text-[13px] font-normal text-[#737373]">
+                Six looks, styled head to toe. Tap a pin to see the piece.
+              </p>
+            </div>
+
+            <AnimatePresence>
+              {inspectMode && (
+                <motion.button
+                  key="desktop-exit-inspect"
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={() => {
+                    setInspectMode(false);
+                    setHoveredPinId(null);
+                  }}
+                  aria-label="Exit look inspect mode"
+                  className="pointer-events-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/90 text-[#111111] shadow-sm backdrop-blur-sm transition-[border-color,transform] duration-150 hover:border-black/30 active:scale-95"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.6} />
+                </motion.button>
+              )}
             </AnimatePresence>
           </div>
 
-          {/* Frameless Cutout Standing Lineup — Full-Width 3D Circular Orbit (7 Continuous Virtual Slots) */}
-          <div className="relative z-20 flex flex-1 items-center justify-center">
-            {RELATIVE_SLOTS.map((rel) => {
-              const slotIndex = virtualIndex + rel;
-              const lookIndex =
-                ((slotIndex % totalLooks) + totalLooks) % totalLooks;
-              const look = LOOKS_DATA[lookIndex];
-              const isCenter = rel === 0;
-              const isHiddenEdge = Math.abs(rel) === 3;
-              const hiddenByDrawer = isDrawerOpen && !isCenter;
-              const isNonInteractive = isHiddenEdge || hiddenByDrawer;
+          {/* Interactive 8-Slot 360° Virtual Orbital Ring Stage */}
+          <div
+            ref={stageRef}
+            onPointerEnter={handleStagePointerEnter}
+            onPointerMove={handleStagePointerMove}
+            onPointerDown={handleStagePointerDown}
+            onPointerLeave={handleStagePointerLeave}
+            style={{ touchAction: "pan-y" }}
+            className={`relative isolate flex min-h-[82vh] flex-1 items-end justify-center overflow-hidden bg-transparent select-none ${
+              !inspectMode ? "cursor-none" : "cursor-default"
+            }`}
+          >
+            {/* Ambient-Matched Edge-Fade Gradients (Zero Mismatched Gray Seams) */}
+            <div
+              aria-hidden="true"
+              style={{
+                background: `linear-gradient(to right, ${activeAmbientBg} 0%, transparent 100%)`,
+              }}
+              className="pointer-events-none absolute inset-y-0 left-0 z-25 w-12 xl:w-16"
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                background: `linear-gradient(to left, ${activeAmbientBg} 0%, transparent 100%)`,
+              }}
+              className="pointer-events-none absolute inset-y-0 right-0 z-25 w-12 xl:w-16"
+            />
 
-              const pose = getOrbitPose(rel, containerWidth);
-              const blurStr = prefersReducedMotion
-                ? "blur(0px)"
-                : `blur(${pose.blur}px)`;
+            {/* Mouse-Following Circular Cursor (Frosted Hover -> Solid Black Drag -> Tiny 10px Black Dot on Release) */}
+            {(cursorVisible || isDragging || cursorPhase === "releasing") &&
+              !inspectMode && (
+                <div
+                  ref={cursorElRef}
+                  data-drag-cursor="true"
+                  data-dragging={isDragging ? "true" : "false"}
+                  data-cursor-phase={cursorPhase}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-0 z-40 will-change-transform"
+                >
+                  <div
+                    className={`flex h-[68px] w-[68px] items-center justify-center rounded-full border font-sans text-[10.5px] font-medium tracking-[0.06em] transition-[background-color,color,border-color,transform,box-shadow] ${
+                      cursorPhase === "releasing"
+                        ? "scale-[0.15] border-transparent bg-[#111111] text-white shadow-none duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        : cursorPhase === "dragging"
+                          ? "scale-95 border-transparent bg-[#111111] text-white shadow-[0_10px_28px_rgba(0,0,0,0.22)] duration-150 ease-out"
+                          : cursorMode === "view"
+                            ? "scale-105 border-black/10 bg-white/75 text-[#111111] shadow-[0_6px_24px_rgba(0,0,0,0.08)] backdrop-blur-md duration-200 ease-out"
+                            : "scale-100 border-black/10 bg-white/75 text-[#111111] shadow-[0_6px_24px_rgba(0,0,0,0.08)] backdrop-blur-md duration-200 ease-out"
+                    }`}
+                  >
+                    <span
+                      className={`transition-opacity duration-75 ${
+                        cursorPhase === "releasing"
+                          ? "opacity-0"
+                          : "opacity-100"
+                      }`}
+                    >
+                      {cursorPhase === "dragging"
+                        ? "‹ DRAG ›"
+                        : cursorMode === "view"
+                          ? "VIEW"
+                          : "‹ DRAG ›"}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+            {/* 9-Slot Sliding Virtual Window Around Continuous 8-Slot 360° Ring */}
+            {virtualSlots.map((slotIndex) => {
+              const lookIdx = wrapMod(slotIndex, looks.length);
+              const look = looks[lookIdx];
+              const framing = getAvatarFraming(look.modelImage);
+              const isFrontSlot = slotIndex === baseSlot;
+              const initialOffset = slotIndex - baseSlot;
+              const initialStyle = computeOrbitalSlotStyles(
+                initialOffset,
+                framing,
+                inspectMode ? 1 : 0
+              );
+
+              const reflectionTopPct = +(100 - framing.bottomPadPct * 2).toFixed(
+                2
+              );
+              const maskStartPct = framing.bottomPadPct;
+              const maskMidPct = +(framing.bottomPadPct + 6.5).toFixed(2);
+              const maskEndPct = +(framing.bottomPadPct + 19.5).toFixed(2);
+              const reflectionMask = `linear-gradient(to bottom, rgba(0,0,0,0.84) ${maskStartPct}%, rgba(0,0,0,0.44) ${maskMidPct}%, rgba(0,0,0,0) ${maskEndPct}%)`;
 
               return (
-                <motion.div
+                <div
                   key={slotIndex}
-                  initial={
-                    isHiddenEdge
-                      ? {
-                          x: pose.x,
-                          y: pose.y,
-                          scale: pose.scale,
-                          opacity: 0,
-                          filter: blurStr,
-                        }
-                      : false
-                  }
-                  animate={{
-                    x: hiddenByDrawer ? pose.x * 1.1 : pose.x,
-                    y: pose.y,
-                    scale: pose.scale,
-                    opacity: hiddenByDrawer ? 0 : pose.opacity,
-                    filter: blurStr,
-                  }}
-                  transition={
-                    prefersReducedMotion
-                      ? { duration: 0.2 }
-                      : { duration: 0.58, ease: ZOOM_EASE }
-                  }
-                  style={{
-                    zIndex: pose.zIndex,
-                    pointerEvents: isNonInteractive ? "none" : "auto",
-                  }}
-                  className="absolute flex flex-col items-center justify-end will-change-transform"
-                >
-                  {/* Frameless Standing Model Container (ZERO card border, ZERO background, ZERO box shadow) */}
-                  <div
-                    role="button"
-                    tabIndex={isNonInteractive ? -1 : 0}
-                    aria-hidden={isNonInteractive ? "true" : undefined}
-                    aria-label={
-                      isCenter
-                        ? `Inspect and shop ${look.title}`
-                        : `Bring ${look.title} to center`
+                  data-orbit-slot={slotIndex}
+                  ref={(el) => {
+                    if (el) {
+                      slotOuterMapRef.current.set(slotIndex, el);
+                      slotFramingMapRef.current.set(slotIndex, framing);
+                    } else {
+                      slotOuterMapRef.current.delete(slotIndex);
+                      slotFramingMapRef.current.delete(slotIndex);
                     }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        if (isCenter) {
-                          handleOpenDrawer();
-                        } else {
-                          rotateBy(rel);
-                        }
-                      }
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isCenter) {
-                        handleModelClick(e, () => {
-                          if (!isDrawerOpen) {
-                            handleOpenDrawer();
-                          } else if (activeItemId) {
-                            setActiveItemId(null);
-                          }
-                        });
+                  }}
+                  style={{
+                    zIndex: initialStyle.zIndex,
+                    transform: `translate3d(${initialStyle.xPct.toFixed(3)}%, 0, 0)`,
+                  }}
+                  className="pointer-events-none absolute inset-x-0 bottom-[38px] flex justify-center will-change-transform xl:bottom-[44px]"
+                >
+                  <div
+                    ref={(el) => {
+                      if (el) {
+                        slotInnerMapRef.current.set(slotIndex, el);
                       } else {
-                        rotateBy(rel);
+                        slotInnerMapRef.current.delete(slotIndex);
                       }
                     }}
-                    className="relative flex h-[54vh] max-h-[560px] min-h-[340px] cursor-pointer items-end justify-center bg-transparent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E11D2E] sm:h-[58vh] lg:h-[63vh]"
-                  >
-                    <motion.div
-                      animate={
-                        isCenter && isDrawerOpen && !isMobileViewport
-                          ? { scale: prefersReducedMotion ? 1 : zoomScale }
-                          : { scale: 1 }
+                    onMouseEnter={() => {
+                      if (inspectMode || isDraggingRef.current) return;
+                      const liveDist = Math.abs(
+                        slotIndex - currentFloatRef.current
+                      );
+                      setCursorMode(liveDist < 0.35 ? "view" : "drag");
+                    }}
+                    onMouseLeave={() => {
+                      if (!inspectMode && !isDraggingRef.current) {
+                        setCursorMode("drag");
                       }
-                      transition={{ duration: 0.65, ease: ZOOM_EASE }}
+                    }}
+                    onClick={() => {
+                      if (totalDragPxRef.current >= CLICK_DRAG_LIMIT_PX) return;
+                      const liveDist = Math.abs(
+                        slotIndex - currentFloatRef.current
+                      );
+                      if (liveDist < 0.35) {
+                        if (!inspectMode) {
+                          setInspectMode(true);
+                          cursorVisibleRef.current = false;
+                          setCursorVisible(false);
+                        }
+                      } else if (!inspectMode && liveDist <= 2.3) {
+                        settleOnSlot(slotIndex);
+                      }
+                    }}
+                    style={{
+                      transform: `translate3d(0, ${initialStyle.yPct.toFixed(3)}%, 0) scale(${initialStyle.scale.toFixed(4)})`,
+                      filter:
+                        initialStyle.blurPx <= 0.05
+                          ? "none"
+                          : `blur(${initialStyle.blurPx.toFixed(2)}px)`,
+                      opacity: initialStyle.opacity,
+                      pointerEvents: initialStyle.interactive ? "auto" : "none",
+                    }}
+                    className="relative flex h-[78vh] max-h-[820px] min-h-[580px] w-[420px] origin-bottom items-end justify-center will-change-[transform,filter,opacity] xl:h-[82vh] xl:w-[470px]"
+                  >
+                    {/* Avatar Body Wrapper — Unified Shoe Baseline + Floor Mirror Reflection */}
+                    <div
                       style={{
-                        transformOrigin:
-                          isCenter && isDrawerOpen ? zoomOrigin : "50% 50%",
+                        transform: `translate3d(0, ${framing.bottomPadPct}%, 0)`,
                       }}
-                      className="relative flex h-full items-end justify-center will-change-transform"
+                      className="relative h-full w-full"
                     >
-                      <CutoutAvatar
-                        look={look}
-                        alt={look.title}
-                        className="h-[54vh] max-h-[560px] min-h-[340px] w-auto max-w-none rounded-none border-0 bg-transparent object-contain shadow-none sm:h-[58vh] lg:h-[63vh]"
+                      {/* Floor Mirror Reflection (Inherits Slot Scale, Blur & Opacity Naturally) */}
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          top: `${reflectionTopPct}%`,
+                          height: "100%",
+                          maskImage: reflectionMask,
+                          WebkitMaskImage: reflectionMask,
+                        }}
+                        className="pointer-events-none absolute inset-x-0 z-0 overflow-hidden"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={look.modelImage}
+                          alt=""
+                          draggable={false}
+                          style={{
+                            transform: "scaleY(-1)",
+                            filter: "blur(0.85px)",
+                            opacity: 0.26,
+                          }}
+                          className="h-full w-full object-contain object-bottom"
+                        />
+                      </div>
+
+                      {/* Subtle Studio Floor Contact Shadow Directly Under Shoes */}
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          bottom: `${Math.max(0, framing.bottomPadPct - 0.8)}%`,
+                          background:
+                            "radial-gradient(ellipse at center, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.04) 48%, rgba(0,0,0,0) 76%)",
+                        }}
+                        className="pointer-events-none absolute left-1/2 z-10 h-4 w-[42%] -translate-x-1/2"
                       />
 
-                      {/* Pulsing Crimson Hotspot Dot + Counter-Scaled Crisp White Pill Label (Desktop Split View) */}
+                      {/* Full-Body Avatar Image */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={look.modelImage}
+                        alt={look.title}
+                        draggable={false}
+                        className="relative z-10 h-full w-full object-contain object-bottom"
+                      />
+
+                      {/* Numbered Circular Pins (1–5+) in Pin Inspect Mode on Front Active Slot */}
                       <AnimatePresence>
-                        {isCenter &&
-                          isDrawerOpen &&
-                          !isMobileViewport &&
-                          activeItem && (
-                            <motion.div
-                              key={activeItem.id}
-                              initial={{ opacity: 0, scale: 0.5 }}
-                              animate={{
-                                opacity: 1,
-                                scale: prefersReducedMotion
-                                  ? 1
-                                  : 1 / activeItem.zoomScale,
-                              }}
-                              exit={{ opacity: 0, scale: 0.5 }}
-                              transition={{ duration: 0.3, ease: ZOOM_EASE }}
-                              style={{
-                                left: `${activeItem.hotspot_x}%`,
-                                top: `${activeItem.hotspot_y}%`,
-                              }}
-                              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-                            >
-                              <div className="relative flex items-center justify-center">
-                                <span className="absolute h-7 w-7 animate-ping rounded-full bg-[#E11D2E]/45" />
-                                <span className="relative flex h-4 w-4 items-center justify-center rounded-full bg-white shadow-md">
-                                  <span className="h-2 w-2 rounded-full bg-[#E11D2E]" />
-                                </span>
+                        {isFrontSlot &&
+                          inspectMode &&
+                          look.pieces.map((piece, pIdx) => {
+                            const isPinActive =
+                              hoveredPinId === piece.hotspotId;
 
-                                <div className="absolute left-6 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[#0A0A0A] shadow-xl">
-                                  <span>{activeItem.title}</span>
-                                  <span className="ml-2 font-semibold text-[#E11D2E] tabular-nums">
-                                    {formatPrice(activeItem.price)}
-                                  </span>
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
+                            return (
+                              <motion.div
+                                key={piece.hotspotId}
+                                initial={{ opacity: 0, scale: 0.45 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.45 }}
+                                transition={{
+                                  duration: 0.22,
+                                  delay: pIdx * 0.04,
+                                  ease: EASE_EDITORIAL,
+                                }}
+                                style={{
+                                  left: `${piece.xPercent}%`,
+                                  top: `${piece.yPercent}%`,
+                                }}
+                                className="absolute z-40 -translate-x-1/2 -translate-y-1/2"
+                              >
+                                <button
+                                  type="button"
+                                  onMouseEnter={() =>
+                                    setHoveredPinId(piece.hotspotId)
+                                  }
+                                  onMouseLeave={() => setHoveredPinId(null)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setHoveredPinId((curr) =>
+                                      curr === piece.hotspotId
+                                        ? null
+                                        : piece.hotspotId
+                                    );
+                                  }}
+                                  aria-label={`Inspect piece ${piece.pinNumber}: ${piece.name}`}
+                                  className={`relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border font-sans text-[11px] font-medium shadow-sm tabular-nums transition-[transform,background-color,color,border-color] duration-150 ${
+                                    isPinActive
+                                      ? "scale-110 border-[#111111] bg-[#111111] text-white"
+                                      : "border-[#111111]/80 bg-white/95 text-[#111111] hover:border-[#111111] hover:bg-[#111111] hover:text-white"
+                                  }`}
+                                >
+                                  {isPinActive && (
+                                    <span className="pointer-events-none absolute -inset-1.5 rounded-full border border-[#111111]/25" />
+                                  )}
+                                  <span>{piece.pinNumber}</span>
+                                </button>
+
+                                <AnimatePresence>
+                                  {isPinActive && (
+                                    <motion.div
+                                      initial={{ opacity: 0, y: 5 }}
+                                      animate={{ opacity: 1, y: 0 }}
+                                      exit={{ opacity: 0, y: 3 }}
+                                      transition={{ duration: 0.14 }}
+                                      className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-44 -translate-x-1/2 rounded-[6px] border border-black/[0.08] bg-white/95 px-3 py-2 text-left shadow-lg backdrop-blur-md"
+                                    >
+                                      <p className="truncate font-sans text-[11px] font-medium text-[#111111]">
+                                        {piece.name}
+                                      </p>
+                                      <p className="mt-0.5 font-sans text-[11px] text-[#525252] tabular-nums">
+                                        {formatPrice(piece.price)}
+                                      </p>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              </motion.div>
+                            );
+                          })}
                       </AnimatePresence>
-                    </motion.div>
+                    </div>
                   </div>
-
-                  {/* Realistic Soft Elliptical Ground Contact Shadow Directly Under Shoes */}
-                  <div
-                    aria-hidden="true"
-                    className={`pointer-events-none -mt-2 h-[16px] w-[140px] rounded-full bg-black/20 blur-md transition-opacity duration-500 md:w-[190px] ${
-                      isCenter && activeItem ? "opacity-0" : "opacity-100"
-                    }`}
-                  />
-                </motion.div>
+                </div>
               );
             })}
           </div>
 
-          {/* Minimal Bruno. Bottom Chrome (No Clutter, No Capsule, No Round Avatars) */}
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.5, ease: ZOOM_EASE }}
-            className="relative z-30 flex items-end justify-between gap-4"
-          >
-            {isDrawerOpen ? (
-              <div className="flex w-full items-center justify-center">
-                <AnimatePresence>
-                  {activeItem && (
-                    <motion.button
+          {/* BOTTOM NAVIGATION BAR: ← [01 02 03 Look Name 04 05 06] ... [▶/||] [→] */}
+          <div className="relative z-30 flex items-center justify-between px-8 pt-1 pb-5 xl:px-10">
+            <div className="flex items-end gap-5">
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous look"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center text-[#111111]/75 transition-[color,transform] duration-150 hover:text-[#111111] active:scale-95"
+              >
+                <ArrowLeft className="h-[17px] w-[17px]" strokeWidth={1.35} />
+              </button>
+
+              <div className="flex items-end gap-2">
+                {looks.map((look, idx) => {
+                  const isActive = idx === safeIndex;
+                  const isPast = idx < safeIndex;
+                  const num = String(idx + 1).padStart(2, "0");
+
+                  return (
+                    <button
+                      key={look.id}
                       type="button"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 8 }}
-                      transition={{ duration: 0.2 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveItemId(null);
+                      onClick={() => {
+                        jumpToLookIndex(idx);
+                        setInspectMode(false);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/85 px-4 py-1.5 font-sans text-xs font-medium text-[#0A0A0A] shadow-xs backdrop-blur-md transition-colors hover:border-[#E11D2E] hover:text-[#E11D2E] active:scale-95"
+                      aria-label={`Look ${num}: ${look.title}`}
+                      className="group flex cursor-pointer flex-col items-start gap-2 pb-1 text-left focus:outline-none"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.9} />
-                      <span>Reset view</span>
-                    </motion.button>
-                  )}
-                </AnimatePresence>
-              </div>
-            ) : (
-              <div className="relative flex w-full flex-col items-center gap-4 md:flex-row md:items-end md:justify-between">
-                {/* Bottom-Left Big Condensed Editorial Copy */}
-                <div className="text-center md:text-left">
-                  <p className="font-display text-3xl leading-[0.92] font-black tracking-[-0.01em] text-[#0A0A0A] uppercase md:text-4xl">
-                    FIVE LOOKS,{" "}
-                    <span className="text-[#E11D2E]">ONE FLOOR.</span>
-                  </p>
-                  <p className="mt-1 font-sans text-xs font-medium text-[#0A0A0A]/65 md:text-sm">
-                    Click a look to inspect &amp; shop the pieces.
-                  </p>
-                </div>
-
-                {/* Bottom-Center Open Vertical Cutout Thumbnail Strip (Bruno. Style) */}
-                <div className="flex items-center gap-2.5 md:absolute md:bottom-0 md:left-1/2 md:-translate-x-1/2">
-                  <button
-                    type="button"
-                    onClick={() => rotateBy(-1)}
-                    aria-label="Previous look"
-                    className="flex h-8 w-8 items-center justify-center text-[#0A0A0A]/70 transition-colors hover:text-[#E11D2E] active:scale-90"
-                  >
-                    <ArrowLeft className="h-4 w-4" strokeWidth={1.7} />
-                  </button>
-
-                  <div className="flex items-end gap-2">
-                    {LOOKS_DATA.map((look, idx) => {
-                      const isActive = idx === activeLookIdx;
-                      return (
-                        <button
-                          key={look.id}
-                          type="button"
-                          onClick={() => selectLookByTargetIndex(idx)}
-                          aria-label={`Select ${look.title}`}
-                          aria-current={isActive ? "true" : undefined}
-                          className={`flex h-12 w-9 items-end justify-center border-[1.5px] bg-transparent p-0.5 transition-all duration-200 md:h-14 md:w-10 ${
-                            isActive
-                              ? "border-[#E11D2E] opacity-100"
-                              : "border-transparent opacity-60 hover:opacity-100"
-                          }`}
-                        >
-                          <CutoutAvatar
-                            look={look}
-                            alt=""
-                            compact
-                            className="h-full w-auto object-contain object-bottom"
+                      <span
+                        className={`relative block h-[1.5px] overflow-hidden bg-black/12 transition-[width] duration-300 ${
+                          isActive ? "w-full min-w-[110px]" : "w-8"
+                        }`}
+                      >
+                        {isPast && (
+                          <span className="absolute inset-0 bg-[#111111]/35" />
+                        )}
+                        {isActive && (
+                          <span
+                            key={`fill-${safeIndex}-${sweepKey}`}
+                            style={{
+                              transformOrigin: "left",
+                              animation: `dreevvProgressFill ${AUTOPLAY_MS}ms linear forwards`,
+                              animationPlayState: isEffectivelyPaused
+                                ? "paused"
+                                : "running",
+                            }}
+                            className="absolute inset-0 bg-[#111111]"
                           />
-                        </button>
-                      );
-                    })}
+                        )}
+                      </span>
+
+                      <span
+                        className={`inline-flex items-center gap-2 font-sans text-[11px] leading-none tracking-[0.04em] tabular-nums transition-colors duration-150 ${
+                          isActive
+                            ? "font-medium text-[#111111]"
+                            : "font-normal text-[#A3A3A3] group-hover:text-[#111111]"
+                        }`}
+                      >
+                        <span>{num}</span>
+                        <AnimatePresence initial={false}>
+                          {isActive && (
+                            <motion.span
+                              key={`title-${look.id}`}
+                              initial={{ opacity: 0, width: 0 }}
+                              animate={{ opacity: 1, width: "auto" }}
+                              exit={{ opacity: 0, width: 0 }}
+                              transition={{
+                                duration: 0.32,
+                                ease: EASE_EDITORIAL,
+                              }}
+                              className="overflow-hidden pr-2 font-sans text-[12px] font-normal tracking-normal whitespace-nowrap text-[#111111]"
+                            >
+                              {look.title}
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsUserPaused((p) => !p)}
+                title={isUserPaused ? "Play auto-run" : "Pause auto-run"}
+                aria-label={isUserPaused ? "Play auto-run" : "Pause auto-run"}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center text-[#111111]/80 transition-[color,transform] duration-150 hover:text-[#111111] active:scale-95"
+              >
+                {isUserPaused ? (
+                  <Play
+                    className="ml-0.5 h-3.5 w-3.5 fill-current"
+                    strokeWidth={1.5}
+                  />
+                ) : (
+                  <Pause className="h-3.5 w-3.5 fill-current" strokeWidth={1.5} />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next look"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center text-[#111111]/75 transition-[color,transform] duration-150 hover:text-[#111111] active:scale-95"
+              >
+                <ArrowRight className="h-[17px] w-[17px]" strokeWidth={1.35} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT PANEL (In this look — Uniform Tall Cards + Crisp Header Breathing Room + Near-Full-Height Box-Free Photos) */}
+        <aside className="relative z-40 flex w-[348px] shrink-0 flex-col justify-between bg-transparent px-6 py-6 xl:w-[382px]">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="mb-5 flex items-baseline justify-between border-b border-black/[0.06] pb-3">
+              <h3 className="font-sans text-[15px] font-normal text-[#111111]">
+                In this look
+              </h3>
+              <span className="font-sans text-[10.5px] font-normal tracking-[0.09em] text-[#8A8A8A] uppercase tabular-nums">
+                {displayedLook.pieces.length}{" "}
+                {displayedLook.pieces.length === 1 ? "PIECE" : "PIECES"}
+              </span>
+            </div>
+
+            <div
+              key={`cards-${displayedLook.id}-${sweepKey}`}
+              data-card-phase={cardPhase}
+              className={`dreevv-lookbook-scroll -mx-1 flex min-h-0 flex-1 flex-col gap-3.5 px-1 py-1 ${
+                pieceCount >= 5 ? "overflow-y-auto pr-1.5" : "overflow-visible"
+              }`}
+            >
+              {displayedLook.pieces.map((piece, idx) => {
+                const isHighlighted = hoveredPinId === piece.hotspotId;
+                const chosenSize = getSizeForPiece(piece);
+                const isSizePickerOpen = sizePickerPieceId === piece.hotspotId;
+                const wasAdded = justAddedId === piece.hotspotId;
+                const shouldCascade =
+                  sweepKey > 0 && cardPhase === "entering";
+
+                return (
+                  <div
+                    key={piece.hotspotId}
+                    style={
+                      shouldCascade
+                        ? { animationDelay: `${idx * 65}ms` }
+                        : undefined
+                    }
+                    onMouseEnter={() => setHoveredPinId(piece.hotspotId)}
+                    onMouseLeave={() => setHoveredPinId(null)}
+                    className={`${
+                      shouldCascade ? "dreevv-card-reveal" : ""
+                    } group relative flex min-h-[116px] shrink-0 flex-col justify-center overflow-hidden rounded-[6px] border bg-[#FFFFFF] px-3 py-2.5 transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-[3px] hover:border-black/15 hover:shadow-[0_14px_30px_rgba(0,0,0,0.09)] xl:min-h-[124px] xl:px-3.5 xl:py-3 ${
+                      isHighlighted
+                        ? "border-black/15 shadow-[0_14px_30px_rgba(0,0,0,0.09)]"
+                        : "border-transparent shadow-[0_1px_4px_rgba(0,0,0,0.04)]"
+                    }`}
+                  >
+                    {/* Subtle Glossy Diagonal Sheen Paired With Sequential Cascade Entry */}
+                    {shouldCascade && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          animationDelay: `${idx * 65 + 50}ms`,
+                          background:
+                            "linear-gradient(115deg, transparent 20%, rgba(255,255,255,0.88) 50%, transparent 80%)",
+                        }}
+                        className="dreevv-card-shimmer pointer-events-none absolute inset-y-0 left-0 z-20 w-[62%]"
+                      />
+                    )}
+
+                    <div
+                      className={`relative z-10 flex items-center gap-3.5 transition-opacity duration-[110ms] ease-out ${
+                        cardPhase === "exiting" ? "opacity-0" : "opacity-100"
+                      }`}
+                    >
+                      <Link
+                        href={`/product/${piece.slug}`}
+                        className="relative h-[102px] w-[98px] shrink-0 overflow-hidden bg-transparent p-1 xl:h-[110px] xl:w-[106px]"
+                      >
+                        {piece.image ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={piece.image}
+                            alt={piece.name}
+                            loading="lazy"
+                            className="h-full w-full scale-[1.06] object-contain object-center transition-transform duration-300 ease-out group-hover:scale-[1.13]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[9px] text-[#A3A3A3]">
+                            IMG
+                          </div>
+                        )}
+
+                        {piece.isNew && (
+                          <span className="absolute top-1 left-1 bg-[#111111] px-1.5 py-[2px] font-sans text-[9px] leading-none font-medium tracking-wider text-white uppercase transition-[transform,background-color] duration-200 group-hover:scale-[1.04] group-hover:bg-[#000000]">
+                            NEW
+                          </span>
+                        )}
+
+                        <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full border border-black/10 bg-white font-sans text-[9px] leading-none font-medium text-[#111111] shadow-sm tabular-nums transition-transform duration-200 group-hover:scale-105">
+                          {piece.pinNumber}
+                        </span>
+                      </Link>
+
+                      <div className="min-w-0 flex-1 py-0.5">
+                        <p className="truncate font-sans text-[10px] font-normal tracking-[0.08em] text-[#8A8A8A] uppercase">
+                          {piece.brand}
+                        </p>
+                        <Link
+                          href={`/product/${piece.slug}`}
+                          className="mt-0.5 block truncate font-sans text-[13.5px] font-normal text-[#111111] hover:underline"
+                        >
+                          {piece.name}
+                        </Link>
+                        <div className="mt-1 flex items-center gap-1.5 tabular-nums">
+                          <span className="font-sans text-[13.5px] font-normal text-[#3F3F46]">
+                            {formatPrice(piece.price)}
+                          </span>
+                          {piece.originalPrice &&
+                            piece.originalPrice > piece.price && (
+                              <span className="font-sans text-[11px] text-[#A3A3A3] line-through">
+                                {formatPrice(piece.originalPrice)}
+                              </span>
+                            )}
+                        </div>
+                        {!piece.inStock && (
+                          <p className="mt-0.5 font-sans text-[10px] text-[#A3A3A3]">
+                            Out of stock
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!piece.inStock}
+                        onClick={() => handleQuickAddClick(piece)}
+                        aria-label={`Add ${piece.name} to bag`}
+                        className={`mt-auto flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,transform] duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30 ${
+                          wasAdded
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "text-[#525252] group-hover:bg-black/[0.06] group-hover:text-[#111111] hover:bg-[#111111] hover:text-white"
+                        }`}
+                      >
+                        {wasAdded ? (
+                          <Check className="h-4 w-4" strokeWidth={1.8} />
+                        ) : (
+                          <Plus className="h-4 w-4" strokeWidth={1.55} />
+                        )}
+                      </button>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {isSizePickerOpen && piece.inStock && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.16 }}
+                          className="relative z-10 overflow-hidden"
+                        >
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-black/[0.06] pt-2">
+                            <span className="mr-1 font-sans text-[10px] text-[#8A8A8A]">
+                              Size:
+                            </span>
+                            {piece.sizes.map((sz) => {
+                              const soldOut = sz.stock <= 0;
+                              const isSelected = chosenSize === sz.size;
+                              return (
+                                <button
+                                  key={sz.size}
+                                  type="button"
+                                  disabled={soldOut}
+                                  onClick={() =>
+                                    handleChooseSizeAndAdd(piece, sz.size)
+                                  }
+                                  className={`cursor-pointer rounded-[3px] border px-2 py-0.5 font-sans text-[10px] uppercase transition-colors ${
+                                    soldOut
+                                      ? "cursor-not-allowed border-[#EFEFEF] text-[#CCCCCC] line-through"
+                                      : isSelected
+                                        ? "border-[#111111] bg-[#111111] text-white"
+                                        : "border-black/10 bg-[#FAFAFA] text-[#3F3F46] hover:border-[#111111] hover:bg-[#111111] hover:text-white"
+                                  }`}
+                                >
+                                  {sz.size}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bottom Bundle Footer */}
+          <div className="mt-3 pt-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <div>
+                <p className="font-sans text-[13px] font-medium text-[#111111]">
+                  Complete the look
+                </p>
+                {activeBundleDiscountPct > 0 ? (
+                  <p className="mt-0.5 font-sans text-[11px] text-[#737373]">
+                    Bundle all {activeLook.pieces.length} and save{" "}
+                    {activeBundleDiscountPct}%
+                  </p>
+                ) : (
+                  <p className="mt-0.5 font-sans text-[11px] text-[#737373]">
+                    {inStockPieces.length} of {activeLook.pieces.length} pieces
+                    available
+                  </p>
+                )}
+              </div>
+
+              <div className="text-right tabular-nums">
+                {activeBundleDiscountPct > 0 && (
+                  <span className="mr-1.5 font-sans text-[11px] text-[#9CA3AF] line-through">
+                    {formatPrice(bundleSubtotal)}
+                  </span>
+                )}
+                <span className="font-sans text-[15px] font-semibold text-[#111111]">
+                  {formatPrice(bundleFinalTotal)}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={inStockPieces.length === 0}
+              onClick={handleAddFullLook}
+              className="mt-3 flex h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-[#0F0F0F] px-4 font-sans text-[13px] font-normal text-white transition-[background-color,transform] duration-150 hover:bg-[#222222] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span>Add full look to bag</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {/* ===================== SEAMLESS MOBILE VIEW (< lg) ON AMBIENT STUDIO CANVAS ===================== */}
+      <div className="block w-full bg-transparent px-4 pt-7 pb-9 sm:px-6 lg:hidden">
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-sans text-[30px] leading-[1.06] font-normal tracking-[-0.025em] text-[#111111]">
+              Try the Look.
+            </h2>
+            <p className="mt-1.5 font-sans text-[12px] font-normal text-[#737373]">
+              Six looks, styled head to toe. Tap a pin to see the piece.
+            </p>
+          </div>
+
+          {inspectMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setInspectMode(false);
+                setHoveredPinId(null);
+              }}
+              aria-label="Exit look inspect mode"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] shadow-sm"
+            >
+              <X className="h-4 w-4" strokeWidth={1.6} />
+            </button>
+          )}
+        </div>
+
+        {/* Mobile Tall Depth Avatar Stage With Floor Reflections */}
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="relative mt-1 flex h-[435px] w-full items-end justify-center overflow-hidden bg-transparent select-none sm:h-[490px]"
+        >
+          {looks.map((look, idx) => {
+            const forward = getForwardOffset(idx, safeIndex, looks.length);
+            const isCenter = forward === 0;
+            const visibleInCarousel = forward <= 2;
+            const hiddenInInspect = inspectMode && !isCenter;
+            const framing = getAvatarFraming(look.modelImage);
+
+            const xShift = inspectMode
+              ? 0
+              : forward === 0
+                ? -14
+                : forward === 1
+                  ? 31
+                  : forward === 2
+                    ? 56
+                    : 105;
+
+            const scale = +(
+              (hiddenInInspect
+                ? 0.58
+                : forward === 0
+                  ? inspectMode
+                    ? 1.03
+                    : 1
+                  : forward === 1
+                    ? 0.84
+                    : 0.72) * framing.heightBoost
+            ).toFixed(3);
+
+            const blurPx = hiddenInInspect
+              ? 7
+              : forward === 0
+                ? 0
+                : forward === 1
+                  ? 1.2
+                  : 4;
+
+            const opacity =
+              hiddenInInspect || !visibleInCarousel
+                ? 0
+                : forward === 0
+                  ? 1
+                  : forward === 1
+                    ? 0.94
+                    : 0.86;
+
+            const zIndex = forward === 0 ? 30 : forward === 1 ? 20 : 10;
+            const reflectionTopPct = +(100 - framing.bottomPadPct * 2).toFixed(
+              2
+            );
+            const mobMaskStart = framing.bottomPadPct;
+            const mobMaskMid = +(framing.bottomPadPct + 6).toFixed(2);
+            const mobMaskEnd = +(framing.bottomPadPct + 18).toFixed(2);
+            const mobReflectionMask = `linear-gradient(to bottom, rgba(0,0,0,0.8) ${mobMaskStart}%, rgba(0,0,0,0.4) ${mobMaskMid}%, rgba(0,0,0,0) ${mobMaskEnd}%)`;
+
+            return (
+              <div
+                key={look.id}
+                style={{
+                  zIndex,
+                  transform: `translate3d(${xShift}%, 0, 0)`,
+                  transition: "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+                className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center"
+              >
+                <div
+                  onClick={() => {
+                    if (isCenter) {
+                      if (!inspectMode) setInspectMode(true);
+                    } else if (!inspectMode) {
+                      jumpToLookIndex(idx);
+                    }
+                  }}
+                  style={{
+                    transform: `translate3d(0, ${forward === 0 ? 0 : forward === 1 ? -2 : -4}%, 0) scale(${scale})`,
+                    filter: `blur(${blurPx}px)`,
+                    opacity,
+                    pointerEvents:
+                      hiddenInInspect || !visibleInCarousel ? "none" : "auto",
+                    transition:
+                      "transform 700ms cubic-bezier(0.22, 1, 0.36, 1), filter 680ms ease, opacity 580ms ease",
+                  }}
+                  className="relative flex h-[410px] w-[275px] origin-bottom items-end justify-center sm:h-[465px] sm:w-[315px]"
+                >
+                  <div
+                    style={{
+                      transform: `translate3d(0, ${framing.bottomPadPct}%, 0)`,
+                    }}
+                    className="relative h-full w-full"
+                  >
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        top: `${reflectionTopPct}%`,
+                        height: "100%",
+                        maskImage: mobReflectionMask,
+                        WebkitMaskImage: mobReflectionMask,
+                      }}
+                      className="pointer-events-none absolute inset-x-0 z-0 overflow-hidden"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={look.modelImage}
+                        alt=""
+                        draggable={false}
+                        style={{
+                          transform: "scaleY(-1)",
+                          filter: "blur(0.85px)",
+                          opacity: isCenter ? 0.25 : 0.21,
+                        }}
+                        className="h-full w-full object-contain object-bottom"
+                      />
+                    </div>
+
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={look.modelImage}
+                      alt={look.title}
+                      draggable={false}
+                      className="relative z-10 h-full w-full object-contain object-bottom"
+                    />
+
+                    <AnimatePresence>
+                      {isCenter &&
+                        inspectMode &&
+                        look.pieces.map((piece) => {
+                          const isPinActive = hoveredPinId === piece.hotspotId;
+                          return (
+                            <motion.button
+                              key={piece.hotspotId}
+                              type="button"
+                              initial={{ opacity: 0, scale: 0.5 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.5 }}
+                              style={{
+                                left: `${piece.xPercent}%`,
+                                top: `${piece.yPercent}%`,
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setHoveredPinId((curr) =>
+                                  curr === piece.hotspotId
+                                    ? null
+                                    : piece.hotspotId
+                                );
+                              }}
+                              className={`absolute z-40 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border font-sans text-[11px] font-medium shadow-sm tabular-nums ${
+                                isPinActive
+                                  ? "border-[#111111] bg-[#111111] text-white"
+                                  : "border-[#111111]/80 bg-white/95 text-[#111111]"
+                              }`}
+                            >
+                              {piece.pinNumber}
+                            </motion.button>
+                          );
+                        })}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Mobile Look Meta + Play/Pause & Arrows + Progress Track */}
+        <div className="mt-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="font-sans text-[14px] font-normal text-[#111111]">
+                {activeLook.title}
+              </span>
+              <span className="ml-2 font-sans text-[10.5px] tracking-[0.09em] text-[#8A8A8A] uppercase tabular-nums">
+                {activeLook.pieces.length}{" "}
+                {activeLook.pieces.length === 1 ? "PIECE" : "PIECES"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous look"
+                className="flex h-9 w-9 items-center justify-center text-[#111111]/75"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.4} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsUserPaused((p) => !p)}
+                aria-label={isUserPaused ? "Play auto-run" : "Pause auto-run"}
+                className="flex h-9 w-9 items-center justify-center text-[#111111]/80"
+              >
+                {isUserPaused ? (
+                  <Play
+                    className="ml-0.5 h-3 w-3 fill-current"
+                    strokeWidth={1.5}
+                  />
+                ) : (
+                  <Pause className="h-3 w-3 fill-current" strokeWidth={1.5} />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next look"
+                className="flex h-9 w-9 items-center justify-center text-[#111111]/75"
+              >
+                <ArrowRight className="h-4 w-4" strokeWidth={1.4} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+            {looks.map((look, idx) => (
+              <button
+                key={look.id}
+                type="button"
+                aria-label={`Go to look ${idx + 1}`}
+                onClick={() => {
+                  jumpToLookIndex(idx);
+                  setInspectMode(false);
+                }}
+                className="py-1"
+              >
+                <span className="relative block h-[1.5px] w-full overflow-hidden bg-black/12">
+                  {idx < safeIndex && (
+                    <span className="absolute inset-0 bg-[#111111]/35" />
+                  )}
+                  {idx === safeIndex && (
+                    <span
+                      key={`mob-fill-${safeIndex}-${sweepKey}`}
+                      style={{
+                        transformOrigin: "left",
+                        animation: `dreevvProgressFill ${AUTOPLAY_MS}ms linear forwards`,
+                        animationPlayState: isEffectivelyPaused
+                          ? "paused"
+                          : "running",
+                      }}
+                      className="absolute inset-0 bg-[#111111]"
+                    />
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Mobile Pure White Floating Horizontal Product Cards */}
+        <div
+          key={`mob-cards-${displayedLook.id}-${sweepKey}`}
+          className="mt-3.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {displayedLook.pieces.map((piece, idx) => {
+            const wasAdded = justAddedId === piece.hotspotId;
+            const isHighlighted = hoveredPinId === piece.hotspotId;
+            const shouldCascade = sweepKey > 0 && cardPhase === "entering";
+
+            return (
+              <div
+                key={piece.hotspotId}
+                style={
+                  shouldCascade
+                    ? { animationDelay: `${idx * 65}ms` }
+                    : undefined
+                }
+                className={`${
+                  shouldCascade ? "dreevv-card-reveal" : ""
+                } relative flex w-[240px] shrink-0 snap-start items-center gap-3 overflow-hidden rounded-[6px] bg-[#FFFFFF] p-2.5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] ${
+                  isHighlighted ? "ring-1 ring-black/20" : ""
+                }`}
+              >
+                <div
+                  className={`flex w-full items-center gap-3 transition-opacity duration-[110ms] ease-out ${
+                    cardPhase === "exiting" ? "opacity-0" : "opacity-100"
+                  }`}
+                >
+                  <Link
+                    href={`/product/${piece.slug}`}
+                    className="relative h-[70px] w-[68px] shrink-0 overflow-hidden bg-transparent"
+                  >
+                    {piece.image && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={piece.image}
+                        alt={piece.name}
+                        loading="lazy"
+                        className="h-full w-full object-contain"
+                      />
+                    )}
+                    {piece.isNew && (
+                      <span className="absolute top-0.5 left-0.5 bg-[#111111] px-1 py-[2px] font-sans text-[8px] leading-none font-medium tracking-wider text-white uppercase">
+                        NEW
+                      </span>
+                    )}
+                    <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-black/10 bg-white font-sans text-[9px] leading-none font-medium text-[#111111] shadow-sm tabular-nums">
+                      {piece.pinNumber}
+                    </span>
+                  </Link>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-sans text-[9.5px] tracking-[0.08em] text-[#8A8A8A] uppercase">
+                      {piece.brand}
+                    </p>
+                    <Link
+                      href={`/product/${piece.slug}`}
+                      className="mt-0.5 block truncate font-sans text-[12.5px] font-normal text-[#111111]"
+                    >
+                      {piece.name}
+                    </Link>
+                    <span className="mt-0.5 block font-sans text-[12.5px] text-[#3F3F46] tabular-nums">
+                      {formatPrice(piece.price)}
+                    </span>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => rotateBy(1)}
-                    aria-label="Next look"
-                    className="flex h-8 w-8 items-center justify-center text-[#0A0A0A]/70 transition-colors hover:text-[#E11D2E] active:scale-90"
+                    disabled={!piece.inStock}
+                    onClick={() =>
+                      addPieceWithSize(piece, getSizeForPiece(piece))
+                    }
+                    aria-label={`Add ${piece.name} to bag`}
+                    className="mt-auto flex h-8 w-8 shrink-0 items-center justify-center text-[#525252] active:scale-90 disabled:opacity-30"
                   >
-                    <ArrowRight className="h-4 w-4" strokeWidth={1.7} />
+                    {wasAdded ? (
+                      <Check
+                        className="h-4 w-4 text-emerald-700"
+                        strokeWidth={1.8}
+                      />
+                    ) : (
+                      <Plus className="h-4 w-4" strokeWidth={1.5} />
+                    )}
                   </button>
                 </div>
-
-                {/* Empty right spacer to keep layout balanced on desktop */}
-                <div aria-hidden="true" className="hidden w-44 md:block" />
               </div>
-            )}
-          </motion.div>
-        </motion.div>
+            );
+          })}
+        </div>
 
-        {/* DESKTOP RIGHT 50% MATTE-BLACK "IN THIS LOOK" DRAWER */}
-        <AnimatePresence>
-          {isDrawerOpen && (
-            <motion.aside
-              key="desktop-bruno-drawer"
-              initial={
-                prefersReducedMotion ? { opacity: 0 } : { x: "100%", opacity: 0 }
-              }
-              animate={
-                prefersReducedMotion ? { opacity: 1 } : { x: 0, opacity: 1 }
-              }
-              exit={
-                prefersReducedMotion ? { opacity: 0 } : { x: "100%", opacity: 0 }
-              }
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0.2 }
-                  : { type: "spring", bounce: 0, duration: 0.42 }
-              }
-              className="hidden h-full w-1/2 shrink-0 border-l border-white/10 bg-[#0B0B0B] lg:flex lg:flex-col"
-            >
-              <InThisLookDrawer
-                look={activeLook}
-                items={resolvedItems}
-                activeItemId={activeItemId}
-                selectedSizes={selectedSizes}
-                addedItemIds={addedItemIds}
-                sizeErrorItemId={sizeErrorItemId}
-                fullLookAdded={fullLookAdded}
-                onSelectItem={handleSelectItem}
-                onSelectSize={handleSelectSize}
-                onAddItem={handleAddItem}
-                onAddFullLook={handleAddFullLook}
-                onClose={handleCloseDrawer}
-                prefersReducedMotion={prefersReducedMotion}
-              />
-            </motion.aside>
+        {/* Mobile Full-Width Sharp Black CTA */}
+        <div className="mt-4">
+          {activeBundleDiscountPct > 0 && (
+            <p className="mb-1.5 text-center font-sans text-[11px] text-[#737373]">
+              Bundle all {activeLook.pieces.length} and save{" "}
+              {activeBundleDiscountPct}%
+            </p>
           )}
-        </AnimatePresence>
+          <button
+            type="button"
+            disabled={inStockPieces.length === 0}
+            onClick={handleAddFullLook}
+            className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] bg-[#0F0F0F] font-sans text-[13px] font-normal text-white transition-[background-color,transform] duration-150 active:scale-[0.99] active:bg-[#222222] disabled:opacity-40"
+          >
+            <span>Add full look — {formatPrice(bundleFinalTotal)}</span>
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+          </button>
+        </div>
       </div>
-
-      {/* MOBILE ACTIVE VIEW (< lg): Top 44% Soft-Red Cutout Stage + Bottom 56% Matte-Black Drawer */}
-      <AnimatePresence>
-        {isDrawerOpen && isMobileViewport && (
-          <motion.div
-            key="mobile-bruno-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Shop ${activeLook.title}`}
-            initial={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
-            animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
-            transition={
-              prefersReducedMotion
-                ? { duration: 0.18 }
-                : { type: "spring", bounce: 0, duration: 0.38 }
-            }
-            className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-[#0B0B0B] lg:hidden"
-          >
-            {/* Top 44%: Soft-Red Studio Stage with Active Cutout Model & Live Auto-Zoom */}
-            <div
-              style={stageStyle}
-              onClick={() => {
-                if (activeItemId) setActiveItemId(null);
-              }}
-              className="relative flex h-[44%] w-full shrink-0 items-end justify-center overflow-hidden pt-[env(safe-area-inset-top,0px)] pb-3"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    "radial-gradient(ellipse 64% 58% at 50% 48%, var(--active-glow) 0%, rgba(225, 29, 46, 0.03) 52%, transparent 80%)",
-                }}
-              />
-
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-[24vw] leading-none font-black tracking-[-0.02em] text-[#E11D2E]/85 uppercase select-none"
-              >
-                {activeLook.bgWord}
-              </span>
-
-              {/* Top-Right Close Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCloseDrawer();
-                }}
-                aria-label="Close look view"
-                className="absolute top-[calc(0.75rem+env(safe-area-inset-top,0px))] right-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-[#0A0A0A]/80 text-white backdrop-blur-md active:scale-90"
-              >
-                <X className="h-4 w-4" strokeWidth={2} />
-              </button>
-
-              {/* Reset View Pill */}
-              {activeItem && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveItemId(null);
-                  }}
-                  className="absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 font-sans text-[11px] font-medium text-[#0A0A0A] shadow-xs backdrop-blur-md active:scale-95"
-                >
-                  <RotateCcw className="h-3 w-3" strokeWidth={1.9} />
-                  <span>Reset view</span>
-                </button>
-              )}
-
-              {/* Frameless Cutout Model Container */}
-              <div
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleModelClick(e, () => {
-                    if (activeItemId) setActiveItemId(null);
-                  });
-                }}
-                className="relative z-10 flex h-[92%] items-end justify-center bg-transparent"
-              >
-                <motion.div
-                  animate={{ scale: prefersReducedMotion ? 1 : zoomScale }}
-                  transition={{ duration: 0.6, ease: ZOOM_EASE }}
-                  style={{ transformOrigin: zoomOrigin }}
-                  className="relative flex h-full items-end justify-center will-change-transform"
-                >
-                  <CutoutAvatar
-                    look={activeLook}
-                    alt={activeLook.title}
-                    className="h-full w-auto max-w-none rounded-none border-0 bg-transparent object-contain shadow-none"
-                  />
-
-                  <AnimatePresence>
-                    {activeItem && (
-                      <motion.div
-                        key={activeItem.id}
-                        initial={{ opacity: 0, scale: 0.5 }}
-                        animate={{
-                          opacity: 1,
-                          scale: prefersReducedMotion
-                            ? 1
-                            : 1 / activeItem.zoomScale,
-                        }}
-                        exit={{ opacity: 0, scale: 0.5 }}
-                        transition={{ duration: 0.28, ease: ZOOM_EASE }}
-                        style={{
-                          left: `${activeItem.hotspot_x}%`,
-                          top: `${activeItem.hotspot_y}%`,
-                        }}
-                        className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-                      >
-                        <div className="relative flex items-center justify-center">
-                          <span className="absolute h-6 w-6 animate-ping rounded-full bg-[#E11D2E]/45" />
-                          <span className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white shadow-md">
-                            <span className="h-2 w-2 rounded-full bg-[#E11D2E]" />
-                          </span>
-                          <div className="absolute top-5 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-[#0A0A0A] shadow-lg">
-                            {formatPrice(activeItem.price)}
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </motion.div>
-              </div>
-            </div>
-
-            {/* Bottom 56%: Scrollable Dark Piece List + Sticky Bundle Footer */}
-            <div className="h-[56%] min-h-0 w-full">
-              <InThisLookDrawer
-                look={activeLook}
-                items={resolvedItems}
-                activeItemId={activeItemId}
-                selectedSizes={selectedSizes}
-                addedItemIds={addedItemIds}
-                sizeErrorItemId={sizeErrorItemId}
-                fullLookAdded={fullLookAdded}
-                onSelectItem={handleSelectItem}
-                onSelectSize={handleSelectSize}
-                onAddItem={handleAddItem}
-                onAddFullLook={handleAddFullLook}
-                onClose={handleCloseDrawer}
-                prefersReducedMotion={prefersReducedMotion}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Minimal Floating Bag Toast */}
-      <AnimatePresence>
-        {bagToast && (
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            transition={{ duration: 0.2 }}
-            className="pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full border border-white/15 bg-[#0B0B0B] px-4 py-2 font-sans text-xs font-medium text-white shadow-xl"
-          >
-            {bagToast}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Development-Only Shift+Click Coordinate Helper Toast */}
-      {IS_DEV && (
-        <AnimatePresence>
-          {devToast && (
-            <motion.div
-              initial={{ opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="pointer-events-none fixed top-20 left-1/2 z-[70] -translate-x-1/2 rounded-full border border-[#E11D2E]/50 bg-[#0B0B0B]/95 px-4 py-2 font-mono text-[11px] font-medium text-white shadow-2xl"
-            >
-              Copied: {devToast}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
     </section>
   );
 }

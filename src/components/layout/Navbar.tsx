@@ -1410,10 +1410,10 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
                                   <div className="relative aspect-[4/4.3] w-full overflow-hidden bg-[#F6F6F6]">
                                     {badge && (
                                       <span
-                                        className={`pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] uppercase ${
+                                        className={`pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 font-sans text-[10px] font-semibold tracking-[0.07em] uppercase ${
                                           badge.isCrimson
                                             ? "bg-[#E11D2E] text-white"
-                                            : "bg-[#0A0A0A] text-white"
+                                            : "bg-[#111111] text-white"
                                         }`}
                                       >
                                         {badge.text}
@@ -1430,18 +1430,18 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
                                   </div>
 
                                   <div className="mt-3 flex flex-col gap-0.5 px-0.5">
-                                    <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#E11D2E] uppercase">
+                                    <span className="font-sans text-[10px] font-medium tracking-[0.08em] text-[#E11D2E] uppercase">
                                       {formatCategoryLabel(product.category)}
                                     </span>
-                                    <h4 className="truncate font-sans text-xs font-semibold text-[#0A0A0A] group-hover:text-[#E11D2E] sm:text-[13px]">
+                                    <h4 className="truncate font-sans text-[13px] font-medium text-[#111111] group-hover:text-[#E11D2E]">
                                       {product.name}
                                     </h4>
                                     <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-                                      <span className="font-sans text-xs font-bold text-[#0A0A0A] sm:text-[13px]">
+                                      <span className="font-sans text-[13px] font-semibold text-[#111111]">
                                         {formatPrice(product.price)}
                                       </span>
                                       {product.originalPrice && (
-                                        <span className="font-sans text-[11px] text-neutral-400 line-through">
+                                        <span className="font-sans text-[11px] font-normal text-neutral-400 line-through">
                                           {formatPrice(product.originalPrice)}
                                         </span>
                                       )}
@@ -1921,7 +1921,7 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
                                             >
                                               <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-100">
                                                 {onSale && (
-                                                  <span className="absolute top-2 left-2 z-10 bg-[#E11D2E] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.1em] text-white uppercase">
+                                                  <span className="absolute top-2 left-2 z-10 bg-[#E11D2E] px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-[0.08em] text-white uppercase">
                                                     SALE
                                                   </span>
                                                 )}
@@ -1937,10 +1937,10 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
                                                 )}
                                               </div>
                                               <div className="p-2">
-                                                <p className="line-clamp-1 font-sans text-xs font-semibold text-[#0A0A0A]">
+                                                <p className="line-clamp-1 font-sans text-xs font-medium text-[#111111]">
                                                   {product.name}
                                                 </p>
-                                                <p className="mt-0.5 font-mono text-[11px] font-bold text-[#E11D2E] tabular-nums">
+                                                <p className="mt-0.5 font-sans text-[12px] font-semibold text-[#E11D2E] tabular-nums">
                                                   {formatPrice(product.price)}
                                                 </p>
                                               </div>

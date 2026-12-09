@@ -211,28 +211,37 @@ async function main() {
     },
   });
 
-  // 7. Seed initial Looks if empty
+  // 7. Seed initial Looks linked to live DB products if empty
   const existingLooks = await prisma.look.count();
   if (existingLooks === 0) {
-    for (let i = 0; i < LOOKS_DATA.length; i++) {
-      const l = LOOKS_DATA[i];
-      await prisma.look.create({
-        data: {
-          title: l.title,
-          subtitle: l.bgWord.toUpperCase(),
-          modelImage: l.avatarSrc,
-          sortOrder: i,
-          isActive: true,
-          hotspots: {
-            create: l.items.map((item, idx) => ({
-              label: item.fallbackTitle,
-              xPercent: item.hotspot_x,
-              yPercent: item.hotspot_y,
-              sortOrder: idx,
-            })),
+    const dbProducts = await prisma.product.findMany({
+      select: { id: true, slug: true },
+    });
+    const bySlug = new Map(dbProducts.map((p) => [p.slug, p.id]));
+    const fallbackId = dbProducts[0]?.id;
+
+    if (fallbackId) {
+      for (let i = 0; i < LOOKS_DATA.length; i++) {
+        const l = LOOKS_DATA[i];
+        await prisma.look.create({
+          data: {
+            title: l.title.replace(/^Look\s+\d+\s*[—-]\s*/i, "") || l.title,
+            subtitle: null,
+            modelImage: l.avatarSrc,
+            sortOrder: i,
+            bundleDiscountPercent: l.bundleDiscountPercent,
+            isActive: true,
+            hotspots: {
+              create: l.items.map((item, idx) => ({
+                pinNumber: idx + 1,
+                xPercent: item.hotspot_x,
+                yPercent: item.hotspot_y,
+                productId: bySlug.get(item.productSlug) ?? fallbackId,
+              })),
+            },
           },
-        },
-      });
+        });
+      }
     }
   }
 

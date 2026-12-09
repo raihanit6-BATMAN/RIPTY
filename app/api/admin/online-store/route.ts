@@ -50,7 +50,7 @@ export async function GET() {
     }),
     prisma.look.findMany({
       include: {
-        hotspots: { orderBy: { sortOrder: "asc" } },
+        hotspots: { orderBy: { pinNumber: "asc" } },
       },
       orderBy: { sortOrder: "asc" },
     }),
@@ -126,6 +126,9 @@ export async function PATCH(request: Request) {
 
     if (d.section === "look" && d.look) {
       const lk = d.look;
+      const validHotspots = lk.hotspots.filter((h): h is typeof h & { productId: string } =>
+        Boolean(h.productId)
+      );
       const savedLook = lk.id
         ? await prisma.$transaction(async (tx) => {
             await tx.lookHotspot.deleteMany({ where: { lookId: lk.id } });
@@ -138,16 +141,15 @@ export async function PATCH(request: Request) {
                 sortOrder: lk.sortOrder,
                 isActive: lk.isActive,
                 hotspots: {
-                  create: lk.hotspots.map((h, i) => ({
-                    productId: h.productId || null,
-                    label: h.label,
+                  create: validHotspots.map((h, i) => ({
+                    productId: h.productId,
+                    pinNumber: i + 1,
                     xPercent: h.xPercent,
                     yPercent: h.yPercent,
-                    sortOrder: i,
                   })),
                 },
               },
-              include: { hotspots: true },
+              include: { hotspots: { orderBy: { pinNumber: "asc" } } },
             });
           })
         : await prisma.look.create({
@@ -158,16 +160,15 @@ export async function PATCH(request: Request) {
               sortOrder: lk.sortOrder,
               isActive: lk.isActive,
               hotspots: {
-                create: lk.hotspots.map((h, i) => ({
-                  productId: h.productId || null,
-                  label: h.label,
+                create: validHotspots.map((h, i) => ({
+                  productId: h.productId,
+                  pinNumber: i + 1,
                   xPercent: h.xPercent,
                   yPercent: h.yPercent,
-                  sortOrder: i,
                 })),
               },
             },
-            include: { hotspots: true },
+            include: { hotspots: { orderBy: { pinNumber: "asc" } } },
           });
 
       revalidateStorefront();

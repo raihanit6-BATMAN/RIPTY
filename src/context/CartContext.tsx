@@ -30,12 +30,27 @@ import { formatPrice } from "@/src/config/store";
 
 export interface CartItem {
   key: string;
+  productId?: string;
   name: string;
   size: string;
   price: number;
   colorName?: string;
   image?: string;
   quantity: number;
+}
+
+export interface CartLookBundle {
+  lookId: string;
+  lookTitle: string;
+  discountPercent: number;
+  requiredProductIds: string[];
+}
+
+export interface AppliedLookBundle {
+  lookId: string;
+  lookTitle: string;
+  discountPercent: number;
+  discountAmount: number;
 }
 
 interface ToastNotification {
@@ -50,16 +65,33 @@ interface CartContextValue {
   items: CartItem[];
   cartCount: number;
   subtotal: number;
+  bundleDiscountAmount: number;
+  finalTotal: number;
+  appliedBundles: AppliedLookBundle[];
   isCartOpen: boolean;
   wishlistIds: string[];
   openCart: () => void;
   closeCart: () => void;
   addToCart: (item: {
+    productId?: string;
     name: string;
     size: string;
     price: number;
     colorName?: string;
     image?: string;
+  }) => void;
+  addBundleToCart: (bundle: {
+    lookId: string;
+    lookTitle: string;
+    discountPercent: number;
+    items: {
+      productId: string;
+      name: string;
+      size: string;
+      price: number;
+      colorName?: string;
+      image?: string;
+    }[];
   }) => void;
   updateQuantity: (key: string, delta: number) => void;
   removeItem: (key: string) => void;
@@ -95,6 +127,9 @@ const INITIAL_CART_ITEMS: CartItem[] = [
 function CartDrawerSheet({
   items,
   subtotal,
+  bundleDiscountAmount,
+  finalTotal,
+  appliedBundles,
   onClose,
   onUpdateQty,
   onRemove,
@@ -102,6 +137,9 @@ function CartDrawerSheet({
 }: {
   items: CartItem[];
   subtotal: number;
+  bundleDiscountAmount: number;
+  finalTotal: number;
+  appliedBundles: AppliedLookBundle[];
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemove: (key: string) => void;
@@ -367,19 +405,53 @@ function CartDrawerSheet({
         {/* Footer Checkout Action */}
         {!orderNumber && items.length > 0 && (
           <div className="border-t border-[#E5E5E5] bg-[#FAFAFA] px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
-            <div className="mb-4 flex items-baseline justify-between">
-              <span className="font-sans text-sm text-[#555555]">Subtotal</span>
-              <span className="font-mono text-lg font-bold text-[#111111] tabular-nums">
-                {formatPrice(subtotal)}
-              </span>
+            <div className="mb-3 space-y-1.5">
+              <div className="flex items-baseline justify-between">
+                <span className="font-sans text-sm text-[#555555]">
+                  Subtotal
+                </span>
+                <span className="font-mono text-sm font-semibold text-[#111111] tabular-nums">
+                  {formatPrice(subtotal)}
+                </span>
+              </div>
+
+              {appliedBundles.map((b) => (
+                <div
+                  key={b.lookId}
+                  className="flex items-baseline justify-between font-sans text-xs font-semibold text-[#E11D2E]"
+                >
+                  <span>
+                    {b.lookTitle} Bundle (Save {b.discountPercent}%)
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    -{formatPrice(b.discountAmount)}
+                  </span>
+                </div>
+              ))}
+
+              <div className="flex items-baseline justify-between border-t border-[#E5E5E5] pt-2">
+                <span className="font-sans text-sm font-bold text-[#111111]">
+                  Total
+                </span>
+                <span className="font-mono text-lg font-bold text-[#111111] tabular-nums">
+                  {formatPrice(finalTotal)}
+                </span>
+              </div>
             </div>
+
+            {bundleDiscountAmount > 0 && (
+              <p className="mb-3 font-sans text-[11px] font-medium text-[#E11D2E]">
+                You&apos;re saving {formatPrice(bundleDiscountAmount)} with your
+                complete look bundle!
+              </p>
+            )}
 
             <button
               type="button"
               onClick={handlePlaceOrder}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#111111] py-4 font-sans text-sm font-semibold text-white transition-transform duration-150 hover:bg-black/90 active:scale-[0.97]"
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#111111] py-4 font-sans text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#E11D2E] active:scale-[0.97]"
             >
-              <span>Place Order · {formatPrice(subtotal)}</span>
+              <span>Place Order · {formatPrice(finalTotal)}</span>
             </button>
           </div>
         )}
@@ -391,6 +463,7 @@ function CartDrawerSheet({
 export function CartProvider({ children }: { children: ReactNode }) {
   const prefersReducedMotion = useReducedMotion();
   const [items, setItems] = useState<CartItem[]>(INITIAL_CART_ITEMS);
+  const [bundles, setBundles] = useState<CartLookBundle[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastNotification | null>(null);
@@ -401,6 +474,43 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (sum, item) => sum + item.price * item.quantity,
     0
   );
+
+  // Compute real active look bundle discounts (only applies when ALL required pieces remain in cart)
+  const appliedBundles: AppliedLookBundle[] = [];
+  for (const b of bundles) {
+    if (b.discountPercent <= 0 || b.requiredProductIds.length === 0) continue;
+    let allPresent = true;
+    let matchedBase = 0;
+    for (const reqPid of b.requiredProductIds) {
+      const match = items.find(
+        (it) => it.productId === reqPid && it.quantity >= 1
+      );
+      if (!match) {
+        allPresent = false;
+        break;
+      }
+      matchedBase += match.price;
+    }
+    if (allPresent && matchedBase > 0) {
+      const discountAmount = Math.round(
+        (matchedBase * b.discountPercent) / 100
+      );
+      if (discountAmount > 0) {
+        appliedBundles.push({
+          lookId: b.lookId,
+          lookTitle: b.lookTitle,
+          discountPercent: b.discountPercent,
+          discountAmount,
+        });
+      }
+    }
+  }
+
+  const bundleDiscountAmount = Math.min(
+    subtotal,
+    appliedBundles.reduce((sum, b) => sum + b.discountAmount, 0)
+  );
+  const finalTotal = Math.max(0, subtotal - bundleDiscountAmount);
 
   const openCart = useCallback(() => {
     setToast(null);
@@ -413,6 +523,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(
     (item: {
+      productId?: string;
       name: string;
       size: string;
       price: number;
@@ -425,7 +536,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (existing) {
           return prev.map((entry) =>
             entry.key === key
-              ? { ...entry, quantity: entry.quantity + 1 }
+              ? {
+                  ...entry,
+                  productId: entry.productId ?? item.productId,
+                  quantity: entry.quantity + 1,
+                }
               : entry
           );
         }
@@ -450,6 +565,64 @@ export function CartProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const addBundleToCart = useCallback(
+    (bundle: {
+      lookId: string;
+      lookTitle: string;
+      discountPercent: number;
+      items: {
+        productId: string;
+        name: string;
+        size: string;
+        price: number;
+        colorName?: string;
+        image?: string;
+      }[];
+    }) => {
+      if (bundle.items.length === 0) return;
+
+      setItems((prev) => {
+        const next = [...prev];
+        for (const item of bundle.items) {
+          const key = `${item.name}::${item.size}::${item.colorName ?? ""}`;
+          const existingIdx = next.findIndex((e) => e.key === key);
+          if (existingIdx >= 0) {
+            next[existingIdx] = {
+              ...next[existingIdx],
+              productId: next[existingIdx].productId ?? item.productId,
+              quantity: next[existingIdx].quantity + 1,
+            };
+          } else {
+            next.push({ ...item, key, quantity: 1 });
+          }
+        }
+        return next;
+      });
+
+      if (bundle.discountPercent > 0) {
+        const requiredProductIds = Array.from(
+          new Set(bundle.items.map((i) => i.productId))
+        );
+        setBundles((prev) => {
+          const without = prev.filter((b) => b.lookId !== bundle.lookId);
+          return [
+            ...without,
+            {
+              lookId: bundle.lookId,
+              lookTitle: bundle.lookTitle,
+              discountPercent: bundle.discountPercent,
+              requiredProductIds,
+            },
+          ];
+        });
+      }
+
+      setToast(null);
+      setIsCartOpen(true);
+    },
+    []
+  );
+
   const updateQuantity = useCallback((key: string, delta: number) => {
     setItems((prev) =>
       prev
@@ -468,6 +641,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(() => {
     setItems([]);
+    setBundles([]);
   }, []);
 
   const toggleWishlist = useCallback((productId: string) => {
@@ -497,11 +671,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
         items,
         cartCount,
         subtotal,
+        bundleDiscountAmount,
+        finalTotal,
+        appliedBundles,
         isCartOpen,
         wishlistIds,
         openCart,
         closeCart,
         addToCart,
+        addBundleToCart,
         updateQuantity,
         removeItem,
         toggleWishlist,
@@ -516,6 +694,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
           <CartDrawerSheet
             items={items}
             subtotal={subtotal}
+            bundleDiscountAmount={bundleDiscountAmount}
+            finalTotal={finalTotal}
+            appliedBundles={appliedBundles}
             onClose={closeCart}
             onUpdateQty={updateQuantity}
             onRemove={removeItem}
@@ -578,11 +759,15 @@ export function useCart() {
       items: [] as CartItem[],
       cartCount: 2,
       subtotal: 0,
+      bundleDiscountAmount: 0,
+      finalTotal: 0,
+      appliedBundles: [] as AppliedLookBundle[],
       isCartOpen: false,
       wishlistIds: [] as string[],
       openCart: () => {},
       closeCart: () => {},
       addToCart: () => {},
+      addBundleToCart: () => {},
       updateQuantity: () => {},
       removeItem: () => {},
       toggleWishlist: () => {},

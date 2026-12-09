@@ -100,8 +100,8 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
         <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
           <div className="flex items-center gap-2">
             <Ruler className="h-4 w-4 text-[#E11D2E]" strokeWidth={2} />
-            <h2 className="font-display text-2xl leading-none font-black tracking-[0.02em] uppercase">
-              SIZE GUIDE
+            <h2 className="font-sans text-lg leading-none font-semibold tracking-[-0.01em] text-[#111111]">
+              Size Guide
             </h2>
           </div>
 
@@ -111,10 +111,10 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
               <button
                 type="button"
                 onClick={() => setUnit("in")}
-                className={`px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition-colors ${
+                className={`px-2.5 py-1 font-sans text-[11px] font-semibold uppercase transition-colors ${
                   unit === "in"
-                    ? "bg-[#0A0A0A] text-white"
-                    : "text-neutral-600 hover:text-[#0A0A0A]"
+                    ? "bg-[#111111] text-white"
+                    : "text-neutral-600 hover:text-[#111111]"
                 }`}
               >
                 IN
@@ -122,10 +122,10 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
               <button
                 type="button"
                 onClick={() => setUnit("cm")}
-                className={`px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition-colors ${
+                className={`px-2.5 py-1 font-sans text-[11px] font-semibold uppercase transition-colors ${
                   unit === "cm"
-                    ? "bg-[#0A0A0A] text-white"
-                    : "text-neutral-600 hover:text-[#0A0A0A]"
+                    ? "bg-[#111111] text-white"
+                    : "text-neutral-600 hover:text-[#111111]"
                 }`}
               >
                 CM
@@ -145,9 +145,9 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
 
         <div className="max-h-[70dvh] overflow-x-auto overflow-y-auto p-5">
           {isFootwear ? (
-            <table className="w-full border-collapse text-left font-mono text-xs">
+            <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-[10.5px] font-semibold tracking-[0.08em] text-neutral-500 uppercase">
                   <th className="px-3 py-2.5">EU</th>
                   <th className="px-3 py-2.5">US</th>
                   <th className="px-3 py-2.5">UK</th>
@@ -160,7 +160,7 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
                     key={row.eu}
                     className="border-b border-neutral-100 tabular-nums"
                   >
-                    <td className="px-3 py-2.5 font-bold text-[#0A0A0A]">
+                    <td className="px-3 py-2.5 font-semibold text-[#111111] uppercase">
                       {row.eu}
                     </td>
                     <td className="px-3 py-2.5 text-neutral-600">{row.us}</td>
@@ -173,9 +173,9 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
               </tbody>
             </table>
           ) : (
-            <table className="w-full border-collapse text-left font-mono text-xs">
+            <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-[10.5px] font-semibold tracking-[0.08em] text-neutral-500 uppercase">
                   <th className="px-3 py-2.5">Size</th>
                   <th className="px-3 py-2.5">Chest</th>
                   <th className="px-3 py-2.5">Length</th>
@@ -188,7 +188,7 @@ function SizeGuideModal({ category, onClose }: SizeGuideModalProps) {
                     key={row.size}
                     className="border-b border-neutral-100 tabular-nums"
                   >
-                    <td className="px-3 py-2.5 font-bold text-[#0A0A0A]">
+                    <td className="px-3 py-2.5 font-semibold text-[#111111] uppercase">
                       {row.size}
                     </td>
                     <td className="px-3 py-2.5 text-neutral-600">
@@ -300,7 +300,7 @@ function ImageLightboxModal({
         className="max-h-[88dvh] max-w-[92vw] object-contain"
       />
 
-      <span className="absolute bottom-5 font-mono text-xs font-bold tracking-[0.16em] text-white/80 tabular-nums">
+      <span className="absolute bottom-5 font-sans text-xs font-medium tracking-[0.14em] text-white/80 tabular-nums">
         {String(activeIdx + 1).padStart(2, "0")} /{" "}
         {String(images.length).padStart(2, "0")}
       </span>
@@ -490,7 +490,7 @@ export function ProductDetail({
             <div className="relative lg:hidden">
               {statusPill && (
                 <span
-                  className={`pointer-events-none absolute top-3 left-3 z-20 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.12em] uppercase ${statusPill.className}`}
+                  className={`pointer-events-none absolute top-3 left-3 z-20 px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.08em] uppercase ${statusPill.className}`}
                 >
                   {statusPill.label}
                 </span>
@@ -521,7 +521,7 @@ export function ProductDetail({
               </div>
 
               {images.length > 1 && (
-                <span className="pointer-events-none absolute right-3 bottom-3 z-20 bg-black/70 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.14em] text-white tabular-nums backdrop-blur-xs">
+                <span className="pointer-events-none absolute right-3 bottom-3 z-20 bg-black/70 px-2.5 py-1 font-sans text-[10px] font-medium tracking-[0.12em] text-white tabular-nums backdrop-blur-xs">
                   {String(mobileSlideIdx + 1).padStart(2, "0")} /{" "}
                   {String(images.length).padStart(2, "0")}
                 </span>
@@ -563,7 +563,7 @@ export function ProductDetail({
               <div className="group relative aspect-[3/4] flex-1 overflow-hidden bg-[#F5F5F5]">
                 {statusPill && (
                   <span
-                    className={`pointer-events-none absolute top-4 left-4 z-20 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.12em] uppercase ${statusPill.className}`}
+                    className={`pointer-events-none absolute top-4 left-4 z-20 px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.08em] uppercase ${statusPill.className}`}
                   >
                     {statusPill.label}
                   </span>
@@ -593,55 +593,55 @@ export function ProductDetail({
 
           {/* RIGHT COLUMN: Sticky Purchase & Info Panel */}
           <div className="px-4 sm:px-0 lg:sticky lg:top-20 lg:col-span-5">
-            {/* Minimal Breadcrumb (No Eyebrow Dots) */}
+            {/* Minimal Breadcrumb (Clean Sans, No Eyebrow Dots) */}
             <nav
               aria-label="Breadcrumb"
-              className="mb-3 flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-neutral-500 uppercase"
+              className="mb-3 flex flex-wrap items-center gap-1.5 font-sans text-[11px] font-medium tracking-[0.08em] text-[#737373] uppercase"
             >
               <Link
                 href="/shop"
-                className="transition-colors hover:text-[#0A0A0A]"
+                className="transition-colors hover:text-[#111111]"
               >
                 SHOP
               </Link>
               <span>/</span>
               <Link
                 href={`/shop?gender=${product.gender}`}
-                className="transition-colors hover:text-[#0A0A0A]"
+                className="transition-colors hover:text-[#111111]"
               >
                 {genderLabel}
               </Link>
               <span>/</span>
               <Link
                 href={`/shop/${product.category.toLowerCase()}`}
-                className="text-[#0A0A0A] transition-colors hover:text-[#E11D2E]"
+                className="text-[#111111] transition-colors hover:text-[#E11D2E]"
               >
                 {product.category.toUpperCase()}
               </Link>
             </nav>
 
             {/* Brand / Drop Micro-Label */}
-            <p className="font-mono text-[11px] font-bold tracking-[0.16em] text-neutral-500 uppercase">
+            <p className="font-sans text-[11px] font-medium tracking-[0.09em] text-[#737373] uppercase">
               DREEVV · {product.subCategory}
             </p>
 
-            {/* Editorial Product Title */}
-            <h1 className="mt-1.5 font-display text-4xl leading-[0.94] font-black tracking-[-0.015em] text-[#0A0A0A] uppercase sm:text-5xl">
+            {/* Clean Editorial Sans Product Title */}
+            <h1 className="mt-1.5 font-sans text-2xl leading-[1.15] font-semibold tracking-[-0.02em] text-[#111111] [text-wrap:balance] sm:text-3xl">
               {product.name}
             </h1>
 
             {/* Price in ৳ */}
-            <div className="mt-4 flex flex-wrap items-baseline gap-2.5 border-b border-neutral-200 pb-5">
-              <span className="font-mono text-2xl font-bold text-[#0A0A0A] tabular-nums">
+            <div className="mt-4 flex flex-wrap items-baseline gap-2.5 border-b border-neutral-200 pb-5 tabular-nums">
+              <span className="font-sans text-2xl font-semibold tracking-[-0.01em] text-[#111111]">
                 {formatPrice(product.price)}
               </span>
               {product.originalPrice && product.originalPrice > product.price && (
                 <>
-                  <span className="font-mono text-sm text-neutral-400 line-through tabular-nums">
+                  <span className="font-sans text-sm font-normal text-neutral-400 line-through">
                     {formatPrice(product.originalPrice)}
                   </span>
                   {discountPct && (
-                    <span className="bg-[#E11D2E] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.1em] text-white uppercase">
+                    <span className="bg-[#E11D2E] px-2 py-0.5 font-sans text-[10.5px] font-semibold tracking-[0.06em] text-white uppercase">
                       -{discountPct}%
                     </span>
                   )}
@@ -652,9 +652,9 @@ export function ProductDetail({
             {/* Color / Variant Selector (If Multiple Colors) */}
             {product.colors.length > 1 && (
               <div className="mt-5">
-                <p className="mb-2.5 font-mono text-[11px] font-bold tracking-[0.14em] text-neutral-500 uppercase">
+                <p className="mb-2.5 font-sans text-[11px] font-semibold tracking-[0.08em] text-[#737373] uppercase">
                   COLOR:{" "}
-                  <span className="text-[#0A0A0A]">{activeColor?.name}</span>
+                  <span className="text-[#111111]">{activeColor?.name}</span>
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   {product.colors.map((color, idx) => {
@@ -694,13 +694,13 @@ export function ProductDetail({
             <div ref={sizeSectionRef} className="mt-6">
               <div className="mb-2.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] font-bold tracking-[0.14em] text-[#0A0A0A] uppercase">
+                  <span className="font-sans text-[11.5px] font-semibold tracking-[0.08em] text-[#111111] uppercase">
                     SIZE
                   </span>
                   {selectedSize &&
                     selectedSizeStock > 0 &&
                     selectedSizeStock <= 3 && (
-                      <span className="font-mono text-[10px] font-bold tracking-[0.08em] text-[#E11D2E] uppercase">
+                      <span className="font-sans text-[11px] font-semibold tracking-[0.04em] text-[#E11D2E]">
                         Only {selectedSizeStock} left
                       </span>
                     )}
@@ -709,7 +709,7 @@ export function ProductDetail({
                 <button
                   type="button"
                   onClick={() => setIsSizeGuideOpen(true)}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold tracking-[0.08em] text-neutral-600 underline underline-offset-4 transition-colors hover:text-[#0A0A0A]"
+                  className="inline-flex cursor-pointer items-center gap-1 font-sans text-[12px] font-medium text-neutral-600 underline underline-offset-4 transition-colors hover:text-[#111111]"
                 >
                   <Ruler className="h-3.5 w-3.5" strokeWidth={1.8} />
                   <span>Size Guide</span>
@@ -735,12 +735,12 @@ export function ProductDetail({
                         setSelectedSize(size);
                         setSizeError(false);
                       }}
-                      className={`relative h-11 border font-mono text-xs font-bold transition-colors ${
+                      className={`relative h-11 cursor-pointer border font-sans text-[13px] font-medium tracking-wide uppercase transition-colors ${
                         outOfStock
                           ? "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-300 line-through"
                           : isSelected
-                            ? "border-[#0A0A0A] bg-[#0A0A0A] text-white"
-                            : "border-neutral-300 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]"
+                            ? "border-[#111111] bg-[#111111] text-white"
+                            : "border-neutral-300 bg-white text-[#111111] hover:border-[#111111]"
                       }`}
                     >
                       {size}
@@ -752,7 +752,7 @@ export function ProductDetail({
               {sizeError && (
                 <p
                   role="alert"
-                  className="mt-2 font-mono text-[11px] font-bold tracking-[0.08em] text-[#E11D2E] uppercase"
+                  className="mt-2 font-sans text-[11.5px] font-semibold tracking-[0.04em] text-[#E11D2E]"
                 >
                   Select a size first
                 </p>
@@ -765,12 +765,12 @@ export function ProductDetail({
                 type="button"
                 disabled={isSoldOut}
                 onClick={handleAddToBag}
-                className={`flex h-13 flex-1 items-center justify-center gap-2 font-mono text-xs font-bold tracking-[0.16em] uppercase transition-colors active:scale-[0.99] ${
+                className={`flex h-13 flex-1 cursor-pointer items-center justify-center gap-2 font-sans text-[13px] font-semibold tracking-[0.08em] uppercase transition-[background-color,transform] duration-150 active:scale-[0.99] ${
                   isSoldOut
                     ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
                     : addedFeedback
                       ? "bg-[#E11D2E] text-white"
-                      : "bg-[#0A0A0A] text-white hover:bg-[#E11D2E]"
+                      : "bg-[#111111] text-white hover:bg-[#E11D2E]"
                 }`}
               >
                 {isSoldOut ? (
@@ -825,7 +825,7 @@ export function ProductDetail({
                       aria-expanded={isOpen}
                       className="flex w-full items-center justify-between py-4 text-left"
                     >
-                      <span className="font-mono text-xs font-bold tracking-[0.12em] text-[#0A0A0A] uppercase">
+                      <span className="font-sans text-xs font-semibold tracking-[0.06em] text-[#111111] uppercase">
                         {item.title}
                       </span>
                       <ChevronDown
@@ -883,7 +883,7 @@ export function ProductDetail({
               </h2>
               <Link
                 href="/shop"
-                className="font-mono text-[11px] font-bold tracking-[0.12em] text-[#E11D2E] uppercase underline underline-offset-4 hover:opacity-80"
+                className="font-sans text-xs font-semibold tracking-[0.08em] text-[#E11D2E] uppercase underline underline-offset-4 hover:opacity-80"
               >
                 View All
               </Link>
@@ -909,10 +909,10 @@ export function ProductDetail({
             className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-neutral-200 bg-white/90 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-xl md:hidden"
           >
             <div className="min-w-0">
-              <p className="truncate font-sans text-xs font-semibold text-[#0A0A0A]">
+              <p className="truncate font-sans text-xs font-medium text-[#111111]">
                 {product.name}
               </p>
-              <p className="font-mono text-sm font-bold text-[#0A0A0A] tabular-nums">
+              <p className="font-sans text-sm font-semibold text-[#111111] tabular-nums">
                 {formatPrice(product.price)}
               </p>
             </div>
@@ -921,12 +921,12 @@ export function ProductDetail({
               type="button"
               disabled={isSoldOut}
               onClick={handleAddToBag}
-              className={`h-11 shrink-0 px-5 font-mono text-[11px] font-bold tracking-[0.14em] uppercase transition-colors active:scale-[0.98] ${
+              className={`h-11 shrink-0 px-5 font-sans text-xs font-semibold tracking-[0.08em] uppercase transition-colors active:scale-[0.98] ${
                 isSoldOut
                   ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
                   : addedFeedback
                     ? "bg-[#E11D2E] text-white"
-                    : "bg-[#0A0A0A] text-white"
+                    : "bg-[#111111] text-white"
               }`}
             >
               {isSoldOut

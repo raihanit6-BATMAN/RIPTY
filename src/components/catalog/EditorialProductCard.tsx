@@ -70,7 +70,7 @@ export function EditorialProductCard({ product }: EditorialProductCardProps) {
         {/* Top-Left Status Pill (Only when relevant) */}
         {statusPill && (
           <span
-            className={`pointer-events-none absolute top-2.5 left-2.5 z-20 px-2 py-0.5 font-mono text-[10px] leading-tight font-bold tracking-[0.12em] uppercase sm:top-3 sm:left-3 ${statusPill.className}`}
+            className={`pointer-events-none absolute top-2.5 left-2.5 z-20 px-2 py-0.5 font-sans text-[10px] leading-tight font-semibold tracking-[0.08em] uppercase sm:top-3 sm:left-3 ${statusPill.className}`}
           >
             {statusPill.label}
           </span>
@@ -141,24 +141,24 @@ export function EditorialProductCard({ product }: EditorialProductCardProps) {
 
       {/* Crisp Editorial Metadata Below */}
       <div className="flex min-w-0 flex-1 flex-col pt-3">
-        <p className="truncate font-mono text-[10px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+        <p className="truncate font-sans text-[10.5px] font-medium tracking-[0.08em] text-[#737373] uppercase">
           {product.category === "Jerseys" ? "Football Jerseys" : product.category}
           {product.subCategory ? ` / ${product.subCategory}` : ""}
         </p>
 
         <Link
           href={`/product/${product.slug}`}
-          className="mt-1 line-clamp-1 font-sans text-sm font-semibold text-[#0A0A0A] transition-colors duration-150 hover:text-[#E11D2E] focus-visible:outline-2 focus-visible:outline-[#E11D2E]"
+          className="mt-1 line-clamp-1 font-sans text-[13.5px] font-medium text-[#111111] transition-colors duration-150 hover:text-[#E11D2E] focus-visible:outline-2 focus-visible:outline-[#E11D2E]"
         >
           {product.name}
         </Link>
 
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-          <span className="font-mono text-sm font-bold text-[#0A0A0A] tabular-nums">
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+          <span className="font-sans text-[14px] font-semibold text-[#111111]">
             {formatPrice(product.price)}
           </span>
           {product.originalPrice && product.originalPrice > product.price && (
-            <span className="font-mono text-xs text-neutral-400 line-through tabular-nums">
+            <span className="font-sans text-xs font-normal text-neutral-400 line-through">
               {formatPrice(product.originalPrice)}
             </span>
           )}
