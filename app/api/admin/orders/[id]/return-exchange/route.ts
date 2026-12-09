@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 const returnExchangeSchema = z.object({
   returns: z
@@ -185,6 +186,7 @@ export async function POST(
       };
     });
 
+    revalidateStorefront();
     return NextResponse.json(result);
   } catch (err) {
     const message =

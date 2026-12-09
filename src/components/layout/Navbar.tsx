@@ -598,7 +598,15 @@ function TopNavTrigger({
   );
 }
 
-export function Navbar() {
+export interface NavbarProps {
+  liveAnnouncement?: {
+    enabled: boolean;
+    items: string[];
+    href?: string;
+  };
+}
+
+export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
   const pathname = usePathname();
   const isHomePage = pathname === "/";
   const prefersReducedMotion = useReducedMotion();
@@ -846,11 +854,17 @@ export function Navbar() {
     );
   }, [activeSubCategory]);
 
+  const annEnabled = liveAnnouncement
+    ? liveAnnouncement.enabled
+    : announcementConfig.enabled;
+  const annItems =
+    liveAnnouncement && liveAnnouncement.items.length > 0
+      ? liveAnnouncement.items
+      : announcementConfig.items;
+  const annHref = liveAnnouncement?.href || "/shop";
+
   const showAnnouncementBar =
-    announcementConfig.enabled &&
-    announcementConfig.items.length > 0 &&
-    isHomePage &&
-    !isPastHero;
+    annEnabled && annItems.length > 0 && isHomePage && !isPastHero;
 
   // Crisp White & Crimson Red luxury bar everywhere except initial transparent Hero top
   const isWhiteSurface =
@@ -862,11 +876,7 @@ export function Navbar() {
     isAccountOpen ||
     isWishlistOpen;
 
-  const trackItems = [
-    ...announcementConfig.items,
-    ...announcementConfig.items,
-    ...announcementConfig.items,
-  ];
+  const trackItems = [...annItems, ...annItems, ...annItems];
 
   const getProductLiveBadge = (
     product: Product,
@@ -925,7 +935,7 @@ export function Navbar() {
           }`}
         >
           <Link
-            href="/shop"
+            href={annHref}
             tabIndex={showAnnouncementBar ? 0 : -1}
             className="flex h-9 w-full items-center"
           >

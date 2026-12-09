@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 
+function resolveVariantImage(
+  variantImage: string | null,
+  productImages: unknown
+): string | null {
+  if (variantImage) return variantImage;
+  if (Array.isArray(productImages)) {
+    const first = productImages.find((x): x is string => typeof x === "string");
+    if (first) return first;
+  }
+  return null;
+}
+
 export async function GET(request: Request) {
   const session = await getAdminSession();
   if (!session) {
@@ -61,6 +73,7 @@ export async function GET(request: Request) {
         unitPrice,
         regularPrice: effectiveRegular,
         salePrice: effectiveSale,
+        image: resolveVariantImage(variant.variantImage, variant.product.images),
       },
     });
   }
@@ -82,6 +95,7 @@ export async function GET(request: Request) {
             name: true,
             regularPrice: true,
             salePrice: true,
+            images: true,
           },
         },
       },
@@ -106,6 +120,7 @@ export async function GET(request: Request) {
           unitPrice: effectiveSale ?? effectiveRegular,
           regularPrice: effectiveRegular,
           salePrice: effectiveSale,
+          image: resolveVariantImage(v.variantImage, v.product.images),
         };
       }),
     });

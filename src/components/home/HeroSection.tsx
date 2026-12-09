@@ -8,11 +8,15 @@ import { MEDIA_CONFIG } from "@/src/config/media";
 
 interface HeroSectionProps {
   isRevealed: boolean;
+  liveHero?: {
+    heroTag?: string;
+    heroVideoUrl?: string;
+  };
 }
 
 const HERO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-export function HeroSection({ isRevealed }: HeroSectionProps) {
+export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
   const prefersReducedMotion = useReducedMotion();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isVideoReady, setIsVideoReady] = useState(false);
@@ -66,7 +70,7 @@ export function HeroSection({ isRevealed }: HeroSectionProps) {
       {/* 2. Easy-Swap Full-Bleed Looping Video (/videos/hero-bg.mp4) */}
       <video
         ref={videoRef}
-        src={MEDIA_CONFIG.hero.videoSrc}
+        src={liveHero?.heroVideoUrl || MEDIA_CONFIG.hero.videoSrc}
         poster={MEDIA_CONFIG.hero.posterSrc}
         autoPlay
         loop
@@ -216,7 +220,7 @@ export function HeroSection({ isRevealed }: HeroSectionProps) {
               }}
               className="mt-1 ml-2 inline-block -rotate-6 rounded-full bg-[#E11D2E] px-2.5 py-1 align-top font-mono text-[10px] leading-none font-bold tracking-[0.14em] text-white transition-transform duration-300 group-hover/hero:rotate-3 md:mt-2 md:ml-3 md:px-3 md:text-xs"
             >
-              DROP 01
+              {liveHero?.heroTag || "DROP 01"}
             </motion.sup>
           </span>
         </h1>

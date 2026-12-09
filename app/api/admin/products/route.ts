@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { productInputSchema } from "@/src/lib/adminValidators";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 export async function GET(request: Request) {
   const session = await getAdminSession();
@@ -93,6 +94,7 @@ export async function POST(request: Request) {
       include: { variants: true },
     });
 
+    revalidateStorefront([created.slug]);
     return NextResponse.json({ product: created }, { status: 201 });
   } catch (err) {
     console.error("[api/admin/products POST]", err);

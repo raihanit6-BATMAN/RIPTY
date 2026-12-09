@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 const posCheckoutSchema = z.object({
   items: z
@@ -201,6 +202,7 @@ export async function POST(request: Request) {
       };
     });
 
+    revalidateStorefront();
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     const message =

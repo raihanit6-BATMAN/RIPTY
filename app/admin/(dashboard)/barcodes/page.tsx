@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Printer, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Maximize2, Printer, Trash2, Wand2, X } from "lucide-react";
 import { formatPrice } from "@/src/config/store";
 import { BarcodeSvg } from "@/src/components/admin/BarcodeSvg";
 
@@ -42,16 +42,18 @@ export default function AdminBarcodesPage() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [labelFormat, setLabelFormat] = useState<LabelFormat>("50x30");
   const [priceMode, setPriceMode] = useState<PriceMode>("mrp");
+  const [scanTestItem, setScanTestItem] = useState<QueueItem | null>(null);
+  const [shortenMsg, setShortenMsg] = useState<string | null>(null);
+  const [shortening, setShortening] = useState(false);
 
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/admin/products");
-      if (!res.ok) return;
-      const data = await res.json();
-      const loaded: BarcodeProduct[] = data.products ?? [];
-      setProducts(loaded);
+  const loadProducts = useCallback(async (preloadFromUrl = false) => {
+    const res = await fetch("/api/admin/products");
+    if (!res.ok) return;
+    const data = await res.json();
+    const loaded: BarcodeProduct[] = data.products ?? [];
+    setProducts(loaded);
 
-      // Preload if `?productId=...` is in URL
+    if (preloadFromUrl) {
       const params = new URLSearchParams(window.location.search);
       const pid = params.get("productId");
       if (pid) {
@@ -73,8 +75,32 @@ export default function AdminBarcodesPage() {
           );
         }
       }
-    })();
+    }
   }, []);
+
+  useEffect(() => {
+    void loadProducts(true);
+  }, [loadProducts]);
+
+  const handleShortenLongBarcodes = async () => {
+    setShortening(true);
+    setShortenMsg(null);
+    try {
+      const res = await fetch("/api/admin/barcodes/shorten", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setShortenMsg(data.message || "Barcodes shortened.");
+        await loadProducts(false);
+        setQueue([]);
+      } else {
+        setShortenMsg(data.error || "Failed to shorten barcodes.");
+      }
+    } finally {
+      setShortening(false);
+    }
+  };
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -139,10 +165,10 @@ export default function AdminBarcodesPage() {
 
   const stickerClass =
     labelFormat === "38x25"
-      ? "w-[38mm] h-[25mm] p-[1.5mm]"
+      ? "w-[38mm] min-h-[25mm] p-[1.5mm]"
       : labelFormat === "50x30"
-        ? "w-[50mm] h-[30mm] p-[2mm]"
-        : "w-[48mm] h-[28mm] p-[2mm]";
+        ? "w-[50mm] min-h-[30mm] p-[2mm]"
+        : "w-[52mm] min-h-[32mm] p-[2mm]";
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -155,7 +181,7 @@ export default function AdminBarcodesPage() {
             left: 0 !important;
             top: 0 !important;
             width: 100% !important;
-            background: white !important;
+            background: #FFFFFF !important;
             padding: 0 !important;
             margin: 0 !important;
           }
@@ -171,26 +197,46 @@ export default function AdminBarcodesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
           <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-            CODE-128 LABELS
+            HIGH-CONTRAST CODE-128C LABELS
           </p>
           <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
             BARCODE STICKER PRINTER
           </h1>
         </div>
 
-        <button
-          type="button"
-          disabled={expandedStickers.length === 0}
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 bg-[#0A0A0A] px-5 py-2.5 font-mono text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-[#E11D2E] disabled:opacity-40"
-        >
-          <Printer className="h-4 w-4" strokeWidth={2} />
-          <span>Print Stickers ({expandedStickers.length})</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={shortening}
+            onClick={handleShortenLongBarcodes}
+            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3.5 font-mono text-[11px] font-bold text-[#0A0A0A] uppercase hover:border-[#0A0A0A] disabled:opacity-50"
+          >
+            <Wand2 className="h-3.5 w-3.5 text-[#E11D2E]" strokeWidth={2} />
+            <span>
+              {shortening ? "Shortening..." : "Shorten Long Barcodes"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={expandedStickers.length === 0}
+            onClick={() => window.print()}
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-[#0A0A0A] px-5 font-mono text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-[#E11D2E] disabled:opacity-40"
+          >
+            <Printer className="h-4 w-4" strokeWidth={2} />
+            <span>Print Stickers ({expandedStickers.length})</span>
+          </button>
+        </div>
       </div>
 
+      {shortenMsg && (
+        <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2.5 font-mono text-xs text-emerald-800 print:hidden">
+          {shortenMsg}
+        </div>
+      )}
+
       {/* Controls */}
-      <div className="grid grid-cols-1 gap-4 border border-neutral-200 bg-white p-4 md:grid-cols-3 print:hidden">
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 bg-white p-4 md:grid-cols-3 print:hidden">
         <div>
           <p className="mb-1.5 font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
             Label Size
@@ -198,7 +244,7 @@ export default function AdminBarcodesPage() {
           <select
             value={labelFormat}
             onChange={(e) => setLabelFormat(e.target.value as LabelFormat)}
-            className="h-9 w-full border border-neutral-300 bg-white px-3 font-mono text-xs"
+            className="h-9 w-full rounded-md border border-neutral-300 bg-white px-3 font-mono text-xs"
           >
             <option value="38x25">38mm × 25mm (Thermal Roll)</option>
             <option value="50x30">50mm × 30mm (Thermal Roll)</option>
@@ -213,7 +259,7 @@ export default function AdminBarcodesPage() {
           <select
             value={priceMode}
             onChange={(e) => setPriceMode(e.target.value as PriceMode)}
-            className="h-9 w-full border border-neutral-300 bg-white px-3 font-mono text-xs"
+            className="h-9 w-full rounded-md border border-neutral-300 bg-white px-3 font-mono text-xs"
           >
             <option value="mrp">Show MRP (MRP: ৳ X)</option>
             <option value="sale">Show Sale Price (Strike MRP + Sale)</option>
@@ -226,7 +272,7 @@ export default function AdminBarcodesPage() {
             type="button"
             onClick={fillFromStock}
             disabled={queue.length === 0}
-            className="h-9 flex-1 border border-[#0A0A0A] px-3 font-mono text-[10px] font-bold uppercase hover:bg-[#0A0A0A] hover:text-white disabled:opacity-40"
+            className="h-9 flex-1 rounded-md border border-[#0A0A0A] px-3 font-mono text-[10px] font-bold uppercase hover:bg-[#0A0A0A] hover:text-white disabled:opacity-40"
           >
             Fill from Current Stock
           </button>
@@ -234,7 +280,7 @@ export default function AdminBarcodesPage() {
             type="button"
             onClick={() => setQueue([])}
             disabled={queue.length === 0}
-            className="h-9 border border-neutral-300 px-3 font-mono text-[10px] font-bold text-neutral-600 uppercase hover:border-[#E11D2E] hover:text-[#E11D2E] disabled:opacity-40"
+            className="h-9 rounded-md border border-neutral-300 px-3 font-mono text-[10px] font-bold text-neutral-600 uppercase hover:border-[#E11D2E] hover:text-[#E11D2E] disabled:opacity-40"
           >
             Clear
           </button>
@@ -243,19 +289,19 @@ export default function AdminBarcodesPage() {
 
       {/* Product Picker + Queue */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 print:hidden">
-        <div className="border border-neutral-200 bg-white p-4 lg:col-span-5">
+        <div className="rounded-lg border border-neutral-200 bg-white p-4 lg:col-span-5">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search products or SKU to add..."
-            className="mb-3 h-9 w-full border border-neutral-300 px-3 text-xs"
+            className="mb-3 h-9 w-full rounded-md border border-neutral-300 px-3 text-xs"
           />
           <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {filteredProducts.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between border border-neutral-100 p-2 text-xs"
+                className="flex items-center justify-between rounded-md border border-neutral-100 p-2 text-xs"
               >
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{p.name}</p>
@@ -266,7 +312,7 @@ export default function AdminBarcodesPage() {
                 <button
                   type="button"
                   onClick={() => addProductToQueue(p)}
-                  className="shrink-0 bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-bold text-white uppercase hover:bg-[#E11D2E]"
+                  className="shrink-0 rounded-md bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-bold text-white uppercase hover:bg-[#E11D2E]"
                 >
                   + Queue
                 </button>
@@ -275,7 +321,7 @@ export default function AdminBarcodesPage() {
           </div>
         </div>
 
-        <div className="border border-neutral-200 bg-white p-4 lg:col-span-7">
+        <div className="rounded-lg border border-neutral-200 bg-white p-4 lg:col-span-7">
           <p className="mb-3 font-mono text-[10px] font-bold tracking-[0.14em] text-neutral-500 uppercase">
             Print Queue ({queue.length} variants · {expandedStickers.length}{" "}
             stickers)
@@ -289,7 +335,7 @@ export default function AdminBarcodesPage() {
               {queue.map((item) => (
                 <div
                   key={item.variantId}
-                  className="flex items-center justify-between gap-2 border border-neutral-100 px-2.5 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-md border border-neutral-100 px-2.5 py-2 text-xs"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold">
@@ -302,7 +348,16 @@ export default function AdminBarcodesPage() {
                       {item.barcode} · Stock: {item.stock}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setScanTestItem(item)}
+                      title="Scan Test View (Large)"
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-neutral-300 px-2 font-mono text-[10px] font-bold text-[#0A0A0A] uppercase hover:border-[#E11D2E] hover:text-[#E11D2E]"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                      <span>Test</span>
+                    </button>
                     <input
                       type="number"
                       min={1}
@@ -312,12 +367,15 @@ export default function AdminBarcodesPage() {
                         setQueue((prev) =>
                           prev.map((q) =>
                             q.variantId === item.variantId
-                              ? { ...q, qty: Math.max(1, Number(e.target.value) || 1) }
+                              ? {
+                                  ...q,
+                                  qty: Math.max(1, Number(e.target.value) || 1),
+                                }
                               : q
                           )
                         )
                       }
-                      className="h-8 w-16 border border-neutral-300 px-2 font-mono text-xs"
+                      className="h-8 w-14 rounded-md border border-neutral-300 px-2 font-mono text-xs"
                     />
                     <button
                       type="button"
@@ -343,14 +401,17 @@ export default function AdminBarcodesPage() {
       {expandedStickers.length > 0 && (
         <div
           id="dreevv-barcode-sheet"
-          className={`flex flex-wrap gap-2 border border-neutral-200 bg-white p-4 ${
-            labelFormat === "a4" ? "grid grid-cols-4 gap-2" : ""
+          className={`flex flex-wrap gap-3 rounded-lg border border-neutral-200 bg-white p-4 ${
+            labelFormat === "a4" ? "grid grid-cols-3 gap-3 sm:grid-cols-4" : ""
           }`}
         >
           {expandedStickers.map((s) => (
-            <div
+            <button
+              type="button"
               key={s.key}
-              className={`dreevv-sticker-card flex flex-col items-center justify-between overflow-hidden border border-neutral-300 bg-white text-center text-black ${stickerClass}`}
+              onClick={() => setScanTestItem(s)}
+              title="Click to open Scan Test View (Large)"
+              className={`dreevv-sticker-card flex flex-col items-center justify-between overflow-hidden border border-neutral-300 bg-[#FFFFFF] text-center text-[#000000] transition-shadow hover:shadow-md ${stickerClass}`}
             >
               <div className="w-full leading-none">
                 <p className="font-mono text-[8px] font-black tracking-[0.18em] uppercase">
@@ -361,12 +422,13 @@ export default function AdminBarcodesPage() {
                 </p>
               </div>
 
-              <div className="my-auto flex w-full justify-center overflow-hidden">
+              <div className="my-1 flex w-full justify-center bg-[#FFFFFF]">
                 <BarcodeSvg
                   value={s.barcode}
-                  height={labelFormat === "38x25" ? 22 : 28}
-                  width={labelFormat === "38x25" ? 0.95 : 1.1}
-                  fontSize={8}
+                  height={labelFormat === "38x25" ? 36 : 48}
+                  width={labelFormat === "38x25" ? 1.8 : 2}
+                  margin={12}
+                  fontSize={10}
                 />
               </div>
 
@@ -384,8 +446,59 @@ export default function AdminBarcodesPage() {
                   )}
                 </div>
               )}
-            </div>
+            </button>
           ))}
+        </div>
+      )}
+
+      {/* Scan Test View (Large) Modal */}
+      {scanTestItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Scan Test View"
+          onClick={() => setScanTestItem(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-6 backdrop-blur-xs print:hidden"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-lg rounded-xl bg-[#FFFFFF] p-8 text-center text-[#000000] shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setScanTestItem(null)}
+              aria-label="Close scan test view"
+              className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-black"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <p className="font-mono text-xs font-black tracking-[0.22em] text-[#E11D2E] uppercase">
+              SCAN TEST VIEW (LARGE)
+            </p>
+            <p className="mt-2 font-display text-2xl font-black uppercase">
+              {scanTestItem.productName}
+            </p>
+            <p className="font-mono text-xs text-neutral-600">
+              {scanTestItem.variantLabel} ·{" "}
+              {formatPrice(scanTestItem.salePrice ?? scanTestItem.regularPrice)}
+            </p>
+
+            <div className="my-6 flex justify-center rounded-lg border border-neutral-200 bg-[#FFFFFF] p-6">
+              <BarcodeSvg
+                value={scanTestItem.barcode}
+                height={96}
+                width={3}
+                margin={20}
+                fontSize={16}
+              />
+            </div>
+
+            <p className="font-sans text-xs text-neutral-500">
+              Point your phone camera from `/admin/pos` at this barcode to test
+              1D Code-128 scanning directly off-screen.
+            </p>
+          </div>
         </div>
       )}
     </div>

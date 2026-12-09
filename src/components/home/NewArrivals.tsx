@@ -38,8 +38,11 @@ function getFourNewArrivals(): Product[] {
   return picked.slice(0, 4);
 }
 
-export function NewArrivals() {
-  const products = getFourNewArrivals();
+export function NewArrivals({ liveProducts }: { liveProducts?: Product[] } = {}) {
+  const products =
+    liveProducts && liveProducts.length >= 4
+      ? liveProducts.slice(0, 4)
+      : getFourNewArrivals();
   const prefersReducedMotion = useReducedMotion();
 
   return (

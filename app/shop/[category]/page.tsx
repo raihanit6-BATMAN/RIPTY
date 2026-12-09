@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { ShopCatalogView } from "@/src/components/catalog/ShopCatalogView";
 import { STORE_CONFIG, getCategoryBySlug } from "@/src/config/store";
+import { getLiveCatalogProducts } from "@/src/lib/storefront";
 
 export async function generateStaticParams() {
   return [
@@ -97,26 +98,65 @@ async function ShopCategoryContent({
 }: {
   params: Promise<{ category: string }>;
 }) {
-  const { category } = await params;
+  const [{ category }, liveProducts] = await Promise.all([
+    params,
+    getLiveCatalogProducts(),
+  ]);
   const slug = category.toLowerCase();
 
   if (slug === "clothing") {
-    return <ShopCatalogView category={null} initialCategoryFilter="clothing" />;
+    return (
+      <ShopCatalogView
+        category={null}
+        initialCategoryFilter="clothing"
+        initialProducts={liveProducts}
+      />
+    );
   }
   if (slug === "new-collection") {
-    return <ShopCatalogView category={null} initialCollection="new" />;
+    return (
+      <ShopCatalogView
+        category={null}
+        initialCollection="new"
+        initialProducts={liveProducts}
+      />
+    );
   }
   if (slug === "sale") {
-    return <ShopCatalogView category={null} initialCollection="sale" />;
+    return (
+      <ShopCatalogView
+        category={null}
+        initialCollection="sale"
+        initialProducts={liveProducts}
+      />
+    );
   }
   if (slug === "men") {
-    return <ShopCatalogView category={null} initialGender="men" />;
+    return (
+      <ShopCatalogView
+        category={null}
+        initialGender="men"
+        initialProducts={liveProducts}
+      />
+    );
   }
   if (slug === "women") {
-    return <ShopCatalogView category={null} initialGender="women" />;
+    return (
+      <ShopCatalogView
+        category={null}
+        initialGender="women"
+        initialProducts={liveProducts}
+      />
+    );
   }
   if (slug === "unisex") {
-    return <ShopCatalogView category={null} initialGender="unisex" />;
+    return (
+      <ShopCatalogView
+        category={null}
+        initialGender="unisex"
+        initialProducts={liveProducts}
+      />
+    );
   }
 
   const matched = getCategoryBySlug(category);
@@ -125,7 +165,9 @@ async function ShopCategoryContent({
     notFound();
   }
 
-  return <ShopCatalogView category={matched.id} />;
+  return (
+    <ShopCatalogView category={matched.id} initialProducts={liveProducts} />
+  );
 }
 
 export default function ShopCategoryPage({

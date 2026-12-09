@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { productInputSchema } from "@/src/lib/adminValidators";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 export async function GET(
   _request: Request,
@@ -44,6 +45,7 @@ export async function PATCH(
         where: { id },
         data: { isActive: body.isActive },
       });
+      revalidateStorefront([updated.slug]);
       return NextResponse.json({ product: updated });
     }
 
@@ -92,6 +94,7 @@ export async function PATCH(
       });
     });
 
+    revalidateStorefront([updated.slug]);
     return NextResponse.json({ product: updated });
   } catch (err) {
     console.error("[api/admin/products PATCH]", err);
@@ -114,6 +117,7 @@ export async function DELETE(
   const { id } = await context.params;
   try {
     await prisma.product.delete({ where: { id } });
+    revalidateStorefront();
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("[api/admin/products DELETE]", err);

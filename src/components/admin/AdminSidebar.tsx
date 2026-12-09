@@ -14,6 +14,7 @@ import {
   Settings,
   ShoppingCart,
   Sparkles,
+  Store,
 } from "lucide-react";
 
 const NAV_LINKS = [
@@ -26,6 +27,7 @@ const NAV_LINKS = [
   { href: "/admin/pos", label: "POS", icon: ShoppingCart },
   { href: "/admin/orders", label: "Orders", icon: Receipt },
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+  { href: "/admin/online-store", label: "Online Store", icon: Store },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ] as const;
 

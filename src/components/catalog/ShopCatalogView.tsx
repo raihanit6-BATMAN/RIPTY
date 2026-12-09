@@ -405,12 +405,15 @@ function SlideOverFilterDrawer({
   );
 }
 
+import type { Product } from "@/src/data/products";
+
 interface ShopCatalogViewProps {
   /** `null` renders `/shop`; a `StoreCategory` renders `/shop/[category]` */
   category: StoreCategory | null;
   initialCategoryFilter?: CatalogCategoryFilter;
   initialCollection?: CatalogCollectionFilter;
   initialGender?: CatalogGenderFilter;
+  initialProducts?: Product[];
 }
 
 export function ShopCatalogView({
@@ -418,8 +421,12 @@ export function ShopCatalogView({
   initialCategoryFilter,
   initialCollection,
   initialGender,
+  initialProducts,
 }: ShopCatalogViewProps) {
-  const allProducts = useMemo(() => getCatalogProducts(), []);
+  const allProducts = useMemo(
+    () => (initialProducts && initialProducts.length > 0 ? initialProducts : getCatalogProducts()),
+    [initialProducts]
+  );
   const routeCategory: CatalogCategoryFilter =
     initialCategoryFilter ?? storeCategoryToFilter(category);
   const routeCollection: CatalogCollectionFilter = initialCollection ?? "all";

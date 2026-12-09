@@ -126,6 +126,7 @@ model Product {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
   variants     ProductVariant[]
+  lookHotspots LookHotspot[]
 
   @@index([categoryId])
   @@index([collectionId])
@@ -221,11 +222,38 @@ model StoreSetting {
   id                  String   @id @default("default")
   announcementEnabled Boolean  @default(true)
   announcementItems   Json     @default("[]")
+  announcementLink    String   @default("/shop")
   heroHeadline        String   @default("ELEVATE YOUR EVERYDAY STYLE")
   heroTag             String   @default("DROP 01")
+  heroCtaText         String   @default("Explore Products")
+  heroCtaHref         String   @default("/shop")
   heroVideoUrl        String?  @default("")
   dhakaDeliveryFee    Int      @default(80)
   outsideDhakaFee     Int      @default(150)
   receiptFooter       String   @default("Thank you for shopping with DREEVV. Exchange within 7 days with receipt.")
   updatedAt           DateTime @updatedAt
+}
+
+model Look {
+  id         String        @id @default(cuid())
+  title      String
+  subtitle   String?
+  modelImage String
+  sortOrder  Int           @default(0)
+  isActive   Boolean       @default(true)
+  hotspots   LookHotspot[]
+}
+
+model LookHotspot {
+  id        String   @id @default(cuid())
+  lookId    String
+  look      Look     @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  label     String
+  xPercent  Float
+  yPercent  Float
+  sortOrder Int      @default(0)
+
+  @@index([lookId])
 }

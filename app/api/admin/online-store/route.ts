@@ -1,0 +1,185 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/src/lib/prisma";
+import { getAdminSession } from "@/src/lib/adminAuth";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
+
+const onlineStorePatchSchema = z.object({
+  section: z.enum(["announcement", "hero", "look"]),
+  announcementEnabled: z.boolean().optional(),
+  announcementItems: z.array(z.string().trim().min(1)).optional(),
+  announcementLink: z.string().trim().optional(),
+  heroHeadline: z.string().trim().min(1).optional(),
+  heroTag: z.string().trim().min(1).optional(),
+  heroCtaText: z.string().trim().min(1).optional(),
+  heroCtaHref: z.string().trim().min(1).optional(),
+  heroVideoUrl: z.string().trim().optional(),
+  look: z
+    .object({
+      id: z.string().optional(),
+      title: z.string().trim().min(1),
+      subtitle: z.string().trim().optional(),
+      modelImage: z.string().trim().min(1),
+      sortOrder: z.coerce.number().int().default(0),
+      isActive: z.boolean().default(true),
+      hotspots: z
+        .array(
+          z.object({
+            productId: z.string().nullable().optional(),
+            label: z.string().trim().min(1),
+            xPercent: z.coerce.number().min(0).max(100),
+            yPercent: z.coerce.number().min(0).max(100),
+          })
+        )
+        .default([]),
+    })
+    .optional(),
+});
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const [settings, looks, products] = await Promise.all([
+    prisma.storeSetting.upsert({
+      where: { id: "default" },
+      update: {},
+      create: { id: "default" },
+    }),
+    prisma.look.findMany({
+      include: {
+        hotspots: { orderBy: { sortOrder: "asc" } },
+      },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.product.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, slug: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  return NextResponse.json({ settings, looks, products });
+}
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = onlineStorePatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid payload" },
+        { status: 400 }
+      );
+    }
+
+    const d = parsed.data;
+
+    if (d.section === "announcement") {
+      const updated = await prisma.storeSetting.upsert({
+        where: { id: "default" },
+        update: {
+          announcementEnabled: d.announcementEnabled ?? true,
+          announcementItems: d.announcementItems ?? [],
+          announcementLink: d.announcementLink || "/shop",
+        },
+        create: {
+          id: "default",
+          announcementEnabled: d.announcementEnabled ?? true,
+          announcementItems: d.announcementItems ?? [],
+          announcementLink: d.announcementLink || "/shop",
+        },
+      });
+      revalidateStorefront();
+      return NextResponse.json({ settings: updated });
+    }
+
+    if (d.section === "hero") {
+      const updated = await prisma.storeSetting.upsert({
+        where: { id: "default" },
+        update: {
+          heroHeadline: d.heroHeadline ?? "ELEVATE YOUR EVERYDAY STYLE",
+          heroTag: d.heroTag ?? "DROP 01",
+          heroCtaText: d.heroCtaText ?? "Explore Products",
+          heroCtaHref: d.heroCtaHref ?? "/shop",
+          heroVideoUrl: d.heroVideoUrl ?? "",
+        },
+        create: {
+          id: "default",
+          heroHeadline: d.heroHeadline ?? "ELEVATE YOUR EVERYDAY STYLE",
+          heroTag: d.heroTag ?? "DROP 01",
+          heroCtaText: d.heroCtaText ?? "Explore Products",
+          heroCtaHref: d.heroCtaHref ?? "/shop",
+          heroVideoUrl: d.heroVideoUrl ?? "",
+        },
+      });
+      revalidateStorefront();
+      return NextResponse.json({ settings: updated });
+    }
+
+    if (d.section === "look" && d.look) {
+      const lk = d.look;
+      const savedLook = lk.id
+        ? await prisma.$transaction(async (tx) => {
+            await tx.lookHotspot.deleteMany({ where: { lookId: lk.id } });
+            return tx.look.update({
+              where: { id: lk.id },
+              data: {
+                title: lk.title,
+                subtitle: lk.subtitle || null,
+                modelImage: lk.modelImage,
+                sortOrder: lk.sortOrder,
+                isActive: lk.isActive,
+                hotspots: {
+                  create: lk.hotspots.map((h, i) => ({
+                    productId: h.productId || null,
+                    label: h.label,
+                    xPercent: h.xPercent,
+                    yPercent: h.yPercent,
+                    sortOrder: i,
+                  })),
+                },
+              },
+              include: { hotspots: true },
+            });
+          })
+        : await prisma.look.create({
+            data: {
+              title: lk.title,
+              subtitle: lk.subtitle || null,
+              modelImage: lk.modelImage,
+              sortOrder: lk.sortOrder,
+              isActive: lk.isActive,
+              hotspots: {
+                create: lk.hotspots.map((h, i) => ({
+                  productId: h.productId || null,
+                  label: h.label,
+                  xPercent: h.xPercent,
+                  yPercent: h.yPercent,
+                  sortOrder: i,
+                })),
+              },
+            },
+            include: { hotspots: true },
+          });
+
+      revalidateStorefront();
+      return NextResponse.json({ look: savedLook });
+    }
+
+    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+  } catch (err) {
+    console.error("[api/admin/online-store PATCH]", err);
+    return NextResponse.json(
+      { error: "Failed to save online store customization" },
+      { status: 400 }
+    );
+  }
+}

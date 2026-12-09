@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { storeSettingsSchema } from "@/src/lib/adminValidators";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -47,6 +48,7 @@ export async function PATCH(request: Request) {
       },
     });
 
+    revalidateStorefront();
     return NextResponse.json({ settings: updated });
   } catch (err) {
     console.error("[api/admin/settings PATCH]", err);

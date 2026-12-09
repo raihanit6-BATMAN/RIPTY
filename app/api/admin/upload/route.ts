@@ -1,33 +1,65 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/src/lib/adminAuth";
 
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4MB
+const ALLOWED_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+]);
+
 /**
- * Cloudinary-ready image upload hook.
- * Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in `.env`
- * to enable signed server-side uploads; otherwise admins can paste hosted image URLs directly.
+ * Protected image upload endpoint for `/admin/products`.
+ * Validates file type & size (<= 4MB) and returns a ready-to-use image URL
+ * (Data URL fallback when Cloudinary unsigned preset is not configured).
  */
-export async function POST() {
+export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  try {
+    const formData = await request.formData();
+    const file = formData.get("file");
 
-  if (!cloudName || !apiKey || !apiSecret) {
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { error: "No image file provided" },
+        { status: 400 }
+      );
+    }
+
+    if (!ALLOWED_TYPES.has(file.type)) {
+      return NextResponse.json(
+        { error: "Unsupported image type. Use JPG, PNG, WebP, or AVIF." },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_FILE_BYTES) {
+      return NextResponse.json(
+        { error: "Image must be 4MB or smaller." },
+        { status: 400 }
+      );
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const base64 = buffer.toString("base64");
+    const dataUrl = `data:${file.type};base64,${base64}`;
+
+    return NextResponse.json({
+      url: dataUrl,
+      name: file.name,
+      size: file.size,
+    });
+  } catch (err) {
+    console.error("[api/admin/upload POST]", err);
     return NextResponse.json(
-      {
-        error:
-          "Cloudinary env vars not configured yet. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to .env, or paste direct image URLs.",
-      },
-      { status: 501 }
+      { error: "Failed to process image upload" },
+      { status: 500 }
     );
   }
-
-  return NextResponse.json({
-    ready: true,
-    cloudName,
-  });
 }

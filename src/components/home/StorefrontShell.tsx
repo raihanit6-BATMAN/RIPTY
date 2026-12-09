@@ -5,12 +5,17 @@ import { Preloader } from "@/src/components/layout/Preloader";
 import { AnnouncementBar } from "@/src/components/layout/AnnouncementBar";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { HeroSection } from "@/src/components/home/HeroSection";
+import type { LiveStorefrontSettings } from "@/src/lib/storefront";
 
 interface StorefrontShellProps {
   children?: ReactNode;
+  liveSettings?: LiveStorefrontSettings;
 }
 
-export function StorefrontShell({ children }: StorefrontShellProps) {
+export function StorefrontShell({
+  children,
+  liveSettings,
+}: StorefrontShellProps) {
   const [isHeroRevealed, setIsHeroRevealed] = useState(false);
   const [isPreloaderComplete, setIsPreloaderComplete] = useState(false);
 
@@ -32,10 +37,30 @@ export function StorefrontShell({ children }: StorefrontShellProps) {
       )}
 
       <AnnouncementBar />
-      <Navbar />
+      <Navbar
+        liveAnnouncement={
+          liveSettings
+            ? {
+                enabled: liveSettings.announcementEnabled,
+                items: liveSettings.announcementItems,
+                href: liveSettings.announcementLink,
+              }
+            : undefined
+        }
+      />
 
       <main id="main-content">
-        <HeroSection isRevealed={isHeroRevealed} />
+        <HeroSection
+          isRevealed={isHeroRevealed}
+          liveHero={
+            liveSettings
+              ? {
+                  heroTag: liveSettings.heroTag,
+                  heroVideoUrl: liveSettings.heroVideoUrl,
+                }
+              : undefined
+          }
+        />
         {children}
       </main>
     </div>

@@ -25,6 +25,7 @@ interface ScannedVariant {
   barcode: string;
   stock: number;
   unitPrice: number;
+  image?: string | null;
 }
 
 interface PosCartLine extends ScannedVariant {
@@ -62,6 +63,7 @@ export default function AdminPosPage() {
   const [cart, setCart] = useState<PosCartLine[]>([]);
   const [muted, setMuted] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [lastScanned, setLastScanned] = useState<ScannedVariant | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
@@ -113,6 +115,7 @@ export default function AdminPosPage() {
 
   const addVariantToCart = useCallback(
     (v: ScannedVariant) => {
+      setLastScanned(v);
       if (v.stock <= 0) {
         playTone("err", muted);
         setFeedback({
@@ -337,20 +340,36 @@ export default function AdminPosPage() {
                     setSearchQ("");
                     setSearchResults([]);
                   }}
-                  className="flex w-full items-center justify-between border-b border-neutral-100 px-3 py-2 text-left text-xs hover:bg-neutral-50"
+                  className="flex w-full items-center justify-between gap-2.5 border-b border-neutral-100 px-3 py-2 text-left text-xs hover:bg-neutral-50"
                 >
-                  <div>
-                    <p className="font-semibold text-[#0A0A0A]">
-                      {v.productName}{" "}
-                      <span className="font-normal text-neutral-500">
-                        ({v.variantLabel})
-                      </span>
-                    </p>
-                    <p className="font-mono text-[10px] text-neutral-500">
-                      {v.sku} · Stock: {v.stock}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-neutral-100">
+                      {v.image ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={v.image}
+                          alt={v.productName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center font-mono text-[8px] text-neutral-400">
+                          IMG
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#0A0A0A]">
+                        {v.productName}{" "}
+                        <span className="font-normal text-neutral-500">
+                          ({v.variantLabel})
+                        </span>
+                      </p>
+                      <p className="font-mono text-[10px] text-neutral-500">
+                        {v.sku} · Stock: {v.stock}
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-mono font-bold">
+                  <span className="shrink-0 font-mono font-bold">
                     {formatPrice(v.unitPrice)}
                   </span>
                 </button>
@@ -372,6 +391,55 @@ export default function AdminPosPage() {
         </div>
       )}
 
+      {/* Anti-Fraud Visual Verification Card (Last Scanned Item) */}
+      {lastScanned && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border-2 border-[#0A0A0A] bg-white p-3.5 shadow-xs">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-neutral-100">
+              {lastScanned.image ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={lastScanned.image}
+                  alt={lastScanned.productName}
+                  className="h-full w-full object-cover object-center"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center font-mono text-[10px] text-neutral-400">
+                  NO PHOTO
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="font-mono text-[9px] font-bold tracking-[0.16em] text-[#E11D2E] uppercase">
+                LAST SCANNED · VISUAL VERIFICATION
+              </p>
+              <p className="truncate font-display text-xl leading-tight font-black text-[#0A0A0A] uppercase">
+                {lastScanned.productName}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <span className="rounded-xs bg-[#0A0A0A] px-2 py-0.5 font-bold text-white">
+                  {lastScanned.variantLabel}
+                </span>
+                <span className="text-neutral-500">{lastScanned.barcode}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-right font-mono">
+            <p className="text-lg font-black text-[#0A0A0A] tabular-nums">
+              {formatPrice(lastScanned.unitPrice)}
+            </p>
+            <p
+              className={`text-[11px] font-bold ${
+                lastScanned.stock <= 3 ? "text-[#E11D2E]" : "text-emerald-700"
+              }`}
+            >
+              Live Stock: {lastScanned.stock}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Main Split: Cart (7 cols) | Checkout Panel (5 cols) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="border border-neutral-200 bg-white p-4 lg:col-span-7">
@@ -390,14 +458,30 @@ export default function AdminPosPage() {
                   key={item.id}
                   className="flex items-center justify-between gap-3 py-3 text-xs"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-[#0A0A0A]">
-                      {item.productName}
-                    </p>
-                    <p className="font-mono text-[10px] text-neutral-500">
-                      {item.variantLabel} · {item.barcode} ·{" "}
-                      {formatPrice(item.unitPrice)}
-                    </p>
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-neutral-100">
+                      {item.image ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={item.image}
+                          alt={item.productName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center font-mono text-[8px] text-neutral-400">
+                          IMG
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-[#0A0A0A]">
+                        {item.productName}
+                      </p>
+                      <p className="font-mono text-[10px] text-neutral-500">
+                        {item.variantLabel} · {item.barcode} ·{" "}
+                        {formatPrice(item.unitPrice)}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -635,7 +719,6 @@ export default function AdminPosPage() {
       {cameraOpen && (
         <CameraBarcodeScannerModal
           onDetected={(code) => {
-            setCameraOpen(false);
             void lookupBarcode(code);
           }}
           onClose={() => setCameraOpen(false)}

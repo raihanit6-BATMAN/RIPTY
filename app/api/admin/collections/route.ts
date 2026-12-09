@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { collectionInputSchema } from "@/src/lib/adminValidators";
+import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
       },
     });
 
+    revalidateStorefront();
     return NextResponse.json({ collection: created }, { status: 201 });
   } catch (err) {
     console.error("[api/admin/collections POST]", err);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { EditorialHeading } from "@/src/components/ui/EditorialHeading";
+import type { LiveCategoryCard } from "@/src/lib/storefront";
 
 const CATEGORY_CARDS = [
   {
@@ -39,7 +40,15 @@ const CATEGORY_CARDS = [
   },
 ] as const;
 
-export function ShopByCategory() {
+export function ShopByCategory({
+  liveCategories,
+}: {
+  liveCategories?: LiveCategoryCard[] | null;
+} = {}) {
+  const cards =
+    liveCategories && liveCategories.length >= 4
+      ? liveCategories
+      : CATEGORY_CARDS;
   return (
     <section
       aria-labelledby="shop-by-category-heading"
@@ -59,7 +68,7 @@ export function ShopByCategory() {
 
         {/* 4 Equal Editorial Category Cards in One Desktop Row */}
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-          {CATEGORY_CARDS.map((card) => (
+          {cards.map((card) => (
             <Link
               key={card.label}
               href={card.href}

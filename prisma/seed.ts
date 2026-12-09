@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/adminAuth";
 import { PRODUCTS } from "../src/data/products";
 import { CURATED_SNEAKERS } from "../src/data/sneakers";
+import { LOOKS_DATA } from "../src/data/looksData";
 import { announcementConfig } from "../src/config/announcement";
 
 const prisma = new PrismaClient();
@@ -210,7 +211,32 @@ async function main() {
     },
   });
 
-  console.log("[seed] Completed DREEVV Phase 2A database seed.");
+  // 7. Seed initial Looks if empty
+  const existingLooks = await prisma.look.count();
+  if (existingLooks === 0) {
+    for (let i = 0; i < LOOKS_DATA.length; i++) {
+      const l = LOOKS_DATA[i];
+      await prisma.look.create({
+        data: {
+          title: l.title,
+          subtitle: l.bgWord.toUpperCase(),
+          modelImage: l.avatarSrc,
+          sortOrder: i,
+          isActive: true,
+          hotspots: {
+            create: l.items.map((item, idx) => ({
+              label: item.fallbackTitle,
+              xPercent: item.hotspot_x,
+              yPercent: item.hotspot_y,
+              sortOrder: idx,
+            })),
+          },
+        },
+      });
+    }
+  }
+
+  console.log("[seed] Completed DREEVV Phase 3B database seed.");
 }
 
 main()

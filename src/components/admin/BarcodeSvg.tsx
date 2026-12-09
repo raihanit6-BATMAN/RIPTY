@@ -7,6 +7,7 @@ interface BarcodeSvgProps {
   value: string;
   height?: number;
   width?: number;
+  margin?: number;
   displayValue?: boolean;
   fontSize?: number;
   className?: string;
@@ -14,10 +15,11 @@ interface BarcodeSvgProps {
 
 export function BarcodeSvg({
   value,
-  height = 36,
-  width = 1.35,
+  height = 48,
+  width = 2,
+  margin = 12,
   displayValue = true,
-  fontSize = 10,
+  fontSize = 11,
   className = "",
 }: BarcodeSvgProps) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -29,16 +31,22 @@ export function BarcodeSvg({
         format: "CODE128",
         width,
         height,
+        margin,
         displayValue,
         fontSize,
-        margin: 2,
         background: "#FFFFFF",
         lineColor: "#000000",
       });
     } catch {
       // Ignore invalid barcode characters
     }
-  }, [value, height, width, displayValue, fontSize]);
+  }, [value, height, width, margin, displayValue, fontSize]);
 
-  return <svg ref={svgRef} className={className} />;
+  return (
+    <svg
+      ref={svgRef}
+      shapeRendering="crispEdges"
+      className={`max-w-full ${className}`}
+    />
+  );
 }

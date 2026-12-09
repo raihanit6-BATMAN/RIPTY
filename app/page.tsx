@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Suspense } from "react";
 import { StorefrontShell } from "@/src/components/home/StorefrontShell";
 import { ShopTheFitLookbook } from "@/src/components/home/ShopTheFitLookbook";
 import { SectionTransition } from "@/src/components/home/MotionPrimitives";
@@ -9,6 +10,11 @@ import { BrandLogoMarquee } from "@/src/components/home/BrandLogoMarquee";
 import { SplitVideoShowcase } from "@/src/components/home/SplitVideoShowcase";
 import { EditorialFeatures } from "@/src/components/home/EditorialFeatures";
 import { CustomerReviews } from "@/src/components/home/CustomerReviews";
+import {
+  getLiveCatalogProducts,
+  getLiveHomepageCategories,
+  getLiveStorefrontSettings,
+} from "@/src/lib/storefront";
 
 const SUPPORTED_LOGO_EXTENSIONS = new Set([
   ".webp",
@@ -54,17 +60,21 @@ function getHomepageLogos(): string[] {
   return [...fromLogos, ...fromLogo];
 }
 
-export default function HomePage() {
-  const logos = getHomepageLogos();
+async function LiveHomeContent({ logos }: { logos: string[] }) {
+  const [liveSettings, liveProducts, liveCategories] = await Promise.all([
+    getLiveStorefrontSettings(),
+    getLiveCatalogProducts(),
+    getLiveHomepageCategories(),
+  ]);
 
   return (
-    <StorefrontShell>
+    <StorefrontShell liveSettings={liveSettings}>
       <ShopTheFitLookbook />
       <SectionTransition>
-        <NewArrivals />
+        <NewArrivals liveProducts={liveProducts} />
       </SectionTransition>
       <SectionTransition>
-        <ShopByCategory />
+        <ShopByCategory liveCategories={liveCategories} />
       </SectionTransition>
       <BrandLogoMarquee logos={logos} />
       <SplitVideoShowcase />
@@ -75,5 +85,35 @@ export default function HomePage() {
         <CustomerReviews />
       </SectionTransition>
     </StorefrontShell>
+  );
+}
+
+export default function HomePage() {
+  const logos = getHomepageLogos();
+
+  return (
+    <Suspense
+      fallback={
+        <StorefrontShell>
+          <ShopTheFitLookbook />
+          <SectionTransition>
+            <NewArrivals />
+          </SectionTransition>
+          <SectionTransition>
+            <ShopByCategory />
+          </SectionTransition>
+          <BrandLogoMarquee logos={logos} />
+          <SplitVideoShowcase />
+          <SectionTransition>
+            <EditorialFeatures />
+          </SectionTransition>
+          <SectionTransition>
+            <CustomerReviews />
+          </SectionTransition>
+        </StorefrontShell>
+      }
+    >
+      <LiveHomeContent logos={logos} />
+    </Suspense>
   );
 }

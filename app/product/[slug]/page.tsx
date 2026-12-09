@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { ProductDetail } from "@/src/components/catalog/ProductDetail";
+import { getAllCatalogSlugs } from "@/src/lib/catalog";
 import {
-  getAllCatalogSlugs,
-  getProductBySlug,
-  getRelatedProducts,
-} from "@/src/lib/catalog";
+  getLiveCatalogProducts,
+  getLiveProductBySlug,
+  getLiveRelatedProducts,
+} from "@/src/lib/storefront";
 
 export async function generateStaticParams() {
   return getAllCatalogSlugs().map((slug) => ({
@@ -21,7 +22,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getLiveProductBySlug(slug);
 
   if (!product) {
     return {
@@ -57,13 +58,16 @@ async function ProductDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const [product, allProducts] = await Promise.all([
+    getLiveProductBySlug(slug),
+    getLiveCatalogProducts(),
+  ]);
 
   if (!product) {
     notFound();
   }
 
-  const relatedProducts = getRelatedProducts(product, 4);
+  const relatedProducts = getLiveRelatedProducts(allProducts, product, 4);
 
   return <ProductDetail product={product} relatedProducts={relatedProducts} />;
 }
