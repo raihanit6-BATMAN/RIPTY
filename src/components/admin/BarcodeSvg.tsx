@@ -8,6 +8,10 @@ interface BarcodeSvgProps {
   height?: number;
   width?: number;
   margin?: number;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
   displayValue?: boolean;
   fontSize?: number;
   className?: string;
@@ -18,6 +22,10 @@ export function BarcodeSvg({
   height = 48,
   width = 2,
   margin = 12,
+  marginTop,
+  marginBottom,
+  marginLeft,
+  marginRight,
   displayValue = true,
   fontSize = 11,
   className = "",
@@ -32,6 +40,10 @@ export function BarcodeSvg({
         width,
         height,
         margin,
+        marginTop: marginTop ?? margin,
+        marginBottom: marginBottom ?? margin,
+        marginLeft: marginLeft ?? margin,
+        marginRight: marginRight ?? margin,
         displayValue,
         fontSize,
         background: "#FFFFFF",
@@ -40,13 +52,24 @@ export function BarcodeSvg({
     } catch {
       // Ignore invalid barcode characters
     }
-  }, [value, height, width, margin, displayValue, fontSize]);
+  }, [
+    value,
+    height,
+    width,
+    margin,
+    marginTop,
+    marginBottom,
+    marginLeft,
+    marginRight,
+    displayValue,
+    fontSize,
+  ]);
 
   return (
     <svg
       ref={svgRef}
       shapeRendering="crispEdges"
-      className={`max-w-full ${className}`}
+      className={`block max-w-full ${className}`}
     />
   );
 }

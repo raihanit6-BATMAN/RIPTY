@@ -49,7 +49,6 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/online-store", label: "Online Store", icon: Store },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
-      { href: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },
 ] as const;
@@ -198,14 +197,6 @@ export function AdminShell({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            aria-label="Open Quick Guide"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-neutral-300 hover:text-white"
-          >
-            <HelpCircle className="h-4 w-4" />
-          </button>
           {!isPosPage && (
             <Link
               href="/admin/pos"
@@ -287,8 +278,34 @@ export function AdminShell({
               </nav>
             </div>
 
-            <div className="mt-4 border-t border-white/10 pt-4">
-              <div className="mb-3 flex items-center gap-2.5 px-2">
+            <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setGuideOpen(true);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 font-sans text-xs font-semibold text-[#9CA3AF] transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <HelpCircle className="h-4.5 w-4.5 shrink-0" strokeWidth={1.9} />
+                  <span>POS Guide</span>
+                </button>
+                <Link
+                  href="/admin/settings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 font-sans text-xs font-semibold transition-colors ${
+                    pathname.startsWith("/admin/settings")
+                      ? "bg-[#E11D2E] text-white shadow-sm"
+                      : "text-[#9CA3AF] hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Settings className="h-4.5 w-4.5 shrink-0" strokeWidth={1.9} />
+                  <span>Settings</span>
+                </Link>
+              </div>
+
+              <div className="flex items-center gap-2.5 border-t border-white/10 px-2 pt-3">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 font-mono text-xs font-bold text-white">
                   {initials}
                 </div>
@@ -417,19 +434,73 @@ export function AdminShell({
           ))}
         </nav>
 
-        {/* Bottom Sign Out Action */}
-        <div className="w-full border-t border-white/10 pt-3">
+        {/* Bottom Utility Actions: POS Guide, Settings, Sign Out */}
+        <div className="flex w-full flex-col gap-1.5 border-t border-white/10 pt-3">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            title={expanded ? undefined : "POS Guide"}
+            className={`group relative flex items-center text-[#9CA3AF] transition-all hover:bg-white/10 hover:text-white ${
+              expanded
+                ? "h-10 w-full gap-3 rounded-2xl px-3"
+                : "mx-auto h-11 w-11 justify-center rounded-2xl"
+            }`}
+          >
+            <HelpCircle className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+            {expanded && (
+              <span className="truncate font-sans text-xs font-semibold">
+                POS Guide
+              </span>
+            )}
+            {!expanded && (
+              <span className="pointer-events-none fixed left-[76px] z-[80] hidden rounded-xl bg-[#18181B] px-2.5 py-1.5 font-sans text-[11px] font-semibold whitespace-nowrap text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+                POS Guide
+              </span>
+            )}
+          </button>
+
+          <Link
+            href="/admin/settings"
+            title={expanded ? undefined : "Settings"}
+            className={`group relative flex items-center transition-all ${
+              expanded
+                ? "h-10 w-full gap-3 rounded-2xl px-3"
+                : "mx-auto h-11 w-11 justify-center rounded-2xl"
+            } ${
+              pathname.startsWith("/admin/settings")
+                ? "bg-[#E11D2E] text-white shadow-[0_6px_18px_-6px_rgba(225,29,46,0.7)]"
+                : "text-[#9CA3AF] hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <Settings className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+            {expanded && (
+              <span className="truncate font-sans text-xs font-semibold">
+                Settings
+              </span>
+            )}
+            {!expanded && (
+              <span className="pointer-events-none fixed left-[76px] z-[80] hidden rounded-xl bg-[#18181B] px-2.5 py-1.5 font-sans text-[11px] font-semibold whitespace-nowrap text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+                Settings
+              </span>
+            )}
+          </Link>
+
           <button
             type="button"
             onClick={handleLogout}
-            title="Sign Out"
-            className={`flex items-center justify-center rounded-2xl bg-[#E11D2E]/12 text-[#E11D2E] transition-colors hover:bg-[#E11D2E] hover:text-white ${
+            title={expanded ? undefined : "Sign Out"}
+            className={`group relative mt-1 flex items-center justify-center rounded-2xl bg-[#E11D2E]/12 text-[#E11D2E] transition-colors hover:bg-[#E11D2E] hover:text-white ${
               expanded ? "h-10 w-full gap-2.5 px-3" : "mx-auto h-11 w-11"
             }`}
           >
             <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
             {expanded && (
               <span className="font-sans text-xs font-semibold">Sign Out</span>
+            )}
+            {!expanded && (
+              <span className="pointer-events-none fixed left-[76px] z-[80] hidden rounded-xl bg-[#18181B] px-2.5 py-1.5 font-sans text-[11px] font-semibold whitespace-nowrap text-white shadow-lg ring-1 ring-white/10 group-hover:block">
+                Sign Out
+              </span>
             )}
           </button>
         </div>
@@ -474,24 +545,6 @@ export function AdminShell({
                 <span>POS</span>
               </Link>
             )}
-
-            <button
-              type="button"
-              onClick={() => setGuideOpen(true)}
-              title="Open Quick POS Guide"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-semibold text-[#111111] transition-colors hover:border-[#E11D2E] hover:text-[#E11D2E]"
-            >
-              <HelpCircle className="h-3.5 w-3.5 text-[#E11D2E]" />
-              <span>Guide</span>
-            </button>
-
-            <Link
-              href="/admin/settings"
-              title="Settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] text-[#6B7280] transition-colors hover:border-[#111111] hover:text-[#111111]"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
 
             <div className="flex items-center gap-2.5 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] py-1 pr-3.5 pl-1.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#111111] font-mono text-[10px] font-bold text-white">
