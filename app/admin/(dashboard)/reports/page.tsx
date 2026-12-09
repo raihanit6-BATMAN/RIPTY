@@ -91,7 +91,10 @@ export default function AdminReportsPage() {
   }, [from, to, channel]);
 
   useEffect(() => {
-    void load();
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load]);
 
   const setPreset = (days: number) => {
@@ -144,25 +147,25 @@ export default function AdminReportsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 border border-neutral-200 bg-white p-3.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#ECEEF2] bg-white p-4">
         <button
           type="button"
           onClick={() => setPreset(0)}
-          className="h-8 border border-neutral-300 px-2.5 font-mono text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
+          className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-semibold text-[#111111] hover:border-[#111111] hover:bg-white"
         >
           Today
         </button>
         <button
           type="button"
           onClick={() => setPreset(7)}
-          className="h-8 border border-neutral-300 px-2.5 font-mono text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
+          className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-semibold text-[#111111] hover:border-[#111111] hover:bg-white"
         >
           Last 7 Days
         </button>
         <button
           type="button"
           onClick={() => setPreset(30)}
-          className="h-8 border border-neutral-300 px-2.5 font-mono text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
+          className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-semibold text-[#111111] hover:border-[#111111] hover:bg-white"
         >
           Last 30 Days
         </button>
@@ -170,19 +173,19 @@ export default function AdminReportsPage() {
           type="date"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
-          className="h-8 border border-neutral-300 px-2 font-mono text-xs"
+          className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3 font-mono text-xs"
         />
-        <span className="font-mono text-xs text-neutral-400">to</span>
+        <span className="font-sans text-xs text-[#6B7280]">to</span>
         <input
           type="date"
           value={to}
           onChange={(e) => setTo(e.target.value)}
-          className="h-8 border border-neutral-300 px-2 font-mono text-xs"
+          className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3 font-mono text-xs"
         />
         <select
           value={channel}
           onChange={(e) => setChannel(e.target.value)}
-          className="ml-auto h-8 border border-neutral-300 bg-white px-2.5 font-mono text-xs uppercase"
+          className="ml-auto h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
         >
           <option value="">All Channels</option>
           <option value="POS">POS</option>
@@ -193,41 +196,41 @@ export default function AdminReportsPage() {
       {data && (
         <>
           {/* Summary KPIs */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <div className="border border-neutral-200 bg-white p-4">
-              <p className="font-mono text-[10px] font-bold text-neutral-500 uppercase">
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+              <p className="font-sans text-xs font-medium text-[#6B7280]">
                 Gross Sales ({data.summary.orderCount})
               </p>
-              <p className="mt-1.5 font-mono text-xl font-bold tabular-nums">
+              <p className="mt-1.5 font-mono text-xl font-bold text-[#111111] tabular-nums">
                 {formatPrice(data.summary.grossSales)}
               </p>
             </div>
-            <div className="border border-neutral-200 bg-white p-4">
-              <p className="font-mono text-[10px] font-bold text-neutral-500 uppercase">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+              <p className="font-sans text-xs font-medium text-[#6B7280]">
                 Discounts
               </p>
               <p className="mt-1.5 font-mono text-xl font-bold text-[#E11D2E] tabular-nums">
                 -{formatPrice(data.summary.totalDiscounts)}
               </p>
             </div>
-            <div className="border border-neutral-200 bg-white p-4">
-              <p className="font-mono text-[10px] font-bold text-neutral-500 uppercase">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+              <p className="font-sans text-xs font-medium text-[#6B7280]">
                 Net Revenue
               </p>
-              <p className="mt-1.5 font-mono text-xl font-bold tabular-nums">
+              <p className="mt-1.5 font-mono text-xl font-bold text-[#111111] tabular-nums">
                 {formatPrice(data.summary.netRevenue)}
               </p>
             </div>
-            <div className="border border-neutral-200 bg-white p-4">
-              <p className="font-mono text-[10px] font-bold text-neutral-500 uppercase">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+              <p className="font-sans text-xs font-medium text-[#6B7280]">
                 COGS (Landed)
               </p>
-              <p className="mt-1.5 font-mono text-xl font-bold text-neutral-600 tabular-nums">
+              <p className="mt-1.5 font-mono text-xl font-bold text-[#6B7280] tabular-nums">
                 {formatPrice(data.summary.totalCogs)}
               </p>
             </div>
-            <div className="border border-neutral-200 bg-white p-4">
-              <p className="font-mono text-[10px] font-bold text-neutral-500 uppercase">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
+              <p className="font-sans text-xs font-medium text-[#6B7280]">
                 Net Profit ({data.summary.profitMarginPct}%)
               </p>
               <p className="mt-1.5 font-mono text-xl font-bold text-emerald-700 tabular-nums">
@@ -238,17 +241,17 @@ export default function AdminReportsPage() {
 
           {/* Payment Breakdown + Category Sales */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div className="border border-neutral-200 bg-white p-4">
-              <h2 className="mb-3 font-mono text-xs font-bold tracking-[0.12em] uppercase">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-5">
+              <h2 className="mb-3 font-sans text-sm font-bold text-[#111111]">
                 Payment Method Breakdown
               </h2>
               <div className="space-y-2 font-mono text-xs">
                 {Object.entries(data.paymentBreakdown).map(([method, amt]) => (
                   <div
                     key={method}
-                    className="flex justify-between border-b border-neutral-100 pb-1.5"
+                    className="flex justify-between border-b border-[#ECEEF2]/70 pb-2"
                   >
-                    <span className="font-semibold">{method}</span>
+                    <span className="font-semibold text-[#111111]">{method}</span>
                     <span className="font-bold tabular-nums">
                       {formatPrice(amt)}
                     </span>
@@ -257,18 +260,18 @@ export default function AdminReportsPage() {
               </div>
             </div>
 
-            <div className="border border-neutral-200 bg-white p-4">
-              <h2 className="mb-3 font-mono text-xs font-bold tracking-[0.12em] uppercase">
+            <div className="rounded-2xl border border-[#ECEEF2] bg-white p-5">
+              <h2 className="mb-3 font-sans text-sm font-bold text-[#111111]">
                 Category-Wise Revenue
               </h2>
               {data.categorySales.length === 0 ? (
-                <p className="text-xs text-neutral-500">No sales in period.</p>
+                <p className="text-xs text-[#6B7280]">No sales in period.</p>
               ) : (
                 <div className="space-y-2 font-mono text-xs">
                   {data.categorySales.map((c) => (
                     <div
                       key={c.category}
-                      className="flex justify-between border-b border-neutral-100 pb-1.5"
+                      className="flex justify-between border-b border-[#ECEEF2]/70 pb-2"
                     >
                       <span>
                         {c.category} ({c.units} pcs)
@@ -284,13 +287,14 @@ export default function AdminReportsPage() {
           </div>
 
           {/* China Batch / Lot Report */}
-          <div className="overflow-x-auto border border-neutral-200 bg-white">
-            <div className="border-b border-neutral-200 px-4 py-3 font-mono text-xs font-bold tracking-[0.12em] uppercase">
+          <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+            <div className="border-b border-[#ECEEF2] px-5 py-3.5 font-sans text-sm font-bold text-[#111111]">
               China Import Batch / Lot Report
             </div>
+            <div className="overflow-x-auto">
             <table className="w-full text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] text-neutral-500 uppercase">
+                <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
                   <th className="px-4 py-2.5">Batch Code</th>
                   <th className="px-4 py-2.5">Units Remaining</th>
                   <th className="px-4 py-2.5">Remaining Cost Value</th>
@@ -324,16 +328,18 @@ export default function AdminReportsPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Dead Stock Alert */}
-          <div className="overflow-x-auto border border-neutral-200 bg-white">
-            <div className="border-b border-neutral-200 px-4 py-3 font-mono text-xs font-bold tracking-[0.12em] text-[#E11D2E] uppercase">
+          <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+            <div className="border-b border-[#ECEEF2] px-5 py-3.5 font-sans text-sm font-bold text-[#E11D2E]">
               Dead Stock Alert (Zero Sales in Period · {data.deadStock.length})
             </div>
+            <div className="overflow-x-auto">
             <table className="w-full text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] text-neutral-500 uppercase">
+                <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
                   <th className="px-4 py-2.5">Product</th>
                   <th className="px-4 py-2.5">SKU</th>
                   <th className="px-4 py-2.5">Variant</th>
@@ -363,6 +369,7 @@ export default function AdminReportsPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       )}

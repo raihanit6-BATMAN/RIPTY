@@ -79,7 +79,10 @@ export default function AdminBarcodesPage() {
   }, []);
 
   useEffect(() => {
-    void loadProducts(true);
+    const id = window.setTimeout(() => {
+      void loadProducts(true);
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [loadProducts]);
 
   const handleShortenLongBarcodes = async () => {
@@ -196,12 +199,12 @@ export default function AdminBarcodesPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
-          <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-            HIGH-CONTRAST CODE-128C LABELS
-          </p>
-          <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-            BARCODE STICKER PRINTER
-          </h1>
+          <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+            High-Contrast Code-128C Labels
+          </span>
+          <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+            Barcode Sticker Printer
+          </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -209,7 +212,7 @@ export default function AdminBarcodesPage() {
             type="button"
             disabled={shortening}
             onClick={handleShortenLongBarcodes}
-            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3.5 font-mono text-[11px] font-bold text-[#0A0A0A] uppercase hover:border-[#0A0A0A] disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#ECEEF2] bg-white px-4 font-sans text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] disabled:opacity-50"
           >
             <Wand2 className="h-3.5 w-3.5 text-[#E11D2E]" strokeWidth={2} />
             <span>
@@ -221,7 +224,7 @@ export default function AdminBarcodesPage() {
             type="button"
             disabled={expandedStickers.length === 0}
             onClick={() => window.print()}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-[#0A0A0A] px-5 font-mono text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-[#E11D2E] disabled:opacity-40"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#E11D2E] px-5 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#C81626] disabled:opacity-40"
           >
             <Printer className="h-4 w-4" strokeWidth={2} />
             <span>Print Stickers ({expandedStickers.length})</span>
@@ -230,21 +233,21 @@ export default function AdminBarcodesPage() {
       </div>
 
       {shortenMsg && (
-        <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2.5 font-mono text-xs text-emerald-800 print:hidden">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 font-sans text-xs font-medium text-emerald-800 print:hidden">
           {shortenMsg}
         </div>
       )}
 
       {/* Controls */}
-      <div className="grid grid-cols-1 gap-4 rounded-lg border border-neutral-200 bg-white p-4 md:grid-cols-3 print:hidden">
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-[#ECEEF2] bg-white p-4 md:grid-cols-3 print:hidden">
         <div>
-          <p className="mb-1.5 font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+          <p className="mb-1.5 font-sans text-xs font-semibold text-[#6B7280]">
             Label Size
           </p>
           <select
             value={labelFormat}
             onChange={(e) => setLabelFormat(e.target.value as LabelFormat)}
-            className="h-9 w-full rounded-md border border-neutral-300 bg-white px-3 font-mono text-xs"
+            className="h-10 w-full rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
           >
             <option value="38x25">38mm × 25mm (Thermal Roll)</option>
             <option value="50x30">50mm × 30mm (Thermal Roll)</option>
@@ -253,13 +256,13 @@ export default function AdminBarcodesPage() {
         </div>
 
         <div>
-          <p className="mb-1.5 font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+          <p className="mb-1.5 font-sans text-xs font-semibold text-[#6B7280]">
             Price Display
           </p>
           <select
             value={priceMode}
             onChange={(e) => setPriceMode(e.target.value as PriceMode)}
-            className="h-9 w-full rounded-md border border-neutral-300 bg-white px-3 font-mono text-xs"
+            className="h-10 w-full rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
           >
             <option value="mrp">Show MRP (MRP: ৳ X)</option>
             <option value="sale">Show Sale Price (Strike MRP + Sale)</option>
@@ -272,7 +275,7 @@ export default function AdminBarcodesPage() {
             type="button"
             onClick={fillFromStock}
             disabled={queue.length === 0}
-            className="h-9 flex-1 rounded-md border border-[#0A0A0A] px-3 font-mono text-[10px] font-bold uppercase hover:bg-[#0A0A0A] hover:text-white disabled:opacity-40"
+            className="h-10 flex-1 rounded-full bg-[#111111] px-4 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#E11D2E] disabled:opacity-40"
           >
             Fill from Current Stock
           </button>
@@ -280,7 +283,7 @@ export default function AdminBarcodesPage() {
             type="button"
             onClick={() => setQueue([])}
             disabled={queue.length === 0}
-            className="h-9 rounded-md border border-neutral-300 px-3 font-mono text-[10px] font-bold text-neutral-600 uppercase hover:border-[#E11D2E] hover:text-[#E11D2E] disabled:opacity-40"
+            className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-semibold text-[#6B7280] hover:border-[#E11D2E] hover:text-[#E11D2E] disabled:opacity-40"
           >
             Clear
           </button>
@@ -289,30 +292,30 @@ export default function AdminBarcodesPage() {
 
       {/* Product Picker + Queue */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 print:hidden">
-        <div className="rounded-lg border border-neutral-200 bg-white p-4 lg:col-span-5">
+        <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4 lg:col-span-5">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search products or SKU to add..."
-            className="mb-3 h-9 w-full rounded-md border border-neutral-300 px-3 text-xs"
+            className="mb-3 h-10 w-full rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 text-xs focus:border-[#111111] focus:bg-white focus:outline-none"
           />
           <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {filteredProducts.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-md border border-neutral-100 p-2 text-xs"
+                className="flex items-center justify-between rounded-xl border border-[#ECEEF2] bg-[#F6F7F9]/50 p-2.5 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{p.name}</p>
-                  <p className="font-mono text-[10px] text-neutral-500">
+                  <p className="truncate font-semibold text-[#111111]">{p.name}</p>
+                  <p className="font-mono text-[10px] text-[#6B7280]">
                     {p.variants.length} variants
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => addProductToQueue(p)}
-                  className="shrink-0 rounded-md bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-bold text-white uppercase hover:bg-[#E11D2E]"
+                  className="shrink-0 rounded-full bg-[#111111] px-3 py-1 font-sans text-[11px] font-semibold text-white hover:bg-[#E11D2E]"
                 >
                   + Queue
                 </button>

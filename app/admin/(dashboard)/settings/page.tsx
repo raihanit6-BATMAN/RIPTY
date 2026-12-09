@@ -73,17 +73,17 @@ export default function AdminSettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-          CONFIGURATION
-        </p>
-        <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-          STORE SETTINGS
-        </h1>
+        <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+          Configuration
+        </span>
+        <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+          Store Settings
+        </h2>
       </div>
 
       <form
         onSubmit={handleSave}
-        className="space-y-5 border border-neutral-200 bg-white p-6"
+        className="space-y-5 rounded-2xl border border-[#ECEEF2] bg-white p-6"
       >
         <label className="flex items-center gap-2.5 font-sans text-sm font-semibold">
           <input
@@ -229,7 +229,7 @@ export default function AdminSettingsPage() {
 
           <button
             type="submit"
-            className="h-11 bg-[#0A0A0A] px-6 font-mono text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-[#E11D2E]"
+            className="h-11 rounded-full bg-[#E11D2E] px-7 font-sans text-xs font-bold text-white transition-colors hover:bg-[#C81626]"
           >
             Save Settings
           </button>

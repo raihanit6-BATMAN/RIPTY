@@ -11,9 +11,12 @@ export default function RemotePhoneScannerPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code")?.trim();
-    if (code) setPairCode(code);
+    const id = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code")?.trim();
+      if (code) setPairCode(code);
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const handleDetected = useCallback(
@@ -44,57 +47,61 @@ export default function RemotePhoneScannerPage() {
   );
 
   return (
-    <div className="mx-auto max-w-md space-y-5">
+    <div className="mx-auto max-w-md space-y-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <Link
             href="/admin/pos"
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-neutral-300 bg-white"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#ECEEF2] bg-white text-[#111111] hover:border-[#111111]"
             aria-label="Back to POS"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#E11D2E] uppercase">
-              WIRELESS COUNTER SYNC
-            </p>
-            <h1 className="font-display text-2xl leading-none font-black uppercase">
-              PHONE SCANNER
-            </h1>
+            <span className="inline-block rounded-full bg-[#FFF1F2] px-2.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+              Wireless Counter Sync
+            </span>
+            <h2 className="mt-0.5 font-sans text-lg font-bold text-[#111111]">
+              Phone Barcode Scanner
+            </h2>
           </div>
         </div>
-        <Smartphone className="h-5 w-5 text-neutral-500" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F6F7F9] text-[#E11D2E]">
+          <Smartphone className="h-4.5 w-4.5" />
+        </div>
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white p-4">
+      <div className="rounded-2xl border border-[#ECEEF2] bg-white p-4">
         <label className="block">
-          <span className="mb-1 block font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+          <span className="mb-1.5 block font-sans text-xs font-semibold text-[#6B7280]">
             4-Digit Laptop Pairing Code
           </span>
           <input
             type="text"
+            inputMode="numeric"
+            maxLength={12}
             value={pairCode}
             onChange={(e) => setPairCode(e.target.value)}
             placeholder="e.g. 4829"
-            className="h-11 w-full rounded-md border-2 border-[#0A0A0A] px-3 text-center font-mono text-xl font-black tracking-[0.25em]"
+            className="h-12 w-full rounded-2xl border border-[#ECEEF2] bg-[#F6F7F9] px-4 text-center font-mono text-2xl font-black tracking-[0.28em] text-[#111111] focus:border-[#E11D2E] focus:bg-white focus:outline-none"
           />
         </label>
 
         {lastSent && (
-          <div className="mt-3 flex items-center justify-center gap-1.5 rounded-md bg-emerald-50 py-2 font-mono text-xs font-bold text-emerald-700">
+          <div className="mt-3 flex items-center justify-center gap-1.5 rounded-full bg-emerald-50 py-2 font-sans text-xs font-semibold text-emerald-700">
             <CheckCircle2 className="h-4 w-4" />
             <span>Sent to PC Counter ✓ ({lastSent})</span>
           </div>
         )}
 
         {error && (
-          <p className="mt-3 rounded-md bg-[#FFF5F6] p-2 text-center text-xs text-[#C8102E]">
+          <p className="mt-3 rounded-2xl bg-[#FFF1F2] px-3 py-2 text-center font-sans text-xs font-medium text-[#C81626]">
             {error}
           </p>
         )}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white p-4">
+      <div className="rounded-3xl border border-[#ECEEF2] bg-white p-4">
         <CameraBarcodeScannerModal
           inline
           readerId="dreevv-remote-phone-reader"

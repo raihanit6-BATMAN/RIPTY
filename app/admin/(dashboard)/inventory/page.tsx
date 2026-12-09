@@ -46,7 +46,10 @@ export default function AdminInventoryPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load]);
 
   const filteredVariants = useMemo(() => {
@@ -71,29 +74,29 @@ export default function AdminInventoryPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-          STOCK LEDGER
-        </p>
-        <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-          INVENTORY
-        </h1>
+        <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+          Stock Ledger
+        </span>
+        <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+          Inventory &amp; Stock Adjustments
+        </h2>
       </div>
 
       {/* Search & Adjustment Controls */}
-      <div className="grid grid-cols-1 gap-3 border border-neutral-200 bg-white p-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#ECEEF2] bg-white p-4 md:grid-cols-3">
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search product, SKU, or scan barcode..."
-          className="h-9 border border-neutral-300 px-3 text-xs focus:border-[#0A0A0A] focus:outline-none"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 text-xs text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
         />
         <select
           value={reason}
           onChange={(e) =>
             setReason(e.target.value as "STOCK_IN" | "ADJUSTMENT" | "RETURN")
           }
-          className="h-9 border border-neutral-300 bg-white px-3 font-mono text-xs uppercase"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium text-[#111111]"
         >
           <option value="STOCK_IN">Stock In</option>
           <option value="ADJUSTMENT">Correction / Damaged</option>
@@ -104,15 +107,16 @@ export default function AdminInventoryPage() {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Optional audit note"
-          className="h-9 border border-neutral-300 px-3 text-xs"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 text-xs text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
         />
       </div>
 
       {/* Variant Stock Table */}
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+        <div className="overflow-x-auto">
         <table className="w-full text-left font-sans text-xs">
           <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+            <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
               <th className="px-4 py-3">Product</th>
               <th className="px-4 py-3">SKU / Barcode</th>
               <th className="px-4 py-3">Variant</th>
@@ -148,7 +152,7 @@ export default function AdminInventoryPage() {
                       <button
                         type="button"
                         onClick={() => adjustStock(v.id, -1)}
-                        className="inline-flex h-8 w-8 items-center justify-center border border-neutral-300 hover:border-[#E11D2E] hover:text-[#E11D2E]"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] text-[#111111] transition-colors hover:border-[#E11D2E] hover:bg-[#FFF1F2] hover:text-[#E11D2E]"
                         aria-label="Decrease stock by 1"
                       >
                         <Minus className="h-3.5 w-3.5" strokeWidth={2} />
@@ -156,7 +160,7 @@ export default function AdminInventoryPage() {
                       <button
                         type="button"
                         onClick={() => adjustStock(v.id, 1)}
-                        className="inline-flex h-8 w-8 items-center justify-center border border-neutral-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E11D2E] text-white transition-colors hover:bg-[#C81626]"
                         aria-label="Increase stock by 1"
                       >
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
@@ -164,7 +168,7 @@ export default function AdminInventoryPage() {
                       <button
                         type="button"
                         onClick={() => adjustStock(v.id, 5)}
-                        className="h-8 border border-neutral-300 px-2 font-mono text-[10px] font-bold hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+                        className="h-8 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3 font-mono text-[10px] font-bold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
                       >
                         +5
                       </button>
@@ -175,16 +179,18 @@ export default function AdminInventoryPage() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Audit History */}
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
-        <div className="border-b border-neutral-200 px-4 py-3 font-mono text-xs font-bold tracking-[0.12em] uppercase">
+      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+        <div className="border-b border-[#ECEEF2] px-5 py-3.5 font-sans text-sm font-bold text-[#111111]">
           Recent Inventory Audit History
         </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-left font-sans text-xs">
           <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+            <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
               <th className="px-4 py-2.5">Time</th>
               <th className="px-4 py-2.5">Product / SKU</th>
               <th className="px-4 py-2.5">Change</th>
@@ -232,6 +238,7 @@ export default function AdminInventoryPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

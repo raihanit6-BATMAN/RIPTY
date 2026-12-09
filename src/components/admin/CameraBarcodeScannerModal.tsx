@@ -8,11 +8,22 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Flashlight, RefreshCw, X } from "lucide-react";
+import { Camera, Flashlight, RefreshCw, X } from "lucide-react";
 
 interface CameraDeviceOption {
   id: string;
   label: string;
+}
+
+interface ScannerInstance {
+  stop: () => Promise<void>;
+  clear: () => void;
+  getRunningTrackCameraCapabilities?: () => {
+    torchFeature?: () => {
+      isSupported: () => boolean;
+      apply: (on: boolean) => Promise<void>;
+    };
+  };
 }
 
 class ScannerErrorBoundary extends Component<
@@ -32,18 +43,18 @@ class ScannerErrorBoundary extends Component<
     if (this.state.hasError) {
       return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-[#ECEEF2] bg-white p-6 text-center shadow-2xl">
             <p className="font-mono text-xs font-bold text-[#E11D2E] uppercase">
               Camera Unavailable
             </p>
-            <p className="mt-2 font-sans text-xs text-neutral-600">
+            <p className="mt-2 font-sans text-xs text-[#6B7280]">
               The camera scanner encountered a hardware error. You can still
               scan with a USB scanner or tap products directly.
             </p>
             <button
               type="button"
               onClick={this.props.onClose}
-              className="mt-4 rounded-md bg-[#0A0A0A] px-4 py-2 font-mono text-xs font-bold text-white uppercase"
+              className="mt-4 rounded-full bg-[#111111] px-5 py-2 font-sans text-xs font-semibold text-white hover:bg-[#E11D2E]"
             >
               Close
             </button>
@@ -67,7 +78,7 @@ function releaseAllVideoStreams(containerId: string) {
           try {
             track.stop();
           } catch {
-            // Ignore
+            // Ignore track stop errors
           }
         });
       }
@@ -89,15 +100,15 @@ function classifyCameraError(err: unknown): string {
       : String(err ?? "");
 
   if (name === "NotAllowedError" || /permission|denied/i.test(msg)) {
-    return "Camera permission was denied. Tap the lock icon in your browser address bar, allow Camera access, then tap Retry Camera.";
+    return "Camera permission was denied. Allow Camera access in your browser address bar, then tap Start / Retry Camera.";
   }
   if (name === "NotReadableError" || /in use|busy|readable/i.test(msg)) {
-    return "Camera is temporarily busy (held by another app or previous tab). Close other camera apps and tap Retry Camera.";
+    return "Camera is temporarily busy on this device. Close any other camera app/tab and tap Start / Retry Camera.";
   }
   if (name === "NotFoundError" || /no camera|not found/i.test(msg)) {
-    return "No camera was found on this device. You can use a USB scanner or pair a phone scanner instead.";
+    return "No camera was found on this device. You can use a USB scanner or tap products directly.";
   }
-  return "Could not start the selected camera. Try switching lenses above or tap Retry Camera.";
+  return "Could not start the camera automatically. Tap Start / Retry Camera below to unlock it.";
 }
 
 function CameraBarcodeScannerInner({
@@ -112,27 +123,28 @@ function CameraBarcodeScannerInner({
   inline?: boolean;
 }) {
   const [cameras, setCameras] = useState<CameraDeviceOption[]>([]);
-  const [selectedCameraId, setSelectedCameraId] = useState<string>("");
-  const [retryCounter, setRetryCounter] = useState(0);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>("AUTO_REAR");
+  const [status, setStatus] = useState<"idle" | "starting" | "running" | "error">(
+    "idle"
+  );
   const [error, setError] = useState<string | null>(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [flashHit, setFlashHit] = useState(false);
 
-  const scannerRef = useRef<{
-    stop: () => Promise<void>;
-    clear: () => void;
-    getRunningTrackCameraCapabilities?: () => {
-      torchFeature?: () => {
-        isSupported: () => boolean;
-        apply: (on: boolean) => Promise<void>;
-      };
-    };
-  } | null>(null);
+  const scannerRef = useRef<ScannerInstance | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const isMountedRef = useRef(true);
+  // Single mutex + monotonic run token prevents concurrent getUserMedia calls (React StrictMode / Android Chrome fix)
+  const mutexRef = useRef<Promise<void>>(Promise.resolve());
+  const runIdRef = useRef(0);
+  const onDetectedRef = useRef(onDetected);
 
-  const safeStopScanner = useCallback(async () => {
+  useEffect(() => {
+    onDetectedRef.current = onDetected;
+  }, [onDetected]);
+
+  const stopInternal = useCallback(async () => {
     const inst = scannerRef.current;
     scannerRef.current = null;
     if (inst) {
@@ -148,90 +160,52 @@ function CameraBarcodeScannerInner({
       }
     }
     releaseAllVideoStreams(readerId);
+    if (isMountedRef.current) {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
   }, [readerId]);
 
-  // Stop hardware stream cleanly when tab goes to background (Android Chrome fix)
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.hidden) {
-        void safeStopScanner();
-      } else if (isMountedRef.current && selectedCameraId) {
-        setRetryCounter((c) => c + 1);
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [safeStopScanner, selectedCameraId]);
+  const safeStopScanner = useCallback(() => {
+    runIdRef.current += 1;
+    mutexRef.current = mutexRef.current.then(() => stopInternal());
+    return mutexRef.current;
+  }, [stopInternal]);
 
-  // Enumerate cameras on mount/retry
-  useEffect(() => {
-    isMountedRef.current = true;
-    void (async () => {
-      if (
-        typeof navigator === "undefined" ||
-        !navigator.mediaDevices?.getUserMedia
-      ) {
-        setError(
-          "Camera access requires HTTPS (or localhost) and a supported browser."
-        );
-        return;
-      }
+  const startScanner = useCallback(
+    (cameraChoice: string) => {
+      const myRunId = ++runIdRef.current;
 
-      try {
-        const { Html5Qrcode } = await import("html5-qrcode");
-        const list = await Html5Qrcode.getCameras();
-        if (!isMountedRef.current) return;
+      mutexRef.current = mutexRef.current.then(async () => {
+        // Always fully release any prior stream first
+        await stopInternal();
+        // Give Android Chrome HAL 200ms to release hardware cleanly
+        await new Promise((r) => window.setTimeout(r, 200));
 
-        if (!list || list.length === 0) {
-          setError(classifyCameraError({ name: "NotFoundError" }));
+        if (!isMountedRef.current || runIdRef.current !== myRunId) return;
+
+        if (
+          typeof navigator === "undefined" ||
+          !navigator.mediaDevices?.getUserMedia
+        ) {
+          setStatus("error");
+          setError(
+            "Camera access requires HTTPS (or localhost) and a supported browser."
+          );
           return;
         }
 
-        const mapped = list.map((d) => ({
-          id: d.id,
-          label: d.label || `Camera ${d.id.slice(0, 6)}`,
-        }));
-        setCameras(mapped);
-
-        if (!selectedCameraId) {
-          const rear = mapped.find((c) =>
-            /back|rear|environment/i.test(c.label)
-          );
-          const nonObs = mapped.find((c) => !/obs|virtual/i.test(c.label));
-          setSelectedCameraId((rear ?? nonObs ?? mapped[0]).id);
-        }
-      } catch (err) {
-        if (isMountedRef.current) {
-          setError(classifyCameraError(err));
-        }
-      }
-    })();
-
-    return () => {
-      isMountedRef.current = false;
-      void safeStopScanner();
-    };
-  }, [safeStopScanner, selectedCameraId, retryCounter]);
-
-  // Start scanner with 250ms hardware release delay (prevents Android Chrome reopen lock)
-  useEffect(() => {
-    if (!selectedCameraId) return;
-
-    let cancelled = false;
-    setError(null);
-    setTorchSupported(false);
-    setTorchOn(false);
-
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        await safeStopScanner();
-        if (cancelled || !isMountedRef.current) return;
+        setStatus("starting");
+        setError(null);
 
         try {
           const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
             "html5-qrcode"
           );
-          if (cancelled || !isMountedRef.current) return;
+          if (!isMountedRef.current || runIdRef.current !== myRunId) return;
+
+          const container = document.getElementById(readerId);
+          if (!container) return;
 
           const scanner = new Html5Qrcode(readerId, {
             verbose: false,
@@ -247,10 +221,16 @@ function CameraBarcodeScannerInner({
               useBarCodeDetectorIfSupported: true,
             },
           });
-          scannerRef.current = scanner as unknown as typeof scannerRef.current;
+          scannerRef.current = scanner as unknown as ScannerInstance;
+
+          // Start directly with simple rear-facing constraint first (avoids NotReadableError on multi-lens Android phones)
+          const cameraConfig: MediaTrackConstraints =
+            cameraChoice === "AUTO_REAR"
+              ? { facingMode: { ideal: "environment" } }
+              : { deviceId: { exact: cameraChoice } };
 
           await scanner.start(
-            { deviceId: { exact: selectedCameraId } },
+            cameraConfig,
             {
               fps: 15,
               disableFlip: false,
@@ -258,11 +238,6 @@ function CameraBarcodeScannerInner({
                 width: Math.max(200, Math.floor(viewfinderWidth * 0.85)),
                 height: 120,
               }),
-              videoConstraints: {
-                deviceId: { exact: selectedCameraId },
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-              },
             },
             (decodedText: string) => {
               const now = Date.now();
@@ -275,39 +250,93 @@ function CameraBarcodeScannerInner({
               lastScanRef.current = { code: decodedText, at: now };
               setFlashHit(true);
               window.setTimeout(() => setFlashHit(false), 320);
-              onDetected(decodedText);
+              onDetectedRef.current(decodedText);
             },
             () => {}
           );
 
+          // If cancelled/unmounted while starting, immediately tear down
+          if (!isMountedRef.current || runIdRef.current !== myRunId) {
+            await stopInternal();
+            return;
+          }
+
+          setStatus("running");
+
+          // Detect torch support safely
           try {
             const caps = (
-              scanner as unknown as {
-                getRunningTrackCameraCapabilities?: () => {
-                  torchFeature?: () => { isSupported: () => boolean };
-                };
-              }
+              scanner as unknown as ScannerInstance
             ).getRunningTrackCameraCapabilities?.();
             if (caps?.torchFeature?.().isSupported()) {
               setTorchSupported(true);
             }
           } catch {
-            // Torch not supported
+            // Torch unsupported
+          }
+
+          // Enumerate cameras ONLY AFTER stream is cleanly active (never calls a second getUserMedia!)
+          try {
+            if (navigator.mediaDevices?.enumerateDevices) {
+              const devices = await navigator.mediaDevices.enumerateDevices();
+              if (!isMountedRef.current || runIdRef.current !== myRunId) return;
+              const videoInputs = devices
+                .filter((d) => d.kind === "videoinput" && d.deviceId)
+                .map((d, idx) => ({
+                  id: d.deviceId,
+                  label: d.label || `Camera ${idx + 1}`,
+                }));
+              if (videoInputs.length > 0) {
+                setCameras(videoInputs);
+              }
+            }
+          } catch {
+            // Device enumeration optional
           }
         } catch (err) {
-          if (!cancelled && isMountedRef.current) {
+          await stopInternal();
+          if (isMountedRef.current && runIdRef.current === myRunId) {
+            setStatus("error");
             setError(classifyCameraError(err));
           }
         }
-      })();
-    }, 250);
+      });
+    },
+    [readerId, stopInternal]
+  );
+
+  // Single mount lifecycle — guarded by mutexRef + runIdRef so StrictMode never races two streams
+  useEffect(() => {
+    isMountedRef.current = true;
+    startScanner("AUTO_REAR");
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        void safeStopScanner();
+        if (isMountedRef.current) setStatus("idle");
+      } else if (isMountedRef.current) {
+        startScanner(selectedCameraId);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      isMountedRef.current = false;
+      document.removeEventListener("visibilitychange", onVisibility);
       void safeStopScanner();
     };
-  }, [selectedCameraId, retryCounter, onDetected, safeStopScanner, readerId]);
+    // Only run on mount/unmount; explicit lens switches call startScanner directly
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleCameraSwitch = (nextId: string) => {
+    setSelectedCameraId(nextId);
+    startScanner(nextId);
+  };
+
+  const handleManualStartOrRetry = () => {
+    startScanner(selectedCameraId);
+  };
 
   const toggleTorch = async () => {
     try {
@@ -319,65 +348,84 @@ function CameraBarcodeScannerInner({
         setTorchOn(next);
       }
     } catch {
-      // Ignore
+      // Ignore torch errors
     }
   };
 
   const content = (
     <div className="space-y-3">
-      {cameras.length > 0 && (
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedCameraId}
-            onChange={(e) => setSelectedCameraId(e.target.value)}
-            className="h-9 flex-1 rounded-md border border-neutral-300 bg-white px-2.5 font-mono text-xs text-[#0A0A0A]"
-          >
-            {cameras.map((cam) => (
-              <option key={cam.id} value={cam.id}>
-                {cam.label}
-              </option>
-            ))}
-          </select>
-          {torchSupported && (
-            <button
-              type="button"
-              onClick={toggleTorch}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border ${
-                torchOn
-                  ? "border-[#E11D2E] bg-[#E11D2E] text-white"
-                  : "border-neutral-300 bg-white text-neutral-700"
-              }`}
-              title="Toggle Flashlight"
-            >
-              <Flashlight className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="flex items-center gap-2">
+        <select
+          value={selectedCameraId}
+          onChange={(e) => handleCameraSwitch(e.target.value)}
+          className="h-9 flex-1 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-medium text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+        >
+          <option value="AUTO_REAR">Auto Rear Camera (Recommended)</option>
+          {cameras.map((cam) => (
+            <option key={cam.id} value={cam.id}>
+              {cam.label}
+            </option>
+          ))}
+        </select>
 
-      {error ? (
-        <div className="space-y-3 rounded-md border border-[#E11D2E]/30 bg-[#FFF5F6] p-4 text-xs text-[#C8102E]">
-          <p>{error}</p>
+        {torchSupported && (
           <button
             type="button"
-            onClick={() => setRetryCounter((c) => c + 1)}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#0A0A0A] px-3.5 py-2 font-mono text-[11px] font-bold text-white uppercase hover:bg-[#E11D2E]"
+            onClick={toggleTorch}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              torchOn
+                ? "border-[#E11D2E] bg-[#E11D2E] text-white"
+                : "border-[#ECEEF2] bg-white text-[#6B7280] hover:text-[#111111]"
+            }`}
+            title="Toggle Flashlight"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Retry Camera</span>
+            <Flashlight className="h-4 w-4" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={handleManualStartOrRetry}
+          title="Start / Retry Camera"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#111111] px-3.5 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#E11D2E]"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${status === "starting" ? "animate-spin" : ""}`}
+          />
+          <span className="hidden sm:inline">
+            {status === "running" ? "Restart" : "Start"}
+          </span>
+        </button>
+      </div>
+
+      {error ? (
+        <div className="space-y-3 rounded-2xl border border-[#E11D2E]/25 bg-[#FFF1F2] p-4 text-center">
+          <p className="font-sans text-xs font-medium text-[#C81626]">{error}</p>
+          <button
+            type="button"
+            onClick={handleManualStartOrRetry}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#E11D2E] px-5 py-2 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#C81626]"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>Start / Retry Camera</span>
           </button>
         </div>
       ) : (
-        <div className="relative overflow-hidden rounded-md bg-black">
+        <div className="relative overflow-hidden rounded-2xl bg-[#111111]">
           <div id={readerId} className="min-h-[260px] w-full" />
+          {status === "starting" && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 font-sans text-xs font-semibold text-white">
+              Starting camera...
+            </div>
+          )}
           {flashHit && (
-            <div className="pointer-events-none absolute inset-0 border-4 border-emerald-400 bg-emerald-400/25" />
+            <div className="pointer-events-none absolute inset-0 rounded-2xl border-4 border-emerald-400 bg-emerald-400/20" />
           )}
         </div>
       )}
 
-      <p className="text-center font-sans text-xs text-neutral-500">
-        Align the Code-128 barcode horizontally inside the wide guide box.
+      <p className="text-center font-sans text-[11px] text-[#6B7280]">
+        Hold the Code-128 barcode horizontally inside the wide guide box.
       </p>
     </div>
   );
@@ -393,20 +441,21 @@ function CameraBarcodeScannerInner({
       aria-label="1D Barcode Camera Scanner"
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
     >
-      <div className="w-full max-w-md overflow-hidden rounded-lg bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
-          <span className="font-mono text-xs font-bold tracking-[0.12em] uppercase">
-            1D Barcode Camera Scanner
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#ECEEF2] bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#ECEEF2] px-5 py-3.5">
+          <span className="font-sans text-sm font-bold text-[#111111]">
+            Camera Barcode Scanner
           </span>
           <button
             type="button"
             onClick={() => {
-              void safeStopScanner().finally(() => onClose?.());
+              void safeStopScanner();
+              onClose?.();
             }}
-            aria-label="Close camera scanner"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-100"
+            aria-label="Close scanner"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6F7F9] text-[#6B7280] hover:bg-[#111111] hover:text-white"
           >
-            <X className="h-4 w-4" strokeWidth={2} />
+            <X className="h-4 w-4" />
           </button>
         </div>
         <div className="p-4">{content}</div>
@@ -415,25 +464,15 @@ function CameraBarcodeScannerInner({
   );
 }
 
-export function CameraBarcodeScannerModal({
-  onDetected,
-  onClose,
-  inline = false,
-  readerId,
-}: {
+export function CameraBarcodeScannerModal(props: {
   onDetected: (code: string) => void;
   onClose?: () => void;
-  inline?: boolean;
   readerId?: string;
+  inline?: boolean;
 }) {
   return (
-    <ScannerErrorBoundary onClose={() => onClose?.()}>
-      <CameraBarcodeScannerInner
-        onDetected={onDetected}
-        onClose={onClose}
-        inline={inline}
-        readerId={readerId}
-      />
+    <ScannerErrorBoundary onClose={props.onClose ?? (() => {})}>
+      <CameraBarcodeScannerInner {...props} />
     </ScannerErrorBoundary>
   );
 }

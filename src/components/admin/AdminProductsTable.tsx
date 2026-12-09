@@ -107,27 +107,30 @@ export function AdminProductsTable({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-            CATALOG
-          </p>
-          <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-            PRODUCTS ({filtered.length})
-          </h1>
+          <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+            Catalog
+          </span>
+          <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+            Products{" "}
+            <span className="ml-1 rounded-full bg-[#F6F7F9] px-2.5 py-0.5 font-mono text-xs font-bold text-[#6B7280]">
+              {filtered.length}
+            </span>
+          </h2>
         </div>
         <Link
           href="/admin/products/new"
-          className="inline-flex items-center gap-1.5 rounded-md bg-[#0A0A0A] px-4 py-2.5 font-mono text-xs font-bold tracking-[0.12em] text-white uppercase transition-colors hover:bg-[#E11D2E]"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#E11D2E] px-5 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#C81626]"
         >
           <Plus className="h-4 w-4" strokeWidth={2} />
           <span>Add Product</span>
         </Link>
       </div>
 
-      {/* Shopify-Style Card Container */}
-      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-2xs">
+      {/* Card Container */}
+      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
         {/* Top Tab Filters + Search */}
-        <div className="flex flex-col gap-3 border-b border-neutral-200 p-3.5 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+        <div className="flex flex-col gap-3 border-b border-[#ECEEF2] p-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {TABS.map((t) => {
               const active = tab === t.id;
               return (
@@ -138,10 +141,10 @@ export function AdminProductsTable({
                     setTab(t.id);
                     setPage(1);
                   }}
-                  className={`shrink-0 rounded-md px-3 py-1.5 font-sans text-xs font-semibold transition-colors ${
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold transition-colors ${
                     active
-                      ? "bg-[#0A0A0A] text-white"
-                      : "text-neutral-600 hover:bg-neutral-100 hover:text-[#0A0A0A]"
+                      ? "bg-[#111111] text-white"
+                      : "bg-[#F6F7F9] text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#111111]"
                   }`}
                 >
                   {t.label}
@@ -152,13 +155,13 @@ export function AdminProductsTable({
 
           <div className="flex items-center gap-2">
             <div className="relative flex-1 md:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
               <input
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search products..."
-                className="h-9 w-full rounded-md border border-neutral-300 pr-3 pl-8 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                className="h-9 w-full rounded-full border border-[#ECEEF2] bg-[#F6F7F9] pr-3 pl-9 text-xs text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -168,7 +171,7 @@ export function AdminProductsTable({
                 setGenderFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 rounded-md border border-neutral-300 bg-white px-2.5 font-mono text-[11px] uppercase"
+              className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-medium text-[#111111]"
             >
               <option value="">All Genders</option>
               <option value="MEN">Men</option>
@@ -182,7 +185,7 @@ export function AdminProductsTable({
         <div className="overflow-x-auto">
           <table className="w-full text-left font-sans text-xs">
             <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+              <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
                 <th className="px-4 py-3">Product</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Inventory</th>
@@ -296,7 +299,7 @@ export function AdminProductsTable({
                       <div className="inline-flex items-center gap-1">
                         <Link
                           href={`/admin/products/${p.id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-200 text-neutral-600 hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] text-[#6B7280] transition-colors hover:border-[#111111] hover:bg-white hover:text-[#111111]"
                           title="Edit Product"
                           aria-label={`Edit ${p.name}`}
                         >
@@ -304,7 +307,7 @@ export function AdminProductsTable({
                         </Link>
                         <Link
                           href={`/admin/barcodes?productId=${p.id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-200 text-neutral-600 hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] text-[#6B7280] transition-colors hover:border-[#111111] hover:bg-white hover:text-[#111111]"
                           title="Print Barcode Stickers"
                           aria-label={`Print stickers for ${p.name}`}
                         >
@@ -313,7 +316,7 @@ export function AdminProductsTable({
                         <button
                           type="button"
                           onClick={() => deleteProduct(p.id, p.name)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-200 text-neutral-500 hover:border-[#E11D2E] hover:text-[#E11D2E]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#ECEEF2] bg-[#FFF1F2] text-[#E11D2E] transition-colors hover:bg-[#E11D2E] hover:text-white"
                           title="Delete Product"
                           aria-label={`Delete ${p.name}`}
                         >

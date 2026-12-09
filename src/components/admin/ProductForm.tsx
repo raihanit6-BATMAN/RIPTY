@@ -522,25 +522,25 @@ export function ProductForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-5 pb-16">
       {/* Top Sticky Action Bar */}
-      <div className="sticky top-0 z-20 -mx-5 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-[#F7F7F7]/95 px-5 py-3 backdrop-blur-md md:-mx-8 md:px-8">
+      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECEEF2] bg-white/95 px-4 py-3 shadow-xs backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/admin/products"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white text-neutral-700 hover:border-[#0A0A0A]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] text-[#111111] transition-colors hover:border-[#111111] hover:bg-white"
             aria-label="Back to products"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate font-display text-2xl leading-none font-black uppercase">
+              <h2 className="truncate font-sans text-base font-bold text-[#111111]">
                 {name || (isEdit ? "Edit Product" : "Add Product")}
-              </h1>
+              </h2>
               <span
-                className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                className={`shrink-0 rounded-full px-2.5 py-0.5 font-sans text-[10px] font-semibold ${
                   isActive
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-neutral-200 text-neutral-600"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-[#F6F7F9] text-[#6B7280]"
                 }`}
               >
                 {isActive ? "Active" : "Draft"}
@@ -553,22 +553,22 @@ export function ProductForm({
           {savedProductId && (
             <Link
               href={`/admin/barcodes?productId=${savedProductId}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 font-mono text-[11px] font-bold text-[#0A0A0A] uppercase hover:border-[#0A0A0A]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-semibold text-[#111111] hover:border-[#111111] hover:bg-white"
             >
-              <Barcode className="h-3.5 w-3.5" strokeWidth={2} />
+              <Barcode className="h-3.5 w-3.5 text-[#E11D2E]" strokeWidth={2} />
               <span>Print Barcode Stickers</span>
             </Link>
           )}
           <Link
             href="/admin/products"
-            className="inline-flex h-9 items-center rounded-md border border-neutral-300 bg-white px-3 font-mono text-[11px] font-bold text-neutral-600 uppercase hover:border-[#0A0A0A]"
+            className="inline-flex h-9 items-center rounded-full border border-[#ECEEF2] bg-white px-4 font-sans text-xs font-semibold text-[#6B7280] hover:border-[#111111] hover:text-[#111111]"
           >
             Discard
           </Link>
           <button
             type="submit"
             disabled={saving || uploadingCount > 0}
-            className="h-9 rounded-md bg-[#0A0A0A] px-4 font-mono text-[11px] font-bold tracking-[0.12em] text-white uppercase transition-colors hover:bg-[#E11D2E] disabled:opacity-50"
+            className="h-9 rounded-full bg-[#E11D2E] px-5 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#C81626] disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save Product"}
           </button>
@@ -577,7 +577,7 @@ export function ProductForm({
 
       {/* Post-Save Success Banner */}
       {justCreated && savedProductId && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
           <div className="flex items-center gap-2 font-sans text-sm font-semibold text-emerald-900">
             <Check className="h-4 w-4 text-emerald-700" strokeWidth={2.5} />
             <span>Product created &amp; Code-128 barcodes generated!</span>
@@ -585,16 +585,17 @@ export function ProductForm({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/admin/barcodes?productId=${savedProductId}`}
-              className="rounded-md bg-[#0A0A0A] px-3.5 py-2 font-mono text-[11px] font-bold text-white uppercase hover:bg-[#E11D2E]"
+              className="rounded-full bg-[#E11D2E] px-4 py-2 font-sans text-xs font-semibold text-white hover:bg-[#C81626]"
             >
               Print Barcode Stickers Now →
             </Link>
             <button
               type="button"
               onClick={() => {
-                window.location.href = "/admin/products/new";
+                router.push("/admin/products/new");
+                router.refresh();
               }}
-              className="rounded-md border border-emerald-700 bg-white px-3.5 py-2 font-mono text-[11px] font-bold text-emerald-800 uppercase hover:bg-emerald-100"
+              className="rounded-full border border-emerald-700 bg-white px-4 py-2 font-sans text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
               + Add Another Product
             </button>
@@ -603,7 +604,7 @@ export function ProductForm({
       )}
 
       {error && (
-        <div className="rounded-md border border-[#E11D2E]/40 bg-[#FFF5F6] p-3 font-sans text-xs text-[#C8102E]">
+        <div className="rounded-2xl border border-[#E11D2E]/30 bg-[#FFF1F2] p-3.5 font-sans text-xs font-medium text-[#C81626]">
           {error}
         </div>
       )}
@@ -613,7 +614,7 @@ export function ProductForm({
         {/* LEFT MAIN COLUMN (8 Cols) */}
         <div className="space-y-5 lg:col-span-8">
           {/* 1. Title & Description Card */}
-          <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
+          <section className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-5">
             <label className="block">
               <span className="mb-1.5 block font-sans text-xs font-semibold text-[#0A0A0A]">
                 Title
@@ -646,7 +647,7 @@ export function ProductForm({
           </section>
 
           {/* 2. Media Card (Drag-and-Drop Multi-Photo Upload) */}
-          <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
+          <section className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
                 Media
@@ -777,7 +778,7 @@ export function ProductForm({
           </section>
 
           {/* 3. Selling Price (Essential) + Collapsible Optional / Advanced Details */}
-          <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
+          <section className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
                 Selling Price / MRP (BDT ৳)
@@ -899,7 +900,7 @@ export function ProductForm({
           </section>
 
           {/* 4. Flexible Variants & Auto-Barcode Card */}
-          <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
+          <section className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
                 Variants &amp; Auto-Barcodes
@@ -1137,7 +1138,7 @@ export function ProductForm({
         {/* RIGHT SIDEBAR COLUMN (4 Cols) */}
         <div className="space-y-5 lg:col-span-4">
           {/* 1. Status & Visibility Card */}
-          <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
+          <section className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-5">
             <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
               Status &amp; Visibility
             </h2>
@@ -1174,7 +1175,7 @@ export function ProductForm({
           </section>
 
           {/* 2. Product Organization Card */}
-          <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
+          <section className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-5">
             <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
               Product Organization
             </h2>

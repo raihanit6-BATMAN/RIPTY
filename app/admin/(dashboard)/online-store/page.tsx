@@ -91,7 +91,10 @@ export default function AdminOnlineStorePage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load]);
 
   const showSaved = (msg: string) => {
@@ -200,23 +203,23 @@ export default function AdminOnlineStorePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-          LIVE STOREFRONT CUSTOMIZER
-        </p>
-        <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-          ONLINE STORE
-        </h1>
+        <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+          Live Storefront Customizer
+        </span>
+        <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+          Online Store
+        </h2>
       </div>
 
       {savedBanner && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2.5 font-mono text-xs font-bold text-emerald-800">
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 font-sans text-xs font-semibold text-emerald-800">
           <Check className="h-4 w-4" />
           <span>{savedBanner}</span>
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1.5 border-b border-neutral-200 pb-3">
+      <div className="flex flex-wrap gap-2">
         {(
           [
             { id: "announcement", label: "Announcement Bar" },
@@ -228,10 +231,10 @@ export default function AdminOnlineStorePage() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`rounded-md px-4 py-2 font-mono text-xs font-bold uppercase transition-colors ${
+            className={`rounded-full px-4 py-2 font-sans text-xs font-semibold transition-colors ${
               tab === t.id
-                ? "bg-[#0A0A0A] text-white"
-                : "bg-white text-neutral-600 hover:text-[#0A0A0A]"
+                ? "bg-[#E11D2E] text-white"
+                : "border border-[#ECEEF2] bg-white text-[#6B7280] hover:border-[#111111] hover:text-[#111111]"
             }`}
           >
             {t.label}
@@ -243,7 +246,7 @@ export default function AdminOnlineStorePage() {
       {tab === "announcement" && (
         <form
           onSubmit={saveAnnouncement}
-          className="space-y-4 rounded-lg border border-neutral-200 bg-white p-6"
+          className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-6"
         >
           <label className="flex items-center gap-2.5 font-sans text-sm font-semibold">
             <input
@@ -282,7 +285,7 @@ export default function AdminOnlineStorePage() {
 
           <button
             type="submit"
-            className="h-10 rounded-md bg-[#0A0A0A] px-5 font-mono text-xs font-bold text-white uppercase hover:bg-[#E11D2E]"
+            className="h-10 rounded-full bg-[#E11D2E] px-6 font-sans text-xs font-semibold text-white hover:bg-[#C81626]"
           >
             Save &amp; Publish Announcement
           </button>
@@ -293,7 +296,7 @@ export default function AdminOnlineStorePage() {
       {tab === "hero" && (
         <form
           onSubmit={saveHero}
-          className="space-y-4 rounded-lg border border-neutral-200 bg-white p-6"
+          className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-6"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block">

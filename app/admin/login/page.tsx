@@ -39,19 +39,20 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-[#0A0A0A] px-4 text-white">
-      <div className="w-full max-w-sm border border-white/15 bg-[#111111] p-7 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-[#111111] px-4 text-white">
+      <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#18181B] p-7 shadow-2xl">
         <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
           <div>
-            <p className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#E11D2E] uppercase">
-              DREEVV STUDIO
+            <p className="font-brand text-xl leading-none font-extrabold tracking-[-0.02em] uppercase">
+              <span className="text-[#E11D2E]">DREE</span>
+              <span className="text-white">VV</span>
             </p>
-            <h1 className="mt-1 font-display text-3xl leading-none font-black uppercase">
-              ADMIN ACCESS
-            </h1>
+            <p className="mt-1.5 font-sans text-xs text-neutral-400">
+              Admin &amp; POS Terminal Sign In
+            </p>
           </div>
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white">
-            <Lock className="h-4 w-4" strokeWidth={2} />
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#E11D2E]/15 text-[#E11D2E]">
+            <Lock className="h-4.5 w-4.5" strokeWidth={2} />
           </div>
         </div>
 
@@ -67,7 +68,7 @@ export default function AdminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="owner@dreevv.com"
-              className="h-11 w-full border border-white/15 bg-black/50 px-3 font-sans text-sm text-white placeholder:text-neutral-600 focus:border-[#E11D2E] focus:outline-none"
+              className="h-11 w-full rounded-2xl border border-white/15 bg-black/40 px-4 font-sans text-sm text-white placeholder:text-neutral-500 focus:border-[#E11D2E] focus:outline-none"
             />
           </label>
 
@@ -82,7 +83,7 @@ export default function AdminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="h-11 w-full border border-white/15 bg-black/50 px-3 font-sans text-sm text-white placeholder:text-neutral-600 focus:border-[#E11D2E] focus:outline-none"
+              className="h-11 w-full rounded-2xl border border-white/15 bg-black/40 px-4 font-sans text-sm text-white placeholder:text-neutral-500 focus:border-[#E11D2E] focus:outline-none"
             />
           </label>
 
@@ -98,7 +99,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="h-11 w-full bg-[#E11D2E] font-mono text-xs font-bold tracking-[0.16em] text-white uppercase transition-colors hover:bg-white hover:text-[#0A0A0A] disabled:opacity-50"
+            className="h-11 w-full rounded-full bg-[#E11D2E] font-sans text-xs font-bold text-white transition-colors hover:bg-[#C81626] disabled:opacity-50"
           >
             {loading ? "Signing In..." : "Sign In"}
           </button>

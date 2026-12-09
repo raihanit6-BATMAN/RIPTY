@@ -43,7 +43,10 @@ export default function AdminCollectionsPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [load]);
 
   const handleCreate = async (e: FormEvent) => {
@@ -93,23 +96,23 @@ export default function AdminCollectionsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-          SEASONAL DROPS
-        </p>
-        <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-          COLLECTIONS
-        </h1>
+        <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+          Seasonal Drops
+        </span>
+        <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+          Collections
+        </h2>
       </div>
 
       {error && (
-        <div className="border border-[#E11D2E]/40 bg-[#FFF5F6] p-3 text-xs text-[#C8102E]">
+        <div className="rounded-2xl border border-[#E11D2E]/30 bg-[#FFF1F2] p-3.5 text-xs font-medium text-[#C81626]">
           {error}
         </div>
       )}
 
       <form
         onSubmit={handleCreate}
-        className="grid grid-cols-1 gap-3 border border-neutral-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-6"
+        className="grid grid-cols-1 gap-3 rounded-2xl border border-[#ECEEF2] bg-white p-4 sm:grid-cols-3 lg:grid-cols-6"
       >
         <input
           type="text"
@@ -120,7 +123,7 @@ export default function AdminCollectionsPage() {
             setName(e.target.value);
             setSlug(slugify(e.target.value));
           }}
-          className="h-10 border border-neutral-300 px-3 text-xs"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 text-xs focus:border-[#111111] focus:bg-white focus:outline-none"
         />
         <input
           type="text"
@@ -128,12 +131,12 @@ export default function AdminCollectionsPage() {
           placeholder="slug"
           value={slug}
           onChange={(e) => setSlug(slugify(e.target.value))}
-          className="h-10 border border-neutral-300 px-3 font-mono text-xs"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-mono text-xs focus:border-[#111111] focus:bg-white focus:outline-none"
         />
         <select
           value={season}
           onChange={(e) => setSeason(e.target.value)}
-          className="h-10 border border-neutral-300 bg-white px-3 font-mono text-xs uppercase"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
         >
           <option value="WINTER">Winter</option>
           <option value="SUMMER">Summer</option>
@@ -144,7 +147,7 @@ export default function AdminCollectionsPage() {
           onChange={(e) =>
             setStatus(e.target.value as "ACTIVE" | "SCHEDULED" | "ARCHIVED")
           }
-          className="h-10 border border-neutral-300 bg-white px-3 font-mono text-xs uppercase"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
         >
           <option value="ACTIVE">Active</option>
           <option value="SCHEDULED">Scheduled</option>
@@ -154,21 +157,22 @@ export default function AdminCollectionsPage() {
           type="date"
           value={startsAt}
           onChange={(e) => setStartsAt(e.target.value)}
-          className="h-10 border border-neutral-300 px-3 font-mono text-xs"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-mono text-xs"
           aria-label="Start date"
         />
         <button
           type="submit"
-          className="h-10 bg-[#0A0A0A] font-mono text-xs font-bold tracking-[0.12em] text-white uppercase hover:bg-[#E11D2E]"
+          className="h-10 rounded-full bg-[#E11D2E] font-sans text-xs font-semibold text-white transition-colors hover:bg-[#C81626]"
         >
           + Add Drop
         </button>
       </form>
 
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+        <div className="overflow-x-auto">
         <table className="w-full text-left font-sans text-xs">
           <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+            <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
               <th className="px-4 py-3">Collection</th>
               <th className="px-4 py-3">Season</th>
               <th className="px-4 py-3">Products</th>
@@ -200,7 +204,7 @@ export default function AdminCollectionsPage() {
                         e.target.value as "ACTIVE" | "SCHEDULED" | "ARCHIVED"
                       )
                     }
-                    className="h-8 border border-neutral-300 bg-white px-2 font-mono text-[10px] font-bold uppercase"
+                    className="h-8 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3 font-sans text-[11px] font-semibold"
                   >
                     <option value="ACTIVE">Active</option>
                     <option value="SCHEDULED">Scheduled</option>
@@ -211,7 +215,7 @@ export default function AdminCollectionsPage() {
                   <button
                     type="button"
                     onClick={() => removeCollection(c.id)}
-                    className="inline-flex h-8 w-8 items-center justify-center border border-neutral-200 text-neutral-500 hover:border-[#E11D2E] hover:text-[#E11D2E]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF1F2] text-[#E11D2E] transition-colors hover:bg-[#E11D2E] hover:text-white"
                     aria-label={`Delete ${c.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -221,6 +225,7 @@ export default function AdminCollectionsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

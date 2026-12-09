@@ -9,11 +9,26 @@ const ALLOWED_TYPES = new Set([
   "image/avif",
   "image/gif",
 ]);
+const ALLOWED_EXTENSIONS = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".avif",
+  ".gif",
+]);
+
+function hasAllowedExtension(filename: string): boolean {
+  const dotIdx = filename.lastIndexOf(".");
+  if (dotIdx === -1) return false;
+  const ext = filename.slice(dotIdx).toLowerCase();
+  return ALLOWED_EXTENSIONS.has(ext);
+}
 
 /**
  * Protected image upload endpoint for `/admin/products`.
- * Validates file type & size (<= 4MB) and returns a ready-to-use image URL
- * (Data URL fallback when Cloudinary unsigned preset is not configured).
+ * Validates MIME type, file extension, and size (<= 4MB) and returns a
+ * ready-to-use Data URL fallback when Cloudinary unsigned preset is not configured.
  */
 export async function POST(request: Request) {
   const session = await getAdminSession();
@@ -32,16 +47,16 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!ALLOWED_TYPES.has(file.type)) {
+    if (!ALLOWED_TYPES.has(file.type) || !hasAllowedExtension(file.name)) {
       return NextResponse.json(
-        { error: "Unsupported image type. Use JPG, PNG, WebP, or AVIF." },
+        { error: "Unsupported image type. Use JPG, PNG, WebP, AVIF, or GIF." },
         { status: 400 }
       );
     }
 
-    if (file.size > MAX_FILE_BYTES) {
+    if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { error: "Image must be 4MB or smaller." },
+        { error: "Image must be between 1 byte and 4MB." },
         { status: 400 }
       );
     }

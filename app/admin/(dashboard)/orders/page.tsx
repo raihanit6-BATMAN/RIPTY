@@ -75,16 +75,19 @@ export default function AdminOrdersPage() {
   }, [q, channel, status]);
 
   useEffect(() => {
-    void loadOrders();
+    const id = window.setTimeout(() => {
+      void loadOrders();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [loadOrders]);
 
   useEffect(() => {
     const query = repQuery.trim();
-    if (!query) {
-      setRepResults([]);
-      return;
-    }
     const t = window.setTimeout(async () => {
+      if (!query) {
+        setRepResults([]);
+        return;
+      }
       const res = await fetch(
         `/api/admin/pos/scan?q=${encodeURIComponent(query)}`
       );
@@ -92,7 +95,7 @@ export default function AdminOrdersPage() {
         const data = await res.json();
         setRepResults(data.variants ?? []);
       }
-    }, 180);
+    }, query ? 180 : 0);
     return () => window.clearTimeout(t);
   }, [repQuery]);
 
@@ -166,27 +169,27 @@ export default function AdminOrdersPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-          TRANSACTIONS
-        </p>
-        <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-          ORDERS, RETURNS &amp; EXCHANGES
-        </h1>
+        <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
+          Transactions
+        </span>
+        <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
+          Orders, Returns &amp; Exchanges
+        </h2>
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-2.5 border border-neutral-200 bg-white p-3.5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#ECEEF2] bg-white p-4 sm:grid-cols-3">
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Scan invoice barcode or search phone/name..."
-          className="h-9 border border-neutral-300 px-3 font-mono text-xs"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-mono text-xs focus:border-[#111111] focus:bg-white focus:outline-none"
         />
         <select
           value={channel}
           onChange={(e) => setChannel(e.target.value)}
-          className="h-9 border border-neutral-300 bg-white px-3 font-mono text-xs uppercase"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
         >
           <option value="">All Channels</option>
           <option value="POS">POS</option>
@@ -195,7 +198,7 @@ export default function AdminOrdersPage() {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="h-9 border border-neutral-300 bg-white px-3 font-mono text-xs uppercase"
+          className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-sans text-xs font-medium"
         >
           <option value="">All Statuses</option>
           <option value="DELIVERED">Delivered</option>
@@ -207,10 +210,11 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Orders Table */}
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white">
+        <div className="overflow-x-auto">
         <table className="w-full text-left font-sans text-xs">
           <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50 font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+            <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
               <th className="px-4 py-3">Invoice</th>
               <th className="px-4 py-3">Channel</th>
               <th className="px-4 py-3">Customer</th>
@@ -260,7 +264,7 @@ export default function AdminOrdersPage() {
                     {formatPrice(o.total)}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="bg-neutral-100 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    <span className="rounded-full bg-[#F6F7F9] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#111111] uppercase">
                       {o.status}
                     </span>
                   </td>
@@ -269,7 +273,7 @@ export default function AdminOrdersPage() {
                       <button
                         type="button"
                         onClick={() => setPrintOrder(o)}
-                        className="inline-flex items-center gap-1 border border-neutral-300 px-2.5 py-1 font-mono text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3 py-1 font-sans text-[11px] font-semibold text-[#111111] hover:border-[#111111] hover:bg-white"
                       >
                         <Printer className="h-3 w-3" />
                         <span>Receipt</span>
@@ -277,7 +281,7 @@ export default function AdminOrdersPage() {
                       <button
                         type="button"
                         onClick={() => openExchangeModal(o)}
-                        className="inline-flex items-center gap-1 border border-[#E11D2E] px-2.5 py-1 font-mono text-[10px] font-bold text-[#E11D2E] uppercase hover:bg-[#E11D2E] hover:text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F2] px-3 py-1 font-sans text-[11px] font-semibold text-[#E11D2E] hover:bg-[#E11D2E] hover:text-white"
                       >
                         <RefreshCw className="h-3 w-3" />
                         <span>Return / Exchange</span>
@@ -289,6 +293,7 @@ export default function AdminOrdersPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Return & Exchange Modal */}
@@ -298,7 +303,7 @@ export default function AdminOrdersPage() {
           aria-modal="true"
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
         >
-          <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[#ECEEF2] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3.5">
               <div>
                 <p className="font-mono text-[10px] font-bold text-[#E11D2E] uppercase">
