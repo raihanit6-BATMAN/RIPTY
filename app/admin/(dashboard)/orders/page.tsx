@@ -183,7 +183,7 @@ export default function AdminOrdersPage() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Scan invoice barcode or search phone/name..."
+          placeholder="Scan invoice or serial barcode, or search phone/name..."
           className="h-10 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-4 font-mono text-xs focus:border-[#111111] focus:bg-white focus:outline-none"
         />
         <select

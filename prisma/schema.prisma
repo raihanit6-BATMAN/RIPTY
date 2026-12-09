@@ -143,6 +143,8 @@ model ProductVariant {
   variantImage      String?
   sku               String         @unique
   barcode           String         @unique
+  barcodePrefix     String?        @unique
+  nextSerial        Int            @default(1)
   costPrice         Int?
   regularPrice      Int?
   salePrice         Int?
@@ -152,8 +154,26 @@ model ProductVariant {
   isActive          Boolean        @default(true)
   inventoryLogs     InventoryLog[]
   orderItems        OrderItem[]
+  units             ProductUnit[]
 
   @@index([productId])
+}
+
+model ProductUnit {
+  id           String         @id @default(cuid())
+  variantId    String
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  serialNumber Int
+  barcode      String         @unique
+  status       String         @default("AVAILABLE")
+  printedAt    DateTime?
+  orderId      String?
+  orderItemId  String?
+  soldAt       DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([variantId, status])
+  @@index([orderId])
 }
 
 model Order {
@@ -192,6 +212,7 @@ model OrderItem {
   productName  String
   variantLabel String
   barcode      String
+  unitBarcodes Json?
   quantity     Int
   returnedQty  Int            @default(0)
   unitCost     Int
@@ -234,16 +255,6 @@ model StoreSetting {
   nagadNumber         String?  @default("")
   receiptFooter       String   @default("Thank you for shopping with DREEVV. Exchange within 7 days with receipt.")
   updatedAt           DateTime @updatedAt
-}
-
-model PosRemoteScan {
-  id        String   @id @default(cuid())
-  pairCode  String
-  barcode   String
-  consumed  Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  @@index([pairCode, consumed])
 }
 
 model Look {

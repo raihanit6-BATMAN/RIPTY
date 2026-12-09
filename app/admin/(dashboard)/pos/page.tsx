@@ -5,15 +5,12 @@ import Link from "next/link";
 import {
   Barcode,
   Camera,
-  Check,
   ChevronDown,
   ChevronUp,
-  Copy,
   Minus,
   Percent,
   Plus,
   Search,
-  Smartphone,
   Trash2,
   User,
   Volume2,
@@ -27,6 +24,12 @@ import {
   ThermalReceiptModal,
   type ReceiptOrderData,
 } from "@/src/components/admin/ThermalReceiptModal";
+
+interface ScannedUnitRef {
+  id: string;
+  barcode: string;
+  serialNumber: number;
+}
 
 interface PosVariant {
   id: string;
@@ -46,9 +49,10 @@ interface PosVariant {
 interface PosCartLine extends PosVariant {
   quantity: number;
   itemDiscount: number;
+  scannedUnits: ScannedUnitRef[];
 }
 
-const CART_STORAGE_KEY = "dreevv_pos_cart_v1";
+const CART_STORAGE_KEY = "dreevv_pos_cart_v2";
 
 function playTone(type: "ok" | "err", muted: boolean) {
   if (muted || typeof window === "undefined") return;
@@ -88,14 +92,10 @@ export default function AdminPosPage() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<"catalog" | "bill">("catalog");
 
-  // Remote phone pairing
-  const [pairCode, setPairCode] = useState<string | null>(null);
-  const [pairModalOpen, setPairModalOpen] = useState(false);
-  const [copiedPairUrl, setCopiedPairUrl] = useState(false);
-
   // Non-blocking slide-in scanned product inspector
   const [inspected, setInspected] = useState<{
     variant: PosVariant;
+    scannedUnit: ScannedUnitRef | null;
     siblings: PosVariant[];
     related: PosVariant[];
   } | null>(null);
@@ -141,7 +141,16 @@ export default function AdminPosPage() {
         const raw = window.localStorage.getItem(CART_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) setCart(parsed);
+          if (Array.isArray(parsed)) {
+            setCart(
+              parsed.map((line) => ({
+                ...line,
+                scannedUnits: Array.isArray(line.scannedUnits)
+                  ? line.scannedUnits
+                  : [],
+              }))
+            );
+          }
         }
       } catch {
         // Ignore storage errors
@@ -187,7 +196,7 @@ export default function AdminPosPage() {
   };
 
   const addVariantToCart = useCallback(
-    (v: PosVariant) => {
+    (v: PosVariant, scannedUnit: ScannedUnitRef | null = null) => {
       if (v.stock <= 0) {
         playTone("err", muted);
         setFeedback({
@@ -198,6 +207,21 @@ export default function AdminPosPage() {
       }
 
       setCart((prev) => {
+        // Duplicate serial guard: never add the same physical unit twice
+        if (scannedUnit) {
+          const duplicateExists = prev.some((line) =>
+            line.scannedUnits.some((u) => u.id === scannedUnit.id)
+          );
+          if (duplicateExists) {
+            playTone("err", muted);
+            setFeedback({
+              type: "err",
+              text: `Serial ${scannedUnit.barcode} is already in the bill.`,
+            });
+            return prev;
+          }
+        }
+
         const existing = prev.find((i) => i.id === v.id);
         if (existing) {
           if (existing.quantity >= v.stock) {
@@ -212,25 +236,46 @@ export default function AdminPosPage() {
           flashItem(v.id);
           setFeedback({
             type: "ok",
-            text: `+1 ${v.productName} (${v.variantLabel})`,
+            text: scannedUnit
+              ? `+1 ${v.productName} (${v.variantLabel}) · Serial ${scannedUnit.barcode}`
+              : `+1 ${v.productName} (${v.variantLabel})`,
           });
           return prev.map((i) =>
-            i.id === v.id ? { ...i, quantity: i.quantity + 1 } : i
+            i.id === v.id
+              ? {
+                  ...i,
+                  quantity: i.quantity + 1,
+                  scannedUnits: scannedUnit
+                    ? [...i.scannedUnits, scannedUnit]
+                    : i.scannedUnits,
+                }
+              : i
           );
         }
+
         playTone("ok", muted);
         flashItem(v.id);
         setFeedback({
           type: "ok",
-          text: `Added ${v.productName} (${v.variantLabel})`,
+          text: scannedUnit
+            ? `Added ${v.productName} (${v.variantLabel}) · Serial ${scannedUnit.barcode}`
+            : `Added ${v.productName} (${v.variantLabel})`,
         });
-        return [...prev, { ...v, quantity: 1, itemDiscount: 0 }];
+        return [
+          ...prev,
+          {
+            ...v,
+            quantity: 1,
+            itemDiscount: 0,
+            scannedUnits: scannedUnit ? [scannedUnit] : [],
+          },
+        ];
       });
     },
     [muted]
   );
 
-  // Full scan lookup: adds to cart + opens non-blocking side popup with siblings & related upsells
+  // Full scan lookup: checks serialized ProductUnit first, enforces sold/duplicate guards, opens non-blocking side popup
   const inspectAndAddByCode = useCallback(
     async (code: string, addToBill = true) => {
       const clean = code.trim();
@@ -248,57 +293,28 @@ export default function AdminPosPage() {
         return;
       }
 
+      const scannedUnit: ScannedUnitRef | null = data.scannedUnit ?? null;
+
       setInspected({
         variant: data.variant,
+        scannedUnit,
         siblings: data.siblings ?? [],
         related: data.related ?? [],
       });
 
       if (addToBill) {
-        addVariantToCart(data.variant);
+        addVariantToCart(data.variant, scannedUnit);
       }
     },
     [addVariantToCart, muted]
   );
 
-  // Poll Phone-to-PC remote scans every 1200ms while paired & tab visible
-  useEffect(() => {
-    if (!pairCode) return;
-    const timer = window.setInterval(async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch(
-          `/api/admin/pos/remote?code=${encodeURIComponent(pairCode)}`
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        const scans: { id: string; barcode: string }[] = data.scans ?? [];
-        for (const s of scans) {
-          await inspectAndAddByCode(s.barcode, true);
-        }
-      } catch {
-        // Ignore transient poll errors
-      }
-    }, 1200);
-    return () => window.clearInterval(timer);
-  }, [pairCode, inspectAndAddByCode]);
-
   const handleSearchEnter = async (e: FormEvent) => {
     e.preventDefault();
     const clean = searchQ.trim();
     if (!clean) return;
-    const exact = catalogVariants.find(
-      (v) =>
-        v.barcode.toLowerCase() === clean.toLowerCase() ||
-        v.sku.toLowerCase() === clean.toLowerCase()
-    );
-    if (exact) {
-      setSearchQ("");
-      await inspectAndAddByCode(exact.barcode, true);
-    } else {
-      await inspectAndAddByCode(clean, true);
-      setSearchQ("");
-    }
+    setSearchQ("");
+    await inspectAndAddByCode(clean, true);
   };
 
   // Category counts for pill badges
@@ -358,6 +374,25 @@ export default function AdminPosPage() {
 
   const changeReturn = Math.max(0, effectivePaid - grandTotal);
 
+  const decrementCartLine = (variantId: string) => {
+    setCart((prev) =>
+      prev
+        .map((c) => {
+          if (c.id !== variantId) return c;
+          const nextQty = c.quantity - 1;
+          return {
+            ...c,
+            quantity: nextQty,
+            scannedUnits:
+              c.scannedUnits.length > nextQty
+                ? c.scannedUnits.slice(0, Math.max(0, nextQty))
+                : c.scannedUnits,
+          };
+        })
+        .filter((c) => c.quantity > 0)
+    );
+  };
+
   const handleCheckout = async () => {
     if (cart.length === 0) {
       setFeedback({
@@ -379,6 +414,7 @@ export default function AdminPosPage() {
             variantId: c.id,
             quantity: c.quantity,
             itemDiscount: c.itemDiscount,
+            unitIds: c.scannedUnits.map((u) => u.id),
           })),
           customerName: customerName.trim() || undefined,
           customerPhone: customerPhone.trim() || undefined,
@@ -430,18 +466,6 @@ export default function AdminPosPage() {
     }
   };
 
-  const openPairModal = () => {
-    if (!pairCode) {
-      setPairCode(String(Math.floor(1000 + Math.random() * 9000)));
-    }
-    setPairModalOpen(true);
-  };
-
-  const pairUrl =
-    typeof window !== "undefined" && pairCode
-      ? `${window.location.origin}/admin/pos/remote?code=${pairCode}`
-      : "";
-
   const inspectedCartLine = inspected
     ? cart.find((c) => c.id === inspected.variant.id) ?? null
     : null;
@@ -459,7 +483,7 @@ export default function AdminPosPage() {
 
   return (
     <div className="flex flex-col pb-20 lg:h-[calc(100vh-116px)] lg:min-h-[580px] lg:pb-0">
-      {/* Always-On Hands-Free Global USB/Bluetooth HID Barcode Listener */}
+      {/* Always-On Hands-Free Global USB/Bluetooth HID Hardware Scanner Listener */}
       <GlobalScannerListener
         onScan={(code) => {
           void inspectAndAddByCode(code, true);
@@ -511,7 +535,7 @@ export default function AdminPosPage() {
                 type="search"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Search products, SKU, or scan barcode..."
+                placeholder="Search products, SKU, or scan serial barcode..."
                 className="h-10 w-full rounded-full border border-[#ECEEF2] bg-[#F6F7F9] pr-16 pl-10 font-sans text-xs text-[#111111] placeholder:text-[#6B7280] focus:border-[#111111] focus:bg-white focus:outline-none"
               />
               {searchQ.trim() && (
@@ -531,19 +555,6 @@ export default function AdminPosPage() {
             >
               <Camera className="h-3.5 w-3.5 text-[#E11D2E]" />
               <span>Camera</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={openPairModal}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 font-sans text-xs font-semibold transition-colors ${
-                pairCode
-                  ? "border-[#E11D2E]/30 bg-[#FFF1F2] text-[#E11D2E]"
-                  : "border-[#ECEEF2] bg-white text-[#111111] hover:border-[#E11D2E] hover:text-[#E11D2E]"
-              }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              <span>{pairCode ? `Phone · ${pairCode}` : "Pair Phone"}</span>
             </button>
 
             <button
@@ -653,9 +664,16 @@ export default function AdminPosPage() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <span className="inline-block rounded-full bg-[#FFF1F2] px-2.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.12em] text-[#E11D2E] uppercase">
-                      Anti-Fraud Visual Check
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-block rounded-full bg-[#FFF1F2] px-2.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.12em] text-[#E11D2E] uppercase">
+                        Anti-Fraud Visual Check
+                      </span>
+                      {inspected.scannedUnit && (
+                        <span className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[9px] font-bold text-emerald-700">
+                          Serial {inspected.scannedUnit.barcode}
+                        </span>
+                      )}
+                    </div>
                     <h2 className="mt-1 truncate font-sans text-base font-bold text-[#111111]">
                       {inspected.variant.productName}
                     </h2>
@@ -694,17 +712,7 @@ export default function AdminPosPage() {
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#F6F7F9] p-1">
                   <button
                     type="button"
-                    onClick={() =>
-                      setCart((prev) =>
-                        prev
-                          .map((c) =>
-                            c.id === inspected.variant.id
-                              ? { ...c, quantity: c.quantity - 1 }
-                              : c
-                          )
-                          .filter((c) => c.quantity > 0)
-                      )
-                    }
+                    onClick={() => decrementCartLine(inspected.variant.id)}
                     className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#111111] shadow-2xs hover:bg-[#111111] hover:text-white"
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -714,7 +722,7 @@ export default function AdminPosPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => addVariantToCart(inspected.variant)}
+                    onClick={() => addVariantToCart(inspected.variant, null)}
                     className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E11D2E] text-white hover:bg-[#C81626]"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -769,9 +777,11 @@ export default function AdminPosPage() {
                           disabled={sib.stock <= 0}
                           onClick={() => {
                             setInspected((prev) =>
-                              prev ? { ...prev, variant: sib } : prev
+                              prev
+                                ? { ...prev, variant: sib, scannedUnit: null }
+                                : prev
                             );
-                            addVariantToCart(sib);
+                            addVariantToCart(sib, null);
                           }}
                           className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition-colors disabled:opacity-40 ${
                             isCur
@@ -798,7 +808,7 @@ export default function AdminPosPage() {
                       <button
                         key={rel.id}
                         type="button"
-                        onClick={() => addVariantToCart(rel)}
+                        onClick={() => addVariantToCart(rel, null)}
                         className="flex items-center gap-2 rounded-2xl border border-[#ECEEF2] bg-[#F6F7F9] p-1.5 text-left transition-colors hover:border-[#E11D2E] hover:bg-white"
                       >
                         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl bg-white">
@@ -835,7 +845,7 @@ export default function AdminPosPage() {
                   No matching items found
                 </p>
                 <p className="mt-1 font-sans text-xs text-[#6B7280]">
-                  Try another category tab or scan a product barcode.
+                  Try another category tab or scan a product serial barcode.
                 </p>
               </div>
             ) : (
@@ -848,7 +858,7 @@ export default function AdminPosPage() {
                       key={v.id}
                       onClick={() => {
                         if (!isOut) {
-                          void inspectAndAddByCode(v.barcode, true);
+                          void inspectAndAddByCode(v.id, true);
                         }
                       }}
                       className={`group flex flex-col rounded-2xl border border-[#ECEEF2] bg-white p-3 transition-all ${
@@ -901,7 +911,7 @@ export default function AdminPosPage() {
                             disabled={isOut}
                             onClick={(e) => {
                               e.stopPropagation();
-                              void inspectAndAddByCode(v.barcode, true);
+                              void inspectAndAddByCode(v.id, true);
                             }}
                             className="inline-flex h-8 items-center gap-1 rounded-full bg-[#F6F7F9] px-3 font-sans text-[11px] font-semibold text-[#111111] transition-colors group-hover:bg-[#E11D2E] group-hover:text-white disabled:pointer-events-none"
                           >
@@ -961,8 +971,8 @@ export default function AdminPosPage() {
                   Ready to Bill
                 </p>
                 <p className="mt-1 max-w-[220px] font-sans text-[11px] text-[#6B7280]">
-                  Scan any DREEVV barcode hands-free or tap a product card on
-                  the left.
+                  Scan any serialized DREEVV barcode hands-free or tap a product
+                  card on the left.
                 </p>
               </div>
             ) : (
@@ -975,7 +985,7 @@ export default function AdminPosPage() {
                   <div
                     key={item.id}
                     onClick={() => {
-                      void inspectAndAddByCode(item.barcode, false);
+                      void inspectAndAddByCode(item.id, false);
                     }}
                     className={`flex cursor-pointer gap-3 rounded-2xl border p-3 transition-colors duration-300 ${
                       isFlashed
@@ -1014,6 +1024,18 @@ export default function AdminPosPage() {
                               </span>
                             )}
                           </div>
+                          {item.scannedUnits.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {item.scannedUnits.map((u) => (
+                                <span
+                                  key={u.id}
+                                  className="rounded-full bg-emerald-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700"
+                                >
+                                  #{u.barcode}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
 
                         <button
@@ -1038,17 +1060,7 @@ export default function AdminPosPage() {
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F7F9] p-0.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              setCart((prev) =>
-                                prev
-                                  .map((c) =>
-                                    c.id === item.id
-                                      ? { ...c, quantity: c.quantity - 1 }
-                                      : c
-                                  )
-                                  .filter((c) => c.quantity > 0)
-                              )
-                            }
+                            onClick={() => decrementCartLine(item.id)}
                             className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#111111] shadow-2xs hover:bg-[#111111] hover:text-white"
                           >
                             <Minus className="h-3 w-3" />
@@ -1058,7 +1070,7 @@ export default function AdminPosPage() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => addVariantToCart(item)}
+                            onClick={() => addVariantToCart(item, null)}
                             className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D2E] text-white hover:bg-[#C81626]"
                           >
                             <Plus className="h-3 w-3" />
@@ -1380,80 +1392,6 @@ export default function AdminPosPage() {
           Checkout →
         </button>
       </div>
-
-      {/* Pair Phone Scanner Modal */}
-      {pairModalOpen && pairCode && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
-          onClick={() => setPairModalOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-[#ECEEF2] bg-white p-6 text-center shadow-2xl"
-          >
-            <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-1 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
-              Wireless Phone-to-PC Sync
-            </span>
-            <h2 className="mt-2 font-sans text-xl font-bold text-[#111111]">
-              Phone Pairing Code
-            </h2>
-            <p className="mt-3 rounded-2xl bg-[#F6F7F9] py-4 font-mono text-4xl font-black tracking-[0.28em] text-[#111111]">
-              {pairCode}
-            </p>
-            <p className="mt-3 font-sans text-xs text-[#6B7280]">
-              Open this link on your phone while logged into DREEVV Admin. Every
-              barcode scanned on your phone adds straight to this counter bill.
-            </p>
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[#ECEEF2] bg-[#F6F7F9] p-2">
-              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[#111111]">
-                {pairUrl}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(pairUrl);
-                  setCopiedPairUrl(true);
-                  window.setTimeout(() => setCopiedPairUrl(false), 1500);
-                }}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#111111] px-3 font-sans text-[11px] font-semibold text-white hover:bg-[#E11D2E]"
-              >
-                {copiedPairUrl ? (
-                  <>
-                    <Check className="h-3 w-3" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    <span>Copy Link</span>
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="mt-5 flex justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPairCode(null);
-                  setPairModalOpen(false);
-                }}
-                className="rounded-full border border-[#ECEEF2] px-5 py-2 font-sans text-xs font-semibold text-[#6B7280] hover:border-[#E11D2E] hover:text-[#E11D2E]"
-              >
-                Unpair
-              </button>
-              <button
-                type="button"
-                onClick={() => setPairModalOpen(false)}
-                className="rounded-full bg-[#E11D2E] px-6 py-2 font-sans text-xs font-semibold text-white hover:bg-[#C81626]"
-              >
-                Keep Listening
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {cameraOpen && (
         <CameraBarcodeScannerModal

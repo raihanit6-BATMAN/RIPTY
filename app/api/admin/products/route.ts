@@ -3,6 +3,10 @@ import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { productInputSchema } from "@/src/lib/adminValidators";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
+import {
+  generateUniqueBarcodePrefix,
+  mintUnitsForVariant,
+} from "@/src/lib/serialBarcodes";
 
 function makeShortNumericBarcode(seed = 0) {
   const yy = String(new Date().getFullYear()).slice(-2);
@@ -76,7 +80,6 @@ export async function POST(request: Request) {
 
     const { variants, ...productData } = parsed.data;
 
-    // Verify category exists to give clear message
     const categoryExists = await prisma.category.findUnique({
       where: { id: productData.categoryId },
       select: { id: true },
@@ -88,72 +91,109 @@ export async function POST(request: Request) {
       );
     }
 
-    // 1. Auto-deduplicate slug server-side (never reject valid products on slug clash)
-    let uniqueSlug = productData.slug;
-    const slugCollision = await prisma.product.findUnique({
-      where: { slug: uniqueSlug },
-      select: { id: true },
-    });
-    if (slugCollision) {
-      uniqueSlug = `${productData.slug}-${String(Date.now()).slice(-4)}`;
-    }
-
-    // 2. Auto-deduplicate SKU & Code-128 numeric barcode across all variants
-    const existingVariants = await prisma.productVariant.findMany({
-      select: { sku: true, barcode: true },
-    });
-    const usedSkus = new Set(existingVariants.map((v) => v.sku.toUpperCase()));
-    const usedBarcodes = new Set(
-      existingVariants.map((v) => v.barcode.toUpperCase())
-    );
-
-    const safeVariants = variants.map((v, idx) => {
-      let sku = v.sku.trim();
-      if (!sku || usedSkus.has(sku.toUpperCase())) {
-        const suffix = String(Date.now()).slice(-4) + String(idx + 1);
-        sku = `${sku || "DRV-VAR"}-${suffix}`;
+    const created = await prisma.$transaction(async (tx) => {
+      // 1. Auto-deduplicate slug server-side
+      let uniqueSlug = productData.slug;
+      const slugCollision = await tx.product.findUnique({
+        where: { slug: uniqueSlug },
+        select: { id: true },
+      });
+      if (slugCollision) {
+        uniqueSlug = `${productData.slug}-${String(Date.now()).slice(-4)}`;
       }
-      usedSkus.add(sku.toUpperCase());
 
-      let barcode = v.barcode.trim();
-      if (!barcode || usedBarcodes.has(barcode.toUpperCase())) {
-        do {
-          barcode = makeShortNumericBarcode(idx);
-        } while (usedBarcodes.has(barcode.toUpperCase()));
+      // 2. Auto-deduplicate SKU & base barcode across all variants
+      const existingVariants = await tx.productVariant.findMany({
+        select: { sku: true, barcode: true, barcodePrefix: true },
+      });
+      const usedSkus = new Set(existingVariants.map((v) => v.sku.toUpperCase()));
+      const usedBarcodes = new Set(
+        existingVariants.map((v) => v.barcode.toUpperCase())
+      );
+      const reservedPrefixes = new Set(
+        existingVariants
+          .map((v) => v.barcodePrefix)
+          .filter((p): p is string => Boolean(p))
+      );
+
+      const safeVariants = [];
+      for (let idx = 0; idx < variants.length; idx++) {
+        const v = variants[idx];
+        let sku = v.sku.trim();
+        if (!sku || usedSkus.has(sku.toUpperCase())) {
+          const suffix = String(Date.now()).slice(-4) + String(idx + 1);
+          sku = `${sku || "DRV-VAR"}-${suffix}`;
+        }
+        usedSkus.add(sku.toUpperCase());
+
+        let barcode = v.barcode.trim();
+        if (!barcode || usedBarcodes.has(barcode.toUpperCase())) {
+          do {
+            barcode = makeShortNumericBarcode(idx);
+          } while (usedBarcodes.has(barcode.toUpperCase()));
+        }
+        usedBarcodes.add(barcode.toUpperCase());
+
+        const barcodePrefix = await generateUniqueBarcodePrefix(
+          tx,
+          reservedPrefixes
+        );
+
+        safeVariants.push({
+          option1Value: v.option1Value || null,
+          option2Value: v.option2Value || null,
+          colorHex: v.colorHex || null,
+          variantImage: v.variantImage || null,
+          sku,
+          barcode,
+          barcodePrefix,
+          nextSerial: 1,
+          costPrice: v.costPrice ?? null,
+          regularPrice: v.regularPrice ?? null,
+          salePrice: v.salePrice ?? null,
+          stock: v.stock,
+          lowStockThreshold: v.lowStockThreshold,
+          batchCode: v.batchCode || productData.batchCode || null,
+          isActive: v.isActive,
+        });
       }
-      usedBarcodes.add(barcode.toUpperCase());
 
-      return {
-        option1Value: v.option1Value || null,
-        option2Value: v.option2Value || null,
-        colorHex: v.colorHex || null,
-        variantImage: v.variantImage || null,
-        sku,
-        barcode,
-        costPrice: v.costPrice ?? null,
-        regularPrice: v.regularPrice ?? null,
-        salePrice: v.salePrice ?? null,
-        stock: v.stock,
-        lowStockThreshold: v.lowStockThreshold,
-        batchCode: v.batchCode || productData.batchCode || null,
-        isActive: v.isActive,
-      };
-    });
+      const product = await tx.product.create({
+        data: {
+          ...productData,
+          slug: uniqueSlug,
+          description: productData.description || null,
+          brand: productData.brand || null,
+          collectionId: productData.collectionId || null,
+          batchCode: productData.batchCode || null,
+          salePrice: productData.salePrice ?? null,
+          option1Name: productData.option1Name || null,
+          option2Name: productData.option2Name || null,
+          variants: { create: safeVariants },
+        },
+        include: { variants: true },
+      });
 
-    const created = await prisma.product.create({
-      data: {
-        ...productData,
-        slug: uniqueSlug,
-        description: productData.description || null,
-        brand: productData.brand || null,
-        collectionId: productData.collectionId || null,
-        batchCode: productData.batchCode || null,
-        salePrice: productData.salePrice ?? null,
-        option1Name: productData.option1Name || null,
-        option2Name: productData.option2Name || null,
-        variants: { create: safeVariants },
-      },
-      include: { variants: true },
+      // 3. Mint N unique sequential ProductUnit rows for every variant's initial stock
+      for (const variant of product.variants) {
+        if (variant.stock > 0) {
+          await mintUnitsForVariant(tx, variant.id, variant.stock, reservedPrefixes);
+        }
+      }
+
+      return tx.product.findUniqueOrThrow({
+        where: { id: product.id },
+        include: {
+          variants: {
+            include: {
+              units: {
+                where: { status: "AVAILABLE" },
+                orderBy: { serialNumber: "asc" },
+              },
+            },
+          },
+        },
+      });
     });
 
     revalidateStorefront([created.slug]);

@@ -26,6 +26,7 @@ export interface AdminOption {
 }
 
 export interface VariantRow {
+  id?: string;
   option1Value: string;
   option2Value: string;
   colorHex: string;
@@ -469,6 +470,7 @@ export function ProductForm({
       isFeatured,
       isActive,
       variants: variants.map((v) => ({
+        id: v.id,
         option1Value: v.option1Value || null,
         option2Value: v.option2Value || null,
         colorHex: v.colorHex || null,

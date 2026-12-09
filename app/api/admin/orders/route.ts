@@ -13,6 +13,22 @@ export async function GET(request: Request) {
   const channel = searchParams.get("channel")?.trim();
   const status = searchParams.get("status")?.trim();
 
+  // If staff scan a returned product's unique serial barcode, find the exact order where that unit was sold
+  let unitOrderIds: string[] = [];
+  if (q) {
+    const matchedUnits = await prisma.productUnit.findMany({
+      where: {
+        barcode: { contains: q, mode: "insensitive" },
+        orderId: { not: null },
+      },
+      select: { orderId: true },
+      take: 25,
+    });
+    unitOrderIds = matchedUnits
+      .map((u) => u.orderId)
+      .filter((id): id is string => Boolean(id));
+  }
+
   const [orders, settings] = await Promise.all([
     prisma.order.findMany({
       where: {
@@ -22,6 +38,9 @@ export async function GET(request: Request) {
                 { invoiceNo: { contains: q, mode: "insensitive" } },
                 { customerPhone: { contains: q, mode: "insensitive" } },
                 { customerName: { contains: q, mode: "insensitive" } },
+                ...(unitOrderIds.length > 0
+                  ? [{ id: { in: unitOrderIds } }]
+                  : []),
               ],
             }
           : {}),

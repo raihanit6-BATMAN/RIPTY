@@ -49,6 +49,7 @@ export async function POST(
     }
 
     const { returns, replacements, note } = parsed.data;
+    const now = new Date();
 
     const result = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
@@ -62,7 +63,7 @@ export async function POST(
       const itemMap = new Map(order.items.map((i) => [i.id, i]));
       let returnValue = 0;
 
-      // 1. Validate & restore returned items
+      // 1. Validate & restore returned items + flip sold ProductUnits back to AVAILABLE
       for (const ret of returns) {
         const orderItem = itemMap.get(ret.orderItemId);
         if (!orderItem) {
@@ -82,6 +83,33 @@ export async function POST(
           data: { returnedQty: { increment: ret.quantity } },
         });
 
+        // Restore up to ret.quantity SOLD ProductUnits linked to this order item/order back to AVAILABLE
+        const soldUnits = await tx.productUnit.findMany({
+          where: {
+            variantId: orderItem.variantId,
+            status: "SOLD",
+            OR: [{ orderItemId: orderItem.id }, { orderId: order.id }],
+          },
+          orderBy: { serialNumber: "desc" },
+          take: ret.quantity,
+          select: { id: true, barcode: true },
+        });
+
+        if (soldUnits.length > 0) {
+          await tx.productUnit.updateMany({
+            where: {
+              id: { in: soldUnits.map((u) => u.id) },
+              status: "SOLD",
+            },
+            data: {
+              status: "AVAILABLE",
+              orderId: null,
+              orderItemId: null,
+              soldAt: null,
+            },
+          });
+        }
+
         await tx.productVariant.update({
           where: { id: orderItem.variantId },
           data: { stock: { increment: ret.quantity } },
@@ -93,13 +121,17 @@ export async function POST(
             change: ret.quantity,
             reason: "RETURN",
             referenceId: order.invoiceNo,
-            note: note || `Return on ${order.invoiceNo}`,
+            note:
+              note ||
+              (soldUnits.length > 0
+                ? `Return on ${order.invoiceNo} (${soldUnits.map((u) => u.barcode).join(", ")})`
+                : `Return on ${order.invoiceNo}`),
             adminUserId: session.sub,
           },
         });
       }
 
-      // 2. Validate & deduct replacement items (if exchange)
+      // 2. Validate & deduct replacement items (if exchange) + claim replacement ProductUnits as SOLD
       let replacementValue = 0;
       if (replacements.length > 0) {
         const repVariants = await tx.productVariant.findMany({
@@ -117,6 +149,29 @@ export async function POST(
             );
           }
 
+          // Claim oldest AVAILABLE serialized units for replacement
+          const availableUnits = await tx.productUnit.findMany({
+            where: { variantId: v.id, status: "AVAILABLE" },
+            orderBy: [{ serialNumber: "asc" }, { createdAt: "asc" }],
+            take: rep.quantity,
+            select: { id: true, barcode: true },
+          });
+
+          if (availableUnits.length > 0) {
+            const claimRes = await tx.productUnit.updateMany({
+              where: {
+                id: { in: availableUnits.map((u) => u.id) },
+                status: "AVAILABLE",
+              },
+              data: { status: "SOLD", soldAt: now },
+            });
+            if (claimRes.count !== availableUnits.length) {
+              throw new Error(
+                `Concurrent stock update on replacement ${v.product.name}`
+              );
+            }
+          }
+
           const unitCost = v.costPrice ?? v.product.costPrice;
           const unitPrice =
             v.salePrice ??
@@ -125,12 +180,18 @@ export async function POST(
             v.product.regularPrice;
           replacementValue += unitPrice * rep.quantity;
 
-          await tx.productVariant.update({
-            where: { id: v.id },
+          const stockDec = await tx.productVariant.updateMany({
+            where: { id: v.id, stock: { gte: rep.quantity } },
             data: { stock: { decrement: rep.quantity } },
           });
+          if (stockDec.count !== 1) {
+            throw new Error(
+              `Insufficient concurrent stock for replacement ${v.product.name}`
+            );
+          }
 
-          await tx.orderItem.create({
+          const unitBarcodes = availableUnits.map((u) => u.barcode);
+          const createdRepItem = await tx.orderItem.create({
             data: {
               orderId: order.id,
               variantId: v.id,
@@ -138,7 +199,8 @@ export async function POST(
               variantLabel:
                 [v.option1Value, v.option2Value].filter(Boolean).join(" / ") ||
                 "Default",
-              barcode: v.barcode,
+              barcode: unitBarcodes[0] ?? v.barcode,
+              unitBarcodes,
               quantity: rep.quantity,
               unitCost,
               unitPrice,
@@ -146,13 +208,24 @@ export async function POST(
             },
           });
 
+          if (availableUnits.length > 0) {
+            await tx.productUnit.updateMany({
+              where: { id: { in: availableUnits.map((u) => u.id) } },
+              data: { orderId: order.id, orderItemId: createdRepItem.id },
+            });
+          }
+
           await tx.inventoryLog.create({
             data: {
               variantId: v.id,
               change: -rep.quantity,
               reason: "EXCHANGE",
               referenceId: order.invoiceNo,
-              note: note || `Exchange on ${order.invoiceNo}`,
+              note:
+                note ||
+                (unitBarcodes.length > 0
+                  ? `Exchange on ${order.invoiceNo} (${unitBarcodes.join(", ")})`
+                  : `Exchange on ${order.invoiceNo}`),
               adminUserId: session.sub,
             },
           });
@@ -176,7 +249,7 @@ export async function POST(
         include: { items: true },
       });
 
-      const netDifference = replacementValue - returnValue; // > 0 extra payable, < 0 refund
+      const netDifference = replacementValue - returnValue;
 
       return {
         order: updatedOrder,

@@ -62,12 +62,6 @@ function getPageMeta(pathname: string): { title: string; subtitle: string } {
       subtitle: "Scan barcodes hands-free or tap items to bill",
     };
   }
-  if (pathname.startsWith("/admin/pos/remote")) {
-    return {
-      title: "Wireless Phone Scanner",
-      subtitle: "Sync phone camera scans directly to the PC counter",
-    };
-  }
   if (pathname.startsWith("/admin/orders")) {
     return {
       title: "Orders & Returns",

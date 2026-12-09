@@ -66,6 +66,7 @@ export default async function AdminEditProductPage({
           isFeatured: product.isFeatured,
           isActive: product.isActive,
           variants: product.variants.map((v) => ({
+            id: v.id,
             option1Value: v.option1Value ?? "",
             option2Value: v.option2Value ?? "",
             colorHex: v.colorHex ?? "",

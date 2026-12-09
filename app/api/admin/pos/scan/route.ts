@@ -14,6 +14,16 @@ function resolveVariantImage(
   return null;
 }
 
+const variantProductSelect = {
+  id: true,
+  name: true,
+  categoryId: true,
+  category: { select: { name: true } },
+  regularPrice: true,
+  salePrice: true,
+  images: true,
+} as const;
+
 function formatVariantDto(v: {
   id: string;
   productId: string;
@@ -54,6 +64,51 @@ function formatVariantDto(v: {
   };
 }
 
+async function buildVariantScanPayload(
+  variant: Parameters<typeof formatVariantDto>[0],
+  scannedUnit: { id: string; barcode: string; serialNumber: number } | null
+) {
+  const [siblingsRaw, relatedRaw] = await Promise.all([
+    prisma.productVariant.findMany({
+      where: { productId: variant.productId, isActive: true },
+      include: { product: { select: variantProductSelect } },
+      orderBy: { option2Value: "asc" },
+    }),
+    prisma.productVariant.findMany({
+      where: {
+        isActive: true,
+        stock: { gt: 0 },
+        productId: { not: variant.productId },
+        product: { isActive: true },
+      },
+      include: { product: { select: variantProductSelect } },
+      orderBy: { stock: "desc" },
+      take: 18,
+    }),
+  ]);
+
+  const seenProducts = new Set<string>();
+  const sortedRelated = [...relatedRaw].sort((a, b) => {
+    const aSame = a.product.categoryId === variant.product.categoryId ? 1 : 0;
+    const bSame = b.product.categoryId === variant.product.categoryId ? 1 : 0;
+    return bSame - aSame;
+  });
+  const related: ReturnType<typeof formatVariantDto>[] = [];
+  for (const r of sortedRelated) {
+    if (seenProducts.has(r.productId)) continue;
+    seenProducts.add(r.productId);
+    related.push(formatVariantDto(r));
+    if (related.length >= 6) break;
+  }
+
+  return {
+    scannedUnit,
+    variant: formatVariantDto(variant),
+    siblings: siblingsRaw.map(formatVariantDto),
+    related,
+  };
+}
+
 export async function GET(request: Request) {
   const session = await getAdminSession();
   if (!session) {
@@ -70,19 +125,7 @@ export async function GET(request: Request) {
     const [variants, categories, settings] = await Promise.all([
       prisma.productVariant.findMany({
         where: { isActive: true, product: { isActive: true } },
-        include: {
-          product: {
-            select: {
-              id: true,
-              name: true,
-              categoryId: true,
-              category: { select: { name: true } },
-              regularPrice: true,
-              salePrice: true,
-              images: true,
-            },
-          },
-        },
+        include: { product: { select: variantProductSelect } },
         orderBy: [{ stock: "desc" }, { product: { name: "asc" } }],
         take: 120,
       }),
@@ -102,8 +145,65 @@ export async function GET(request: Request) {
     });
   }
 
-  // Exact scan lookup + sibling variants + related upsell items
+  // Exact scan lookup: check serialized ProductUnit FIRST, then fallback to variant barcode/SKU
   if (code) {
+    const unit = await prisma.productUnit.findFirst({
+      where: { barcode: { equals: code, mode: "insensitive" } },
+      include: {
+        variant: {
+          include: { product: { select: variantProductSelect } },
+        },
+      },
+    });
+
+    if (unit) {
+      if (unit.status === "SOLD") {
+        let invoiceLabel = "";
+        if (unit.orderId) {
+          const order = await prisma.order.findUnique({
+            where: { id: unit.orderId },
+            select: { invoiceNo: true },
+          });
+          if (order?.invoiceNo) {
+            invoiceLabel = ` — Invoice #${order.invoiceNo}`;
+          }
+        }
+        return NextResponse.json(
+          {
+            error: `Already Sold${invoiceLabel}`,
+            status: "SOLD",
+            barcode: unit.barcode,
+          },
+          { status: 409 }
+        );
+      }
+
+      if (unit.status === "REMOVED") {
+        return NextResponse.json(
+          {
+            error: `This barcode unit (${unit.barcode}) is inactive/removed`,
+            status: "REMOVED",
+          },
+          { status: 409 }
+        );
+      }
+
+      if (!unit.variant.isActive) {
+        return NextResponse.json(
+          { error: `Variant for serial ${unit.barcode} is inactive` },
+          { status: 409 }
+        );
+      }
+
+      const payload = await buildVariantScanPayload(unit.variant, {
+        id: unit.id,
+        barcode: unit.barcode,
+        serialNumber: unit.serialNumber,
+      });
+      return NextResponse.json(payload);
+    }
+
+    // Fallback: manual catalog card click or legacy variant barcode/SKU
     const variant = await prisma.productVariant.findFirst({
       where: {
         isActive: true,
@@ -113,19 +213,7 @@ export async function GET(request: Request) {
           { id: code },
         ],
       },
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            categoryId: true,
-            category: { select: { name: true } },
-            regularPrice: true,
-            salePrice: true,
-            images: true,
-          },
-        },
-      },
+      include: { product: { select: variantProductSelect } },
     });
 
     if (!variant) {
@@ -135,69 +223,8 @@ export async function GET(request: Request) {
       );
     }
 
-    const [siblingsRaw, relatedRaw] = await Promise.all([
-      prisma.productVariant.findMany({
-        where: { productId: variant.productId, isActive: true },
-        include: {
-          product: {
-            select: {
-              id: true,
-              name: true,
-              categoryId: true,
-              category: { select: { name: true } },
-              regularPrice: true,
-              salePrice: true,
-              images: true,
-            },
-          },
-        },
-        orderBy: { option2Value: "asc" },
-      }),
-      prisma.productVariant.findMany({
-        where: {
-          isActive: true,
-          stock: { gt: 0 },
-          productId: { not: variant.productId },
-          product: { isActive: true },
-        },
-        include: {
-          product: {
-            select: {
-              id: true,
-              name: true,
-              categoryId: true,
-              category: { select: { name: true } },
-              regularPrice: true,
-              salePrice: true,
-              images: true,
-            },
-          },
-        },
-        orderBy: { stock: "desc" },
-        take: 18,
-      }),
-    ]);
-
-    // Deduplicate related to 1 variant per product (preferring same category)
-    const seenProducts = new Set<string>();
-    const sortedRelated = [...relatedRaw].sort((a, b) => {
-      const aSame = a.product.categoryId === variant.product.categoryId ? 1 : 0;
-      const bSame = b.product.categoryId === variant.product.categoryId ? 1 : 0;
-      return bSame - aSame;
-    });
-    const related: ReturnType<typeof formatVariantDto>[] = [];
-    for (const r of sortedRelated) {
-      if (seenProducts.has(r.productId)) continue;
-      seenProducts.add(r.productId);
-      related.push(formatVariantDto(r));
-      if (related.length >= 6) break;
-    }
-
-    return NextResponse.json({
-      variant: formatVariantDto(variant),
-      siblings: siblingsRaw.map(formatVariantDto),
-      related,
-    });
+    const payload = await buildVariantScanPayload(variant, null);
+    return NextResponse.json(payload);
   }
 
   // Live manual search
@@ -207,23 +234,13 @@ export async function GET(request: Request) {
         isActive: true,
         OR: [
           { barcode: { contains: q, mode: "insensitive" } },
+          { barcodePrefix: { contains: q, mode: "insensitive" } },
           { sku: { contains: q, mode: "insensitive" } },
           { product: { name: { contains: q, mode: "insensitive" } } },
+          { units: { some: { barcode: { contains: q, mode: "insensitive" } } } },
         ],
       },
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            categoryId: true,
-            category: { select: { name: true } },
-            regularPrice: true,
-            salePrice: true,
-            images: true,
-          },
-        },
-      },
+      include: { product: { select: variantProductSelect } },
       take: 15,
       orderBy: { stock: "desc" },
     });

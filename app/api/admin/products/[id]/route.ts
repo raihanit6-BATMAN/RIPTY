@@ -3,6 +3,11 @@ import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { productInputSchema } from "@/src/lib/adminValidators";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
+import {
+  generateUniqueBarcodePrefix,
+  mintUnitsForVariant,
+  removeAvailableUnits,
+} from "@/src/lib/serialBarcodes";
 
 export async function GET(
   _request: Request,
@@ -60,8 +65,24 @@ export async function PATCH(
     const { variants, ...productData } = parsed.data;
 
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.productVariant.deleteMany({ where: { productId: id } });
-      return tx.product.update({
+      const existingVariants = await tx.productVariant.findMany({
+        where: { productId: id },
+        include: {
+          _count: { select: { orderItems: true } },
+        },
+      });
+      const byId = new Map(existingVariants.map((ev) => [ev.id, ev]));
+      const bySku = new Map(
+        existingVariants.map((ev) => [ev.sku.toUpperCase(), ev])
+      );
+      const reservedPrefixes = new Set(
+        existingVariants
+          .map((v) => v.barcodePrefix)
+          .filter((p): p is string => Boolean(p))
+      );
+
+      // Update core product details first
+      await tx.product.update({
         where: { id },
         data: {
           ...productData,
@@ -72,8 +93,23 @@ export async function PATCH(
           salePrice: productData.salePrice ?? null,
           option1Name: productData.option1Name || null,
           option2Name: productData.option2Name || null,
-          variants: {
-            create: variants.map((v) => ({
+        },
+      });
+
+      const keptVariantIds = new Set<string>();
+
+      // In-place diff/upsert variants to preserve barcodePrefix, nextSerial, ProductUnits & OrderItem links
+      for (const v of variants) {
+        const match =
+          (v.id ? byId.get(v.id) : undefined) ?? bySku.get(v.sku.toUpperCase());
+
+        if (match) {
+          keptVariantIds.add(match.id);
+          const stockDelta = v.stock - match.stock;
+
+          await tx.productVariant.update({
+            where: { id: match.id },
+            data: {
               option1Value: v.option1Value || null,
               option2Value: v.option2Value || null,
               colorHex: v.colorHex || null,
@@ -87,9 +123,67 @@ export async function PATCH(
               lowStockThreshold: v.lowStockThreshold,
               batchCode: v.batchCode || productData.batchCode || null,
               isActive: v.isActive,
-            })),
-          },
-        },
+            },
+          });
+
+          if (stockDelta > 0) {
+            await mintUnitsForVariant(tx, match.id, stockDelta, reservedPrefixes);
+          } else if (stockDelta < 0) {
+            await removeAvailableUnits(tx, match.id, Math.abs(stockDelta));
+          }
+        } else {
+          const barcodePrefix = await generateUniqueBarcodePrefix(
+            tx,
+            reservedPrefixes
+          );
+          const createdVar = await tx.productVariant.create({
+            data: {
+              productId: id,
+              option1Value: v.option1Value || null,
+              option2Value: v.option2Value || null,
+              colorHex: v.colorHex || null,
+              variantImage: v.variantImage || null,
+              sku: v.sku,
+              barcode: v.barcode,
+              barcodePrefix,
+              nextSerial: 1,
+              costPrice: v.costPrice ?? null,
+              regularPrice: v.regularPrice ?? null,
+              salePrice: v.salePrice ?? null,
+              stock: v.stock,
+              lowStockThreshold: v.lowStockThreshold,
+              batchCode: v.batchCode || productData.batchCode || null,
+              isActive: v.isActive,
+            },
+          });
+          keptVariantIds.add(createdVar.id);
+          if (createdVar.stock > 0) {
+            await mintUnitsForVariant(
+              tx,
+              createdVar.id,
+              createdVar.stock,
+              reservedPrefixes
+            );
+          }
+        }
+      }
+
+      // Handle removed variants safely without breaking existing order history
+      for (const ev of existingVariants) {
+        if (keptVariantIds.has(ev.id)) continue;
+        if (ev._count.orderItems === 0) {
+          await tx.productVariant.delete({ where: { id: ev.id } });
+        } else {
+          await removeAvailableUnits(tx, ev.id, Math.max(ev.stock, 10000));
+          await tx.productVariant.update({
+            where: { id: ev.id },
+            data: { isActive: false, stock: 0 },
+          });
+        }
+      }
+
+      return tx.product.findUniqueOrThrow({
+        where: { id },
         include: { variants: true },
       });
     });
