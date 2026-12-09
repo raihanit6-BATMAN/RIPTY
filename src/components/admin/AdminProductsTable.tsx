@@ -25,8 +25,8 @@ type StatusTab = "all" | "active" | "draft" | "low" | "out";
 
 const TABS: readonly { id: StatusTab; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "active", label: "Active" },
-  { id: "draft", label: "Draft" },
+  { id: "active", label: "Live" },
+  { id: "draft", label: "Hidden" },
   { id: "low", label: "Low Stock" },
   { id: "out", label: "Out of Stock" },
 ];
@@ -173,7 +173,7 @@ export function AdminProductsTable({
               }}
               className="h-9 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-medium text-[#111111]"
             >
-              <option value="">All Genders</option>
+              <option value="">All (Men / Women / Unisex)</option>
               <option value="MEN">Men</option>
               <option value="WOMEN">Women</option>
               <option value="UNISEX">Unisex</option>
@@ -248,7 +248,7 @@ export function AdminProductsTable({
                             : "bg-neutral-200 text-neutral-600 hover:bg-neutral-300"
                         }`}
                       >
-                        {p.isActive ? "Active" : "Draft"}
+                        {p.isActive ? "Live" : "Hidden"}
                       </button>
                     </td>
 

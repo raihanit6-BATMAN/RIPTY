@@ -102,7 +102,7 @@ export default function AdminCategoriesPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
         <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
-          Taxonomy
+          Product Groups
         </span>
         <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
           Categories
@@ -238,7 +238,7 @@ export default function AdminCategoriesPage() {
                         : "bg-[#F6F7F9] text-[#6B7280]"
                     }`}
                   >
-                    {c.isActive ? "Active" : "Hidden"}
+                    {c.isActive ? "Live" : "Hidden"}
                   </button>
                 </td>
                 <td className="px-4 py-3 text-right">

@@ -33,16 +33,7 @@ export default async function AdminEditProductPage({
     : [];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div>
-        <p className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E11D2E] uppercase">
-          CATALOG
-        </p>
-        <h1 className="mt-1 font-display text-4xl leading-none font-black uppercase">
-          EDIT PRODUCT
-        </h1>
-      </div>
-
+    <div className="mx-auto max-w-6xl">
       <ProductForm
         categories={categories}
         collections={collections}

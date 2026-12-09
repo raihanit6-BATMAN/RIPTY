@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderTree,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -22,6 +23,7 @@ import {
   Store,
   X,
 } from "lucide-react";
+import { PosQuickGuideModal } from "@/src/components/admin/PosQuickGuideModal";
 
 const NAV_GROUPS = [
   {
@@ -134,16 +136,28 @@ function getPageMeta(pathname: string): { title: string; subtitle: string } {
 export function AdminShell({
   userName,
   userRole,
+  initialHasSeenPosGuide = true,
   children,
 }: {
   userName: string;
   userRole: string;
+  initialHasSeenPosGuide?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(!initialHasSeenPosGuide);
+  const [guidePersisted, setGuidePersisted] = useState(initialHasSeenPosGuide);
+
+  const handleDismissGuide = () => {
+    setGuideOpen(false);
+    if (!guidePersisted) {
+      setGuidePersisted(true);
+      void fetch("/api/admin/auth/onboarding", { method: "PATCH" });
+    }
+  };
 
   const isPosPage = pathname === "/admin/pos";
   const pageMeta = getPageMeta(pathname);
@@ -184,6 +198,14 @@ export function AdminShell({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            aria-label="Open Quick Guide"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-neutral-300 hover:text-white"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
           {!isPosPage && (
             <Link
               href="/admin/pos"
@@ -453,6 +475,16 @@ export function AdminShell({
               </Link>
             )}
 
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              title="Open Quick POS Guide"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#ECEEF2] bg-[#F6F7F9] px-3.5 font-sans text-xs font-semibold text-[#111111] transition-colors hover:border-[#E11D2E] hover:text-[#E11D2E]"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#E11D2E]" />
+              <span>Guide</span>
+            </button>
+
             <Link
               href="/admin/settings"
               title="Settings"
@@ -488,6 +520,8 @@ export function AdminShell({
           {children}
         </main>
       </div>
+
+      <PosQuickGuideModal open={guideOpen} onDismiss={handleDismissGuide} />
     </div>
   );
 }

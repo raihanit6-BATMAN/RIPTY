@@ -63,14 +63,15 @@ enum InventoryReason {
 }
 
 model AdminUser {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  passwordHash  String
-  name          String
-  role          AdminRole      @default(STAFF)
-  createdAt     DateTime       @default(now())
-  inventoryLogs InventoryLog[]
-  orders        Order[]
+  id              String         @id @default(cuid())
+  email           String         @unique
+  passwordHash    String
+  name            String
+  role            AdminRole      @default(STAFF)
+  hasSeenPosGuide Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  inventoryLogs   InventoryLog[]
+  orders          Order[]
 }
 
 model Category {

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { AdminShell } from "@/src/components/admin/AdminSidebar";
 
@@ -9,8 +10,25 @@ async function AdminAuthShell({ children }: { children: React.ReactNode }) {
     redirect("/admin/login");
   }
 
+  let hasSeenPosGuide = true;
+  try {
+    const user = await prisma.adminUser.findUnique({
+      where: { id: session.sub },
+      select: { hasSeenPosGuide: true },
+    });
+    if (user) {
+      hasSeenPosGuide = user.hasSeenPosGuide;
+    }
+  } catch {
+    // Default true if DB temporarily unreachable
+  }
+
   return (
-    <AdminShell userName={session.name} userRole={session.role}>
+    <AdminShell
+      userName={session.name}
+      userRole={session.role}
+      initialHasSeenPosGuide={hasSeenPosGuide}
+    >
       {children}
     </AdminShell>
   );

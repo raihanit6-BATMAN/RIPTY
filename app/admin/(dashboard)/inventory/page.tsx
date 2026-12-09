@@ -75,10 +75,10 @@ export default function AdminInventoryPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
         <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
-          Stock Ledger
+          Stock Manager
         </span>
         <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
-          Inventory &amp; Stock Adjustments
+          Add or Update Stock
         </h2>
       </div>
 
@@ -118,10 +118,10 @@ export default function AdminInventoryPage() {
           <thead>
             <tr className="border-b border-[#ECEEF2] bg-[#F6F7F9] font-sans text-[11px] font-semibold text-[#6B7280]">
               <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">SKU / Barcode</th>
-              <th className="px-4 py-3">Variant</th>
+              <th className="px-4 py-3">Product Code</th>
+              <th className="px-4 py-3">Color / Size</th>
               <th className="px-4 py-3">Stock</th>
-              <th className="px-4 py-3 text-right">Quick Adjust</th>
+              <th className="px-4 py-3 text-right">Quick Add / Remove</th>
             </tr>
           </thead>
           <tbody>

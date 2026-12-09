@@ -336,17 +336,17 @@ export default function AdminBarcodesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
           <span className="inline-block rounded-full bg-[#FFF1F2] px-3 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#E11D2E] uppercase">
-            Per-Unit Unique Serialized Code-128C
+            Unique Piece Barcodes
           </span>
           <h2 className="mt-1 font-sans text-xl font-bold text-[#111111]">
             Barcode Sticker Printer
           </h2>
           <p className="mt-0.5 font-sans text-xs text-[#6B7280]">
-            {summary.totalAvailableUnits} available units ·{" "}
+            {summary.totalAvailableUnits} pieces in stock ·{" "}
             <strong className="text-[#111111]">
-              {summary.totalUnprintedUnits} unprinted
+              {summary.totalUnprintedUnits} not printed yet
             </strong>{" "}
-            — every sticker prints a globally unique serial number.
+            — every single piece gets its own unique barcode.
           </p>
         </div>
 
@@ -384,13 +384,13 @@ export default function AdminBarcodesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E11D2E]/30 bg-[#FFF1F2] p-4 print:hidden">
           <div className="space-y-0.5">
             <p className="font-sans text-xs font-bold text-[#111111]">
-              {summary.unitsNeedingBackfill} existing in-stock piece(s) across{" "}
-              {summary.variantsNeedingBackfill} variant(s) need unique serial
-              barcodes
+              {summary.unitsNeedingBackfill} old stock piece(s) across{" "}
+              {summary.variantsNeedingBackfill} product size(s) don&apos;t have
+              barcodes yet
             </p>
             <p className="font-sans text-[11px] text-[#6B7280]">
-              Run 1-click serial backfill so every physical unit has its own
-              sequential Code-128C barcode before printing or scanning.
+              Click once to create a unique barcode for every existing piece in
+              stock so you can print and scan them.
             </p>
           </div>
           <button
@@ -402,8 +402,8 @@ export default function AdminBarcodesPage() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>
               {backfilling
-                ? "Generating Serials..."
-                : "Generate Unique Serials Now"}
+                ? "Creating Barcodes..."
+                : "Create Missing Barcodes"}
             </span>
           </button>
         </div>
@@ -456,7 +456,7 @@ export default function AdminBarcodesPage() {
 
         <div>
           <p className="mb-1.5 font-sans text-xs font-semibold text-[#6B7280]">
-            Duplicate Guard Filter
+            Which Stickers to Show
           </p>
           <div className="grid h-10 grid-cols-2 rounded-full bg-[#F6F7F9] p-1">
             <button
@@ -471,7 +471,7 @@ export default function AdminBarcodesPage() {
                   : "text-[#6B7280]"
               }`}
             >
-              Unprinted Only
+              Not Printed Yet
             </button>
             <button
               type="button"
@@ -482,7 +482,7 @@ export default function AdminBarcodesPage() {
                   : "text-[#6B7280]"
               }`}
             >
-              All Available
+              All In Stock
             </button>
           </div>
         </div>

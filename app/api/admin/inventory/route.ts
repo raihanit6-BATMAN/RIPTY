@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       });
 
       return { variant: updatedVariant, log, mintedBarcodes };
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     revalidateStorefront();
     return NextResponse.json(result, { status: 201 });

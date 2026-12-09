@@ -13,8 +13,71 @@ export function formatSerialBarcode(prefix: string, serialNumber: number): strin
 }
 
 /**
- * Generates a globally unique 6-digit numeric prefix starting with current 2-digit year
- * (e.g. "260142"). Checks both ProductVariant.barcodePrefix and existing prefixes in memory.
+ * Pure in-memory prefix allocator against a preloaded Set of existing prefixes.
+ * Eliminates N sequential DB round-trips inside transactions.
+ */
+export function allocateBarcodePrefixInMemory(reservedPrefixes: Set<string>): string {
+  const yy = String(new Date().getFullYear()).slice(-2);
+
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const suffix = String(Math.floor(1000 + Math.random() * 9000));
+    const candidate = `${yy}${suffix}`;
+    if (!reservedPrefixes.has(candidate)) {
+      reservedPrefixes.add(candidate);
+      return candidate;
+    }
+  }
+
+  // Fallback to 7-digit prefix if 6-digit pool is dense
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const suffix = String(Math.floor(10000 + Math.random() * 90000));
+    const candidate = `${yy}${suffix}`;
+    if (!reservedPrefixes.has(candidate)) {
+      reservedPrefixes.add(candidate);
+      return candidate;
+    }
+  }
+
+  throw new Error("Could not allocate a unique barcode prefix");
+}
+
+/**
+ * Builds sequential ProductUnit createMany rows purely in memory.
+ */
+export function buildSerialUnitRows(
+  variantId: string,
+  prefix: string,
+  startSerial: number,
+  count: number
+): {
+  variantId: string;
+  serialNumber: number;
+  barcode: string;
+  status: string;
+}[] {
+  const safeStart = Math.max(1, startSerial);
+  const rows: {
+    variantId: string;
+    serialNumber: number;
+    barcode: string;
+    status: string;
+  }[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const serialNumber = safeStart + i;
+    rows.push({
+      variantId,
+      serialNumber,
+      barcode: formatSerialBarcode(prefix, serialNumber),
+      status: "AVAILABLE",
+    });
+  }
+
+  return rows;
+}
+
+/**
+ * Generates a globally unique 6-digit numeric prefix checking DB when no full prefix set is preloaded.
  */
 export async function generateUniqueBarcodePrefix(
   tx: TxClient,
@@ -37,7 +100,6 @@ export async function generateUniqueBarcodePrefix(
     }
   }
 
-  // Fallback to 7-digit prefix if 6-digit space ever gets crowded
   for (let attempt = 0; attempt < 60; attempt++) {
     const suffix = String(Math.floor(10000 + Math.random() * 90000));
     const candidate = `${yy}${suffix}`;
@@ -70,22 +132,6 @@ export async function mintUnitsForVariant(
   prefix: string;
   createdBarcodes: string[];
 }> {
-  if (count <= 0) {
-    const current = await tx.productVariant.findUnique({
-      where: { id: variantId },
-      select: { barcodePrefix: true },
-    });
-    let prefix = current?.barcodePrefix ?? null;
-    if (!prefix) {
-      prefix = await generateUniqueBarcodePrefix(tx, reservedPrefixes);
-      await tx.productVariant.update({
-        where: { id: variantId },
-        data: { barcodePrefix: prefix },
-      });
-    }
-    return { prefix, createdBarcodes: [] };
-  }
-
   const variant = await tx.productVariant.findUnique({
     where: { id: variantId },
     select: { id: true, barcodePrefix: true, nextSerial: true },
@@ -96,26 +142,23 @@ export async function mintUnitsForVariant(
 
   let prefix = variant.barcodePrefix;
   if (!prefix) {
-    prefix = await generateUniqueBarcodePrefix(tx, reservedPrefixes);
+    prefix = reservedPrefixes
+      ? allocateBarcodePrefixInMemory(reservedPrefixes)
+      : await generateUniqueBarcodePrefix(tx);
+  }
+
+  if (count <= 0) {
+    if (!variant.barcodePrefix) {
+      await tx.productVariant.update({
+        where: { id: variantId },
+        data: { barcodePrefix: prefix },
+      });
+    }
+    return { prefix, createdBarcodes: [] };
   }
 
   const startSerial = Math.max(1, variant.nextSerial);
-  const rows: {
-    variantId: string;
-    serialNumber: number;
-    barcode: string;
-    status: string;
-  }[] = [];
-
-  for (let i = 0; i < count; i++) {
-    const serialNumber = startSerial + i;
-    rows.push({
-      variantId: variant.id,
-      serialNumber,
-      barcode: formatSerialBarcode(prefix, serialNumber),
-      status: "AVAILABLE",
-    });
-  }
+  const rows = buildSerialUnitRows(variant.id, prefix, startSerial, count);
 
   await tx.productVariant.update({
     where: { id: variant.id },
