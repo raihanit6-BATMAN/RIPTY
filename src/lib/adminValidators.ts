@@ -104,5 +104,7 @@ export const storeSettingsSchema = z.object({
   heroVideoUrl: z.string().trim().nullable().optional(),
   dhakaDeliveryFee: z.coerce.number().int().min(0),
   outsideDhakaFee: z.coerce.number().int().min(0),
+  bkashNumber: z.string().trim().nullable().optional(),
+  nagadNumber: z.string().trim().nullable().optional(),
   receiptFooter: z.string().trim().min(1),
 });

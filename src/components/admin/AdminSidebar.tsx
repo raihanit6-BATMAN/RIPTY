@@ -17,18 +17,33 @@ import {
   Store,
 } from "lucide-react";
 
-const NAV_LINKS = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/products", label: "Products", icon: Package },
-  { href: "/admin/categories", label: "Categories", icon: FolderTree },
-  { href: "/admin/collections", label: "Collections", icon: Sparkles },
-  { href: "/admin/inventory", label: "Inventory", icon: Boxes },
-  { href: "/admin/barcodes", label: "Barcodes", icon: Barcode },
-  { href: "/admin/pos", label: "POS", icon: ShoppingCart },
-  { href: "/admin/orders", label: "Orders", icon: Receipt },
-  { href: "/admin/reports", label: "Reports", icon: BarChart3 },
-  { href: "/admin/online-store", label: "Online Store", icon: Store },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+const NAV_GROUPS = [
+  {
+    title: "SELL",
+    items: [
+      { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+      { href: "/admin/pos", label: "POS Counter", icon: ShoppingCart },
+      { href: "/admin/orders", label: "Orders", icon: Receipt },
+    ],
+  },
+  {
+    title: "CATALOG",
+    items: [
+      { href: "/admin/products", label: "Products", icon: Package },
+      { href: "/admin/barcodes", label: "Barcodes", icon: Barcode },
+      { href: "/admin/inventory", label: "Inventory", icon: Boxes },
+      { href: "/admin/categories", label: "Categories", icon: FolderTree },
+      { href: "/admin/collections", label: "Collections", icon: Sparkles },
+    ],
+  },
+  {
+    title: "STORE & INSIGHTS",
+    items: [
+      { href: "/admin/online-store", label: "Online Store", icon: Store },
+      { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+      { href: "/admin/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ] as const;
 
 export function AdminSidebar({
@@ -49,7 +64,7 @@ export function AdminSidebar({
 
   return (
     <aside className="flex w-full shrink-0 flex-col justify-between border-b border-neutral-200 bg-[#0A0A0A] text-white md:w-60 md:border-r md:border-b-0">
-      <div>
+      <div className="overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <Link
             href="/admin"
@@ -63,29 +78,38 @@ export function AdminSidebar({
           </span>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col">
-          {NAV_LINKS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              "exact" in item && item.exact
-                ? pathname === item.href
-                : pathname.startsWith(item.href);
+        <nav className="flex gap-2 overflow-x-auto p-3 md:flex-col md:gap-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="flex items-center gap-1 md:block">
+              <p className="mb-1.5 hidden px-3 font-mono text-[9px] font-bold tracking-[0.18em] text-neutral-500 uppercase md:block">
+                {group.title}
+              </p>
+              <div className="flex gap-1 md:flex-col">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    "exact" in item && item.exact
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 font-sans text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-[#E11D2E] text-white"
-                    : "text-neutral-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 font-sans text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-[#E11D2E] text-white"
+                          : "text-neutral-300 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
       </div>
 

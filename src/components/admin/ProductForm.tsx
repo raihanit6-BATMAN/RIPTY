@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Barcode,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -115,6 +116,40 @@ function slugify(str: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+async function compressImageClientSide(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        const MAX_W = 1200;
+        const scale = img.width > MAX_W ? MAX_W / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas unavailable"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const webp = canvas.toDataURL("image/webp", 0.82);
+        if (webp.startsWith("data:image/webp")) {
+          resolve(webp);
+        } else {
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function generateNumericBarcode(seedIdx = 0) {
   const yy = String(new Date().getFullYear()).slice(-2);
   const ts = String(Date.now()).slice(-6);
@@ -154,7 +189,7 @@ export function ProductForm({
 
   const [name, setName] = useState(initial?.name ?? "");
   const [slug, setSlug] = useState(initial?.slug ?? "");
-  const [editingSlug, setEditingSlug] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [description, setDescription] = useState(initial?.description ?? "");
   const [brand, setBrand] = useState(initial?.brand ?? "DREEVV");
   const [gender, setGender] = useState<"MEN" | "WOMEN" | "UNISEX">(
@@ -266,18 +301,9 @@ export function ProductForm({
             setUploadError(data.error?.message || "Cloudinary upload failed");
           }
         } else {
-          const fd = new FormData();
-          fd.append("file", file);
-          const res = await fetch("/api/admin/upload", {
-            method: "POST",
-            body: fd,
-          });
-          const data = await res.json();
-          if (res.ok && data.url) {
-            setImages((prev) => [...prev, data.url]);
-          } else {
-            setUploadError(data.error || "Image upload failed");
-          }
+          // Vercel-safe serverless fallback: resize/compress client-side (max 1200px, WebP/JPEG 0.82)
+          const compressedUrl = await compressImageClientSide(file);
+          setImages((prev) => [...prev, compressedUrl]);
         }
       } catch {
         setUploadError("Network error while uploading image");
@@ -598,43 +624,9 @@ export function ProductForm({
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (!isEdit && !editingSlug) setSlug(slugify(e.target.value));
+                  if (!isEdit) setSlug(slugify(e.target.value));
                 }}
                 placeholder="e.g. Dreevv 480GSM Heavyweight Boxy Hoodie"
-                className="h-10 w-full rounded-md border border-neutral-300 px-3 text-sm focus:border-[#0A0A0A] focus:outline-none"
-              />
-            </label>
-
-            {/* Collapsible URL Slug Preview */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-neutral-50 px-3 py-2 font-mono text-[11px] text-neutral-500">
-              <span>/product/{slug || "product-slug"}</span>
-              <button
-                type="button"
-                onClick={() => setEditingSlug((prev) => !prev)}
-                className="font-bold text-[#0A0A0A] underline underline-offset-2"
-              >
-                {editingSlug ? "Done" : "Edit URL"}
-              </button>
-            </div>
-            {editingSlug && (
-              <input
-                type="text"
-                required
-                value={slug}
-                onChange={(e) => setSlug(slugify(e.target.value))}
-                className="h-9 w-full rounded-md border border-neutral-300 px-3 font-mono text-xs"
-              />
-            )}
-
-            <label className="block">
-              <span className="mb-1.5 block font-sans text-xs font-semibold text-[#0A0A0A]">
-                Brand
-              </span>
-              <input
-                type="text"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                placeholder="DREEVV / Nike / Adidas"
                 className="h-10 w-full rounded-md border border-neutral-300 px-3 text-sm focus:border-[#0A0A0A] focus:outline-none"
               />
             </label>
@@ -644,7 +636,7 @@ export function ProductForm({
                 Description
               </span>
               <textarea
-                rows={4}
+                rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Fabric weight, fit details, QC notes..."
@@ -784,70 +776,125 @@ export function ProductForm({
             )}
           </section>
 
-          {/* 3. Pricing & Profit Card */}
+          {/* 3. Selling Price (Essential) + Collapsible Optional / Advanced Details */}
           <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 shadow-2xs">
-            <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
-              Pricing &amp; Profit (BDT ৳)
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <label className="block">
-                <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
-                  Regular Price / MRP (৳)
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-sans text-sm font-bold text-[#0A0A0A]">
+                Selling Price / MRP (BDT ৳)
+              </h2>
+              {effectiveSell > 0 && numCost > 0 && (
+                <span
+                  className={`rounded-xs px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums ${
+                    profit >= 0
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-[#FFF5F6] text-[#C8102E]"
+                  }`}
+                >
+                  Profit: {formatPrice(profit)} ({marginPct}%)
                 </span>
-                <input
-                  type="number"
-                  min={1}
-                  required
-                  value={regularPrice}
-                  onChange={(e) => setRegularPrice(e.target.value)}
-                  className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-sm font-semibold"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
-                  Sale Price (৳, Optional)
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  value={salePrice}
-                  onChange={(e) => setSalePrice(e.target.value)}
-                  placeholder="Optional"
-                  className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-sm"
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
-                  Cost / Landed Cost (৳)
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  required
-                  value={costPrice}
-                  onChange={(e) => setCostPrice(e.target.value)}
-                  className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-sm"
-                />
-              </label>
+              )}
             </div>
 
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 font-mono text-xs ${
-                profit >= 0
-                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-800"
-                  : "border-[#E11D2E]/30 bg-[#FFF5F6] text-[#C8102E]"
-              }`}
-            >
-              <span>
-                Profit per unit:{" "}
-                <strong className="tabular-nums">{formatPrice(profit)}</strong>
+            <label className="block">
+              <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
+                Selling Price / MRP (৳) *
               </span>
-              <span>
-                Margin: <strong className="tabular-nums">{marginPct}%</strong>
-              </span>
+              <input
+                type="number"
+                min={1}
+                required
+                value={regularPrice}
+                onChange={(e) => setRegularPrice(e.target.value)}
+                placeholder="e.g. 2490"
+                className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-sm font-bold"
+              />
+            </label>
+
+            {/* Collapsible Optional / Advanced Details */}
+            <div className="border-t border-neutral-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((prev) => !prev)}
+                className="flex w-full items-center justify-between font-mono text-[11px] font-bold tracking-[0.1em] text-neutral-600 uppercase hover:text-[#0A0A0A]"
+              >
+                <span>
+                  Optional / Advanced Details (Sale Price, Cost, Slug, Brand,
+                  Batch)
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${
+                    showAdvanced ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {showAdvanced && (
+                <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
+                      Sale Price (৳, Optional)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={salePrice}
+                      onChange={(e) => setSalePrice(e.target.value)}
+                      placeholder="Leave empty if not on sale"
+                      className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
+                      Cost / Landed Cost (৳)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={costPrice}
+                      onChange={(e) => setCostPrice(e.target.value)}
+                      className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
+                      Brand
+                    </span>
+                    <input
+                      type="text"
+                      value={brand}
+                      onChange={(e) => setBrand(e.target.value)}
+                      className="h-10 w-full rounded-md border border-neutral-300 px-3 text-sm"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
+                      China Batch / Lot Code
+                    </span>
+                    <input
+                      type="text"
+                      value={batchCode}
+                      onChange={(e) => setBatchCode(e.target.value)}
+                      placeholder="e.g. CN-DEC-01"
+                      className="h-10 w-full rounded-md border border-neutral-300 px-3 font-mono text-xs uppercase"
+                    />
+                  </label>
+
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block font-sans text-xs font-medium text-neutral-600">
+                      URL Slug (/product/{slug || "auto-slug"})
+                    </span>
+                    <input
+                      type="text"
+                      value={slug}
+                      onChange={(e) => setSlug(slugify(e.target.value))}
+                      className="h-9 w-full rounded-md border border-neutral-300 px-3 font-mono text-xs"
+                    />
+                  </label>
+                </div>
+              )}
             </div>
           </section>
 
@@ -955,8 +1002,17 @@ export function ProductForm({
               </div>
             )}
 
-            {/* Editable Variant Matrix */}
+            {/* Editable Variant Matrix with Clear Column Headers */}
             <div className="space-y-2">
+              <div className="hidden grid-cols-12 gap-2 px-2.5 font-mono text-[10px] font-bold tracking-[0.1em] text-neutral-500 uppercase md:grid">
+                <span className="col-span-1">Photo</span>
+                <span className="col-span-2">{option1Name || "Color"}</span>
+                <span className="col-span-2">{option2Name || "Size"}</span>
+                <span className="col-span-1">Stock Qty</span>
+                <span className="col-span-2">Custom Price (Opt)</span>
+                <span className="col-span-3">Barcode (Auto)</span>
+                <span className="col-span-1 text-right">Del</span>
+              </div>
               {variants.map((v, idx) => (
                 <div
                   key={idx}

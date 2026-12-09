@@ -10,11 +10,13 @@ const posCheckoutSchema = z.object({
       z.object({
         variantId: z.string().min(1),
         quantity: z.coerce.number().int().min(1),
+        itemDiscount: z.coerce.number().int().min(0).default(0),
       })
     )
     .min(1, "Cart cannot be empty"),
   customerName: z.string().trim().optional(),
   customerPhone: z.string().trim().optional(),
+  paymentRef: z.string().trim().max(120).optional(),
   discountType: z.enum(["FLAT", "PERCENT"]).nullable().optional(),
   discountValue: z.coerce.number().int().min(0).default(0),
   vatPercent: z.coerce.number().min(0).max(50).default(0),
@@ -91,7 +93,9 @@ export async function POST(request: Request) {
         const unitCost = v.costPrice ?? v.product.costPrice;
         const effectiveRegular = v.regularPrice ?? v.product.regularPrice;
         const effectiveSale = v.salePrice ?? v.product.salePrice;
-        const unitPrice = effectiveSale ?? effectiveRegular;
+        const basePrice = effectiveSale ?? effectiveRegular;
+        const perUnitDiscount = Math.min(basePrice, reqItem.itemDiscount ?? 0);
+        const unitPrice = Math.max(0, basePrice - perUnitDiscount);
         const lineTotal = unitPrice * reqItem.quantity;
         subtotal += lineTotal;
 
@@ -165,7 +169,13 @@ export async function POST(request: Request) {
           paymentMethod: data.paymentMethod,
           paymentSplit:
             data.paymentMethod === "SPLIT" ? data.paymentSplit : undefined,
-          note: data.note || null,
+          note:
+            [
+              data.paymentRef ? `Ref: ${data.paymentRef}` : "",
+              data.note || "",
+            ]
+              .filter(Boolean)
+              .join(" | ") || null,
           adminUserId: session.sub,
           items: { create: preparedItems },
         },

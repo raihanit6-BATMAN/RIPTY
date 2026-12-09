@@ -10,7 +10,7 @@ async function AdminAuthShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#F7F7F7] text-[#0A0A0A] md:flex-row">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#F8F9FA] text-[#0A0A0A] md:flex-row">
       <AdminSidebar userName={session.name} userRole={session.role} />
       <main className="flex-1 overflow-y-auto p-5 md:p-8">{children}</main>
     </div>

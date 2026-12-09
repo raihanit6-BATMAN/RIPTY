@@ -17,6 +17,7 @@ export interface ReceiptOrderData {
   changeAmount: number;
   paymentMethod: string;
   paymentSplit?: Record<string, number> | null;
+  note?: string | null;
   adminUser?: { name: string } | null;
   items: {
     id: string;
@@ -192,6 +193,9 @@ export function ThermalReceiptModal({
                     {formatPrice(order.changeAmount)}
                   </span>
                 </div>
+              )}
+              {order.note && (
+                <p className="pt-1 text-[9px] text-neutral-700">{order.note}</p>
               )}
             </div>
 

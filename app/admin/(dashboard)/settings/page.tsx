@@ -10,6 +10,8 @@ export default function AdminSettingsPage() {
   const [heroVideoUrl, setHeroVideoUrl] = useState("");
   const [dhakaFee, setDhakaFee] = useState("80");
   const [outsideFee, setOutsideFee] = useState("150");
+  const [bkashNumber, setBkashNumber] = useState("");
+  const [nagadNumber, setNagadNumber] = useState("");
   const [receiptFooter, setReceiptFooter] = useState(
     "Thank you for shopping with DREEVV. Exchange within 7 days with receipt."
   );
@@ -31,6 +33,8 @@ export default function AdminSettingsPage() {
       setHeroVideoUrl(s.heroVideoUrl ?? "");
       setDhakaFee(String(s.dhakaDeliveryFee ?? 80));
       setOutsideFee(String(s.outsideDhakaFee ?? 150));
+      setBkashNumber(s.bkashNumber ?? "");
+      setNagadNumber(s.nagadNumber ?? "");
       setReceiptFooter(
         s.receiptFooter ??
           "Thank you for shopping with DREEVV. Exchange within 7 days with receipt."
@@ -55,6 +59,8 @@ export default function AdminSettingsPage() {
         heroVideoUrl,
         dhakaDeliveryFee: Number(dhakaFee) || 0,
         outsideDhakaFee: Number(outsideFee) || 0,
+        bkashNumber,
+        nagadNumber,
         receiptFooter,
       }),
     });
@@ -166,6 +172,34 @@ export default function AdminSettingsPage() {
               required
               value={outsideFee}
               onChange={(e) => setOutsideFee(e.target.value)}
+              className="h-10 w-full border border-neutral-300 px-3 font-mono text-sm"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+              Store bKash Merchant / Personal Number
+            </span>
+            <input
+              type="text"
+              value={bkashNumber}
+              onChange={(e) => setBkashNumber(e.target.value)}
+              placeholder="01XXXXXXXXX"
+              className="h-10 w-full border border-neutral-300 px-3 font-mono text-sm"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
+              Store Nagad Merchant / Personal Number
+            </span>
+            <input
+              type="text"
+              value={nagadNumber}
+              onChange={(e) => setNagadNumber(e.target.value)}
+              placeholder="01XXXXXXXXX"
               className="h-10 w-full border border-neutral-300 px-3 font-mono text-sm"
             />
           </label>

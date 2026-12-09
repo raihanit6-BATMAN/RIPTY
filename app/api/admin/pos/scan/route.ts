@@ -14,6 +14,46 @@ function resolveVariantImage(
   return null;
 }
 
+function formatVariantDto(v: {
+  id: string;
+  productId: string;
+  option1Value: string | null;
+  option2Value: string | null;
+  sku: string;
+  barcode: string;
+  stock: number;
+  regularPrice: number | null;
+  salePrice: number | null;
+  variantImage: string | null;
+  product: {
+    id: string;
+    name: string;
+    categoryId: string;
+    category?: { name: string };
+    regularPrice: number;
+    salePrice: number | null;
+    images: unknown;
+  };
+}) {
+  const effectiveRegular = v.regularPrice ?? v.product.regularPrice;
+  const effectiveSale = v.salePrice ?? v.product.salePrice;
+  return {
+    id: v.id,
+    productId: v.productId,
+    productName: v.product.name,
+    categoryName: v.product.category?.name ?? "",
+    variantLabel:
+      [v.option1Value, v.option2Value].filter(Boolean).join(" / ") || "Default",
+    sku: v.sku,
+    barcode: v.barcode,
+    stock: v.stock,
+    unitPrice: effectiveSale ?? effectiveRegular,
+    regularPrice: effectiveRegular,
+    salePrice: effectiveSale,
+    image: resolveVariantImage(v.variantImage, v.product.images),
+  };
+}
+
 export async function GET(request: Request) {
   const session = await getAdminSession();
   if (!session) {
@@ -23,7 +63,46 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code")?.trim();
   const q = searchParams.get("q")?.trim();
+  const catalog = searchParams.get("catalog");
 
+  // Full POS clickable catalog preload + merchant payment numbers
+  if (catalog === "1") {
+    const [variants, categories, settings] = await Promise.all([
+      prisma.productVariant.findMany({
+        where: { isActive: true, product: { isActive: true } },
+        include: {
+          product: {
+            select: {
+              id: true,
+              name: true,
+              categoryId: true,
+              category: { select: { name: true } },
+              regularPrice: true,
+              salePrice: true,
+              images: true,
+            },
+          },
+        },
+        orderBy: [{ stock: "desc" }, { product: { name: "asc" } }],
+        take: 120,
+      }),
+      prisma.category.findMany({
+        where: { isActive: true },
+        select: { id: true, name: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.storeSetting.findUnique({ where: { id: "default" } }),
+    ]);
+
+    return NextResponse.json({
+      variants: variants.map(formatVariantDto),
+      categories,
+      bkashNumber: settings?.bkashNumber ?? "",
+      nagadNumber: settings?.nagadNumber ?? "",
+    });
+  }
+
+  // Exact scan lookup + sibling variants + related upsell items
   if (code) {
     const variant = await prisma.productVariant.findFirst({
       where: {
@@ -31,6 +110,7 @@ export async function GET(request: Request) {
         OR: [
           { barcode: { equals: code, mode: "insensitive" } },
           { sku: { equals: code, mode: "insensitive" } },
+          { id: code },
         ],
       },
       include: {
@@ -38,7 +118,8 @@ export async function GET(request: Request) {
           select: {
             id: true,
             name: true,
-            costPrice: true,
+            categoryId: true,
+            category: { select: { name: true } },
             regularPrice: true,
             salePrice: true,
             images: true,
@@ -54,30 +135,72 @@ export async function GET(request: Request) {
       );
     }
 
-    const effectiveRegular = variant.regularPrice ?? variant.product.regularPrice;
-    const effectiveSale = variant.salePrice ?? variant.product.salePrice;
-    const unitPrice = effectiveSale ?? effectiveRegular;
+    const [siblingsRaw, relatedRaw] = await Promise.all([
+      prisma.productVariant.findMany({
+        where: { productId: variant.productId, isActive: true },
+        include: {
+          product: {
+            select: {
+              id: true,
+              name: true,
+              categoryId: true,
+              category: { select: { name: true } },
+              regularPrice: true,
+              salePrice: true,
+              images: true,
+            },
+          },
+        },
+        orderBy: { option2Value: "asc" },
+      }),
+      prisma.productVariant.findMany({
+        where: {
+          isActive: true,
+          stock: { gt: 0 },
+          productId: { not: variant.productId },
+          product: { isActive: true },
+        },
+        include: {
+          product: {
+            select: {
+              id: true,
+              name: true,
+              categoryId: true,
+              category: { select: { name: true } },
+              regularPrice: true,
+              salePrice: true,
+              images: true,
+            },
+          },
+        },
+        orderBy: { stock: "desc" },
+        take: 18,
+      }),
+    ]);
+
+    // Deduplicate related to 1 variant per product (preferring same category)
+    const seenProducts = new Set<string>();
+    const sortedRelated = [...relatedRaw].sort((a, b) => {
+      const aSame = a.product.categoryId === variant.product.categoryId ? 1 : 0;
+      const bSame = b.product.categoryId === variant.product.categoryId ? 1 : 0;
+      return bSame - aSame;
+    });
+    const related: ReturnType<typeof formatVariantDto>[] = [];
+    for (const r of sortedRelated) {
+      if (seenProducts.has(r.productId)) continue;
+      seenProducts.add(r.productId);
+      related.push(formatVariantDto(r));
+      if (related.length >= 6) break;
+    }
 
     return NextResponse.json({
-      variant: {
-        id: variant.id,
-        productId: variant.productId,
-        productName: variant.product.name,
-        variantLabel:
-          [variant.option1Value, variant.option2Value]
-            .filter(Boolean)
-            .join(" / ") || "Default",
-        sku: variant.sku,
-        barcode: variant.barcode,
-        stock: variant.stock,
-        unitPrice,
-        regularPrice: effectiveRegular,
-        salePrice: effectiveSale,
-        image: resolveVariantImage(variant.variantImage, variant.product.images),
-      },
+      variant: formatVariantDto(variant),
+      siblings: siblingsRaw.map(formatVariantDto),
+      related,
     });
   }
 
+  // Live manual search
   if (q && q.length >= 1) {
     const matches = await prisma.productVariant.findMany({
       where: {
@@ -93,6 +216,8 @@ export async function GET(request: Request) {
           select: {
             id: true,
             name: true,
+            categoryId: true,
+            category: { select: { name: true } },
             regularPrice: true,
             salePrice: true,
             images: true,
@@ -104,25 +229,7 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({
-      variants: matches.map((v) => {
-        const effectiveRegular = v.regularPrice ?? v.product.regularPrice;
-        const effectiveSale = v.salePrice ?? v.product.salePrice;
-        return {
-          id: v.id,
-          productId: v.productId,
-          productName: v.product.name,
-          variantLabel:
-            [v.option1Value, v.option2Value].filter(Boolean).join(" / ") ||
-            "Default",
-          sku: v.sku,
-          barcode: v.barcode,
-          stock: v.stock,
-          unitPrice: effectiveSale ?? effectiveRegular,
-          regularPrice: effectiveRegular,
-          salePrice: effectiveSale,
-          image: resolveVariantImage(v.variantImage, v.product.images),
-        };
-      }),
+      variants: matches.map(formatVariantDto),
     });
   }
 

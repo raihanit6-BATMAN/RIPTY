@@ -230,8 +230,20 @@ model StoreSetting {
   heroVideoUrl        String?  @default("")
   dhakaDeliveryFee    Int      @default(80)
   outsideDhakaFee     Int      @default(150)
+  bkashNumber         String?  @default("")
+  nagadNumber         String?  @default("")
   receiptFooter       String   @default("Thank you for shopping with DREEVV. Exchange within 7 days with receipt.")
   updatedAt           DateTime @updatedAt
+}
+
+model PosRemoteScan {
+  id        String   @id @default(cuid())
+  pairCode  String
+  barcode   String
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([pairCode, consumed])
 }
 
 model Look {
