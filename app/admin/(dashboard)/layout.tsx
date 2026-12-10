@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { AdminShell } from "@/src/components/admin/AdminSidebar";
+import { AdminLangProvider } from "@/src/components/admin/AdminLangProvider";
 
 async function AdminAuthShell({ children }: { children: React.ReactNode }) {
   const session = await getAdminSession();
@@ -24,13 +25,15 @@ async function AdminAuthShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AdminShell
-      userName={session.name}
-      userRole={session.role}
-      initialHasSeenPosGuide={hasSeenPosGuide}
-    >
-      {children}
-    </AdminShell>
+    <AdminLangProvider>
+      <AdminShell
+        userName={session.name}
+        userRole={session.role}
+        initialHasSeenPosGuide={hasSeenPosGuide}
+      >
+        {children}
+      </AdminShell>
+    </AdminLangProvider>
   );
 }
 

@@ -111,7 +111,20 @@ function ShowcaseWaveWord({
   );
 }
 
-export function SplitVideoShowcase() {
+export interface LiveShowcaseMedia {
+  mediaType?: "video" | "image";
+  videoUrl?: string;
+  altVideoUrl?: string;
+  imageUrl?: string;
+  leftImage?: string;
+  rightImage?: string;
+}
+
+export function SplitVideoShowcase({
+  liveShowcase,
+}: {
+  liveShowcase?: LiveShowcaseMedia;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -121,9 +134,11 @@ export function SplitVideoShowcase() {
   const lastTouchYRef = useRef<number | null>(null);
 
   const [isMobile, setIsMobile] = useState(false);
-  const [leftSrc, setLeftSrc] = useState<string>(mediaConfig.showcaseLeftImage);
+  const [leftSrc, setLeftSrc] = useState<string>(
+    liveShowcase?.leftImage || mediaConfig.showcaseLeftImage
+  );
   const [rightSrc, setRightSrc] = useState<string>(
-    mediaConfig.showcaseRightImage
+    liveShowcase?.rightImage || mediaConfig.showcaseRightImage
   );
 
   // Hydration-safe responsive breakpoint tracking for Stage 3 video width (52vw desktop / 82vw mobile)
@@ -499,17 +514,33 @@ export function SplitVideoShowcase() {
             }}
             className="relative overflow-hidden bg-[#0A0A0A] shadow-[0_28px_80px_rgba(0,0,0,0.28)] will-change-transform"
           >
-            {/* Full-Bleed Looping Video (/videos/showcase.mp4) */}
-            <video
-              ref={videoRef}
-              src="/videos/showcase.mp4"
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="auto"
-              className="block h-full w-full object-cover"
-            />
+            {/* Full-Bleed Looping Video OR Photo (Controlled from Admin Online Store) */}
+            {liveShowcase?.mediaType === "image" && liveShowcase?.imageUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={liveShowcase.imageUrl}
+                alt="DREEVV Showcase"
+                className="block h-full w-full object-cover"
+              />
+            ) : (
+              <video
+                ref={videoRef}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                className="block h-full w-full object-cover"
+              >
+                <source
+                  src={liveShowcase?.videoUrl || "/videos/showcase.mp4"}
+                  type="video/mp4"
+                />
+                {liveShowcase?.altVideoUrl && (
+                  <source src={liveShowcase.altVideoUrl} type="video/mp4" />
+                )}
+              </video>
+            )}
 
             {/* Negative-Transparent Overlay (No opacity/transform/scrim wrapper isolating mix-blend-difference from <video>) */}
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">

@@ -24,112 +24,89 @@ import {
   X,
 } from "lucide-react";
 import { PosQuickGuideModal } from "@/src/components/admin/PosQuickGuideModal";
+import { useAdminLang } from "@/src/components/admin/AdminLangProvider";
+import type { AdminDictKey } from "@/src/lib/adminI18n";
 
-const NAV_GROUPS = [
+const NAV_GROUPS: readonly {
+  titleKey: AdminDictKey;
+  items: readonly {
+    href: string;
+    labelKey: AdminDictKey;
+    icon: typeof LayoutDashboard;
+    exact?: boolean;
+  }[];
+}[] = [
   {
-    title: "SELL",
+    titleKey: "groupSell",
     items: [
-      { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-      { href: "/admin/pos", label: "POS Counter", icon: ShoppingCart },
-      { href: "/admin/orders", label: "Orders", icon: Receipt },
+      { href: "/admin", labelKey: "navOverview", icon: LayoutDashboard, exact: true },
+      { href: "/admin/pos", labelKey: "navPos", icon: ShoppingCart },
+      { href: "/admin/orders", labelKey: "navOrders", icon: Receipt },
     ],
   },
   {
-    title: "CATALOG",
+    titleKey: "groupCatalog",
     items: [
-      { href: "/admin/products", label: "Products", icon: Package },
-      { href: "/admin/barcodes", label: "Barcodes", icon: Barcode },
-      { href: "/admin/inventory", label: "Inventory", icon: Boxes },
-      { href: "/admin/categories", label: "Categories", icon: FolderTree },
-      { href: "/admin/collections", label: "Collections", icon: Sparkles },
+      { href: "/admin/products", labelKey: "navProducts", icon: Package },
+      { href: "/admin/barcodes", labelKey: "navBarcodes", icon: Barcode },
+      { href: "/admin/inventory", labelKey: "navInventory", icon: Boxes },
+      { href: "/admin/categories", labelKey: "navCategories", icon: FolderTree },
+      { href: "/admin/collections", labelKey: "navCollections", icon: Sparkles },
     ],
   },
   {
-    title: "STORE & INSIGHTS",
+    titleKey: "groupStore",
     items: [
-      { href: "/admin/online-store", label: "Online Store", icon: Store },
-      { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+      { href: "/admin/online-store", labelKey: "navOnlineStore", icon: Store },
+      { href: "/admin/reports", labelKey: "navReports", icon: BarChart3 },
     ],
   },
-] as const;
+];
 
-function getPageMeta(pathname: string): { title: string; subtitle: string } {
+function getPageMetaKeys(pathname: string): {
+  titleKey: AdminDictKey;
+  subtitleKey: AdminDictKey;
+} {
   if (pathname === "/admin") {
-    return { title: "Overview", subtitle: "Live showroom & catalog operations" };
+    return { titleKey: "titleOverview", subtitleKey: "subOverview" };
   }
   if (pathname === "/admin/pos") {
-    return {
-      title: "Create Transaction",
-      subtitle: "Scan barcodes hands-free or tap items to bill",
-    };
+    return { titleKey: "titlePos", subtitleKey: "subPos" };
   }
   if (pathname.startsWith("/admin/orders")) {
-    return {
-      title: "Orders & Returns",
-      subtitle: "POS receipts, online orders, and size exchanges",
-    };
+    return { titleKey: "titleOrders", subtitleKey: "subOrders" };
   }
   if (pathname === "/admin/products/new") {
-    return {
-      title: "Add Product",
-      subtitle: "Create product, upload photos & generate barcodes",
-    };
+    return { titleKey: "titleNewProduct", subtitleKey: "subNewProduct" };
   }
   if (pathname.startsWith("/admin/products/")) {
-    return {
-      title: "Edit Product",
-      subtitle: "Update details, photos, pricing & variant stock",
-    };
+    return { titleKey: "titleEditProduct", subtitleKey: "subEditProduct" };
   }
   if (pathname.startsWith("/admin/products")) {
-    return {
-      title: "Products",
-      subtitle: "Manage catalog inventory, variants & storefront sync",
-    };
+    return { titleKey: "titleProducts", subtitleKey: "subProducts" };
   }
   if (pathname.startsWith("/admin/barcodes")) {
-    return {
-      title: "Barcode Stickers",
-      subtitle: "Print thermal roll & A4 Code-128 price labels",
-    };
+    return { titleKey: "titleBarcodes", subtitleKey: "subBarcodes" };
   }
   if (pathname.startsWith("/admin/inventory")) {
-    return {
-      title: "Inventory Ledger",
-      subtitle: "Fast stock adjustments & audit trail",
-    };
+    return { titleKey: "titleInventory", subtitleKey: "subInventory" };
   }
   if (pathname.startsWith("/admin/categories")) {
-    return {
-      title: "Categories",
-      subtitle: "Organize navigation & homepage floor categories",
-    };
+    return { titleKey: "titleCategories", subtitleKey: "subCategories" };
   }
   if (pathname.startsWith("/admin/collections")) {
-    return {
-      title: "Collections",
-      subtitle: "Manage seasonal drops & campaign windows",
-    };
+    return { titleKey: "titleCollections", subtitleKey: "subCollections" };
   }
   if (pathname.startsWith("/admin/online-store")) {
-    return {
-      title: "Online Store",
-      subtitle: "Customize announcement bar, hero & lookbook hotspots",
-    };
+    return { titleKey: "titleOnlineStore", subtitleKey: "subOnlineStore" };
   }
   if (pathname.startsWith("/admin/reports")) {
-    return {
-      title: "Reports & Profit",
-      subtitle: "Net profit, payment mix & China batch valuation",
-    };
+    return { titleKey: "titleReports", subtitleKey: "subReports" };
   }
   if (pathname.startsWith("/admin/settings")) {
-    return {
-      title: "Settings",
-      subtitle: "Delivery fees, merchant accounts & thermal receipt footer",
-    };
+    return { titleKey: "titleSettings", subtitleKey: "subSettings" };
   }
-  return { title: "DREEVV Admin", subtitle: "Store operations" };
+  return { titleKey: "titleOverview", subtitleKey: "subOverview" };
 }
 
 export function AdminShell({
@@ -145,6 +122,7 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { lang, setLang, t } = useAdminLang();
   const [expanded, setExpanded] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(!initialHasSeenPosGuide);
@@ -159,7 +137,11 @@ export function AdminShell({
   };
 
   const isPosPage = pathname === "/admin/pos";
-  const pageMeta = getPageMeta(pathname);
+  const pageMetaKeys = getPageMetaKeys(pathname);
+  const pageMeta = {
+    title: t(pageMetaKeys.titleKey),
+    subtitle: t(pageMetaKeys.subtitleKey),
+  };
   const initials =
     userName
       .split(" ")
@@ -175,7 +157,7 @@ export function AdminShell({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#111111] text-[#111111] md:flex-row md:p-2.5 md:pl-0 print:static print:block print:bg-white print:p-0">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#111111] font-sans text-[#111111] md:flex-row md:p-2.5 md:pl-0 print:static print:block print:bg-white print:p-0">
       {/* MOBILE TOP BAR (< md) */}
       <header className="flex h-14 shrink-0 items-center justify-between bg-[#111111] px-4 text-white md:hidden print:hidden">
         <div className="flex items-center gap-3">
@@ -197,6 +179,26 @@ export function AdminShell({
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px] font-medium">
+            <button
+              type="button"
+              onClick={() => setLang("bn")}
+              className={`rounded-full px-2 py-0.5 transition-colors ${
+                lang === "bn" ? "bg-[#E11D2E] text-white" : "text-neutral-300"
+              }`}
+            >
+              বাংলা
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              className={`rounded-full px-2 py-0.5 transition-colors ${
+                lang === "en" ? "bg-[#E11D2E] text-white" : "text-neutral-300"
+              }`}
+            >
+              EN
+            </button>
+          </div>
           {!isPosPage && (
             <Link
               href="/admin/pos"
@@ -244,31 +246,31 @@ export function AdminShell({
 
               <nav className="mt-4 flex-1 space-y-5 overflow-y-auto pr-1">
                 {NAV_GROUPS.map((group) => (
-                  <div key={group.title}>
-                    <p className="mb-2 px-3 font-mono text-[10px] font-semibold tracking-[0.16em] text-neutral-500 uppercase">
-                      {group.title}
+                  <div key={group.titleKey}>
+                    <p className="mb-2 px-3 font-sans text-[10px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+                      {t(group.titleKey)}
                     </p>
                     <div className="space-y-1">
                       {group.items.map((item) => {
                         const Icon = item.icon;
-                        const active =
-                          "exact" in item && item.exact
-                            ? pathname === item.href
-                            : pathname.startsWith(item.href);
+                        const label = t(item.labelKey);
+                        const active = item.exact
+                          ? pathname === item.href
+                          : pathname.startsWith(item.href);
 
                         return (
                           <Link
                             key={item.href}
                             href={item.href}
                             onClick={() => setMobileMenuOpen(false)}
-                            className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 font-sans text-xs font-semibold transition-colors ${
+                            className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 font-sans text-[13px] font-medium transition-colors ${
                               active
                                 ? "bg-[#E11D2E] text-white shadow-sm"
                                 : "text-[#9CA3AF] hover:bg-white/10 hover:text-white"
                             }`}
                           >
                             <Icon className="h-4.5 w-4.5 shrink-0" strokeWidth={1.9} />
-                            <span>{item.label}</span>
+                            <span>{label}</span>
                           </Link>
                         );
                       })}
@@ -384,28 +386,28 @@ export function AdminShell({
         <nav className="my-3 flex w-full flex-1 flex-col gap-3 overflow-y-auto overflow-x-visible py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {NAV_GROUPS.map((group, gi) => (
             <div
-              key={group.title}
+              key={group.titleKey}
               className={`flex flex-col gap-1 ${
                 gi > 0 && !expanded ? "border-t border-white/10 pt-2.5" : ""
               }`}
             >
               {expanded && (
-                <p className="mb-1 px-2.5 font-mono text-[9px] font-semibold tracking-[0.16em] text-neutral-500 uppercase">
-                  {group.title}
+                <p className="mb-1 px-2.5 font-sans text-[10px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+                  {t(group.titleKey)}
                 </p>
               )}
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active =
-                  "exact" in item && item.exact
-                    ? pathname === item.href
-                    : pathname.startsWith(item.href);
+                const label = t(item.labelKey);
+                const active = item.exact
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    title={expanded ? undefined : item.label}
+                    title={expanded ? undefined : label}
                     className={`group relative flex items-center transition-all ${
                       expanded
                         ? "h-10 gap-3 rounded-2xl px-3"
@@ -418,13 +420,13 @@ export function AdminShell({
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
                     {expanded && (
-                      <span className="truncate font-sans text-xs font-semibold">
-                        {item.label}
+                      <span className="truncate font-sans text-[13px] font-medium">
+                        {label}
                       </span>
                     )}
                     {!expanded && (
                       <span className="pointer-events-none fixed left-[76px] z-[80] hidden -translate-y-0 rounded-xl bg-[#18181B] px-2.5 py-1.5 font-sans text-[11px] font-semibold whitespace-nowrap text-white shadow-lg ring-1 ring-white/10 group-hover:block">
-                        {item.label}
+                        {label}
                       </span>
                     )}
                   </Link>
@@ -509,29 +511,59 @@ export function AdminShell({
       {/* INNER CRISP WHITE WORKSPACE FRAME */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#FFFFFF] md:rounded-[24px] md:shadow-2xl print:overflow-visible print:rounded-none print:shadow-none">
         {/* UNIFIED TOP HEADER BAR */}
-        <header className="hidden h-16 shrink-0 items-center justify-between border-b border-[#ECEEF2] bg-white px-6 md:flex print:hidden">
+        <header className="hidden h-15 shrink-0 items-center justify-between border-b border-[#ECEEF2] bg-white px-6 md:flex print:hidden">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate font-sans text-lg font-bold tracking-[-0.015em] text-[#111111]">
+            <h1 className="truncate font-sans text-[18px] font-semibold tracking-[-0.015em] text-[#111111] sm:text-[20px]">
               {pageMeta.title}
             </h1>
-            <span className="hidden text-xs text-[#6B7280] xl:inline">
+            <span className="hidden font-sans text-[13px] text-[#6B7280] xl:inline">
               · {pageMeta.subtitle}
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
+            {/* Bilingual Toggle: বাংলা | EN */}
+            <div
+              role="group"
+              aria-label="Admin language"
+              className="inline-flex h-9 items-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] p-0.5 text-[12px] font-medium"
+            >
+              <button
+                type="button"
+                onClick={() => setLang("bn")}
+                className={`h-8 rounded-full px-3 transition-colors ${
+                  lang === "bn"
+                    ? "bg-[#111111] text-white shadow-2xs"
+                    : "text-[#6B7280] hover:text-[#111111]"
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang("en")}
+                className={`h-8 rounded-full px-3 transition-colors ${
+                  lang === "en"
+                    ? "bg-[#111111] text-white shadow-2xs"
+                    : "text-[#6B7280] hover:text-[#111111]"
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             {isPosPage ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-sans text-[11px] font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-sans text-[12px] font-medium text-emerald-700">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Scanner Ready
+                {t("scannerReady")}
               </span>
             ) : (
               <Link
                 href="/admin/products/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#E11D2E] px-4 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#C81626]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#E11D2E] px-4 font-sans text-[13px] font-medium text-white transition-colors hover:bg-[#C81626]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>New Product</span>
+                <span>{t("newProduct")}</span>
               </Link>
             )}
 

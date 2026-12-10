@@ -10,7 +10,10 @@ interface HeroSectionProps {
   isRevealed: boolean;
   liveHero?: {
     heroTag?: string;
+    heroMediaType?: "video" | "image";
     heroVideoUrl?: string;
+    heroAltVideoUrl?: string;
+    heroImageUrl?: string;
   };
 }
 
@@ -67,23 +70,39 @@ export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
         <div className="dreevv-studio-grain absolute inset-0 opacity-60" />
       </div>
 
-      {/* 2. Easy-Swap Full-Bleed Looping Video (/videos/hero-bg.mp4) */}
-      <video
-        ref={videoRef}
-        src={liveHero?.heroVideoUrl || MEDIA_CONFIG.hero.videoSrc}
-        poster={MEDIA_CONFIG.hero.posterSrc}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="metadata"
-        onLoadedData={() => setIsVideoReady(true)}
-        onCanPlay={() => setIsVideoReady(true)}
-        onError={() => setIsVideoReady(false)}
-        className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
-          isVideoReady ? "opacity-100" : "opacity-0"
-        }`}
-      />
+      {/* 2. Easy-Swap Full-Bleed Looping Video OR Photo (Controlled from Admin Online Store) */}
+      {liveHero?.heroMediaType === "image" && liveHero?.heroImageUrl ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={liveHero.heroImageUrl}
+          alt="DREEVV Featured Campaign"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+      ) : (
+        <video
+          ref={videoRef}
+          poster={MEDIA_CONFIG.hero.posterSrc}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          onLoadedData={() => setIsVideoReady(true)}
+          onCanPlay={() => setIsVideoReady(true)}
+          onError={() => setIsVideoReady(false)}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
+            isVideoReady ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <source
+            src={liveHero?.heroVideoUrl || MEDIA_CONFIG.hero.videoSrc}
+            type="video/mp4"
+          />
+          {liveHero?.heroAltVideoUrl && (
+            <source src={liveHero.heroAltVideoUrl} type="video/mp4" />
+          )}
+        </video>
+      )}
 
       {/* 3. Subtle Dark Gradient Overlay for Crisp Text Readability */}
       <div

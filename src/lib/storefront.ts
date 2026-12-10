@@ -6,6 +6,7 @@ import { PRODUCTS, type Product } from "@/src/data/products";
 import { LOOKS_DATA, type LookbookEntry } from "@/src/data/looksData";
 import {
   getProductBySlug as getStaticProductBySlug,
+  type ColorSizeVariantInfo,
   type ProductWithStock,
 } from "@/src/lib/catalog";
 
@@ -17,7 +18,16 @@ export interface LiveStorefrontSettings {
   heroTag: string;
   heroCtaText: string;
   heroCtaHref: string;
+  heroMediaType: "video" | "image";
   heroVideoUrl: string;
+  heroAltVideoUrl: string;
+  heroImageUrl: string;
+  showcaseMediaType: "video" | "image";
+  showcaseVideoUrl: string;
+  showcaseAltVideoUrl: string;
+  showcaseImageUrl: string;
+  showcaseLeftImage: string;
+  showcaseRightImage: string;
 }
 
 export interface LiveCategoryCard {
@@ -36,7 +46,16 @@ const DEFAULT_SETTINGS: LiveStorefrontSettings = {
   heroTag: "DROP 01",
   heroCtaText: "Explore Products",
   heroCtaHref: "/shop",
+  heroMediaType: "video",
   heroVideoUrl: MEDIA_CONFIG.hero.videoSrc,
+  heroAltVideoUrl: "",
+  heroImageUrl: "",
+  showcaseMediaType: "video",
+  showcaseVideoUrl: "/videos/showcase.mp4",
+  showcaseAltVideoUrl: "",
+  showcaseImageUrl: "",
+  showcaseLeftImage: "",
+  showcaseRightImage: "",
 };
 
 function normalizeStoreCategory(name: string): StoreCategory {
@@ -65,13 +84,17 @@ function mapDbProductToCatalogProduct(dbProduct: {
   regularPrice: number;
   salePrice: number | null;
   images: unknown;
+  colorImages?: unknown;
   isNew: boolean;
   category: { name: string };
   variants: {
+    id?: string;
     option1Value: string | null;
     option2Value: string | null;
     colorHex: string | null;
     variantImage: string | null;
+    regularPrice?: number | null;
+    salePrice?: number | null;
     stock: number;
     isActive: boolean;
   }[];
@@ -81,11 +104,37 @@ function mapDbProductToCatalogProduct(dbProduct: {
     ? dbProduct.images.filter((x): x is string => typeof x === "string")
     : [];
 
-  // Build color groups
+  // Parse optional per-color image map (colorName -> string[])
+  const parsedColorImages: Record<string, string[]> = {};
+  if (
+    dbProduct.colorImages &&
+    typeof dbProduct.colorImages === "object" &&
+    !Array.isArray(dbProduct.colorImages)
+  ) {
+    for (const [k, val] of Object.entries(
+      dbProduct.colorImages as Record<string, unknown>
+    )) {
+      if (Array.isArray(val)) {
+        const clean = val.filter(
+          (x): x is string => typeof x === "string" && x.length > 0
+        );
+        if (clean.length > 0) {
+          parsedColorImages[k.trim().toLowerCase()] = clean;
+        }
+      }
+    }
+  }
+
+  const baseHasSale =
+    dbProduct.salePrice !== null && dbProduct.salePrice < dbProduct.regularPrice;
+  const basePrice = baseHasSale ? dbProduct.salePrice! : dbProduct.regularPrice;
+
+  // Build strict per-color groups & per-color size stock map
   const colorMap = new Map<
     string,
     { name: string; hex: string; images: string[] }
   >();
+  const colorSizeVariants: Record<string, ColorSizeVariantInfo[]> = {};
   const sizeStock: Record<string, number> = {};
   const sizeSet = new Set<string>();
   let totalStock = 0;
@@ -97,10 +146,31 @@ function mapDbProductToCatalogProduct(dbProduct: {
     sizeStock[size] = (sizeStock[size] ?? 0) + v.stock;
     totalStock += v.stock;
 
+    const varPrice =
+      v.salePrice && v.salePrice > 0
+        ? v.salePrice
+        : v.regularPrice && v.regularPrice > 0
+          ? v.regularPrice
+          : basePrice;
+
+    if (!colorSizeVariants[colorName]) {
+      colorSizeVariants[colorName] = [];
+    }
+    colorSizeVariants[colorName].push({
+      size,
+      stock: v.stock,
+      variantId: v.id,
+      price: varPrice,
+    });
+
     if (!colorMap.has(colorName)) {
-      const colorImgs = v.variantImage
-        ? [v.variantImage, ...rawImages.filter((u) => u !== v.variantImage)]
-        : rawImages;
+      const explicitColorImgs = parsedColorImages[colorName.toLowerCase()];
+      const colorImgs =
+        explicitColorImgs && explicitColorImgs.length > 0
+          ? explicitColorImgs
+          : v.variantImage
+            ? [v.variantImage]
+            : rawImages;
       colorMap.set(colorName, {
         name: colorName,
         hex: v.colorHex || "#181818",
@@ -115,9 +185,8 @@ function mapDbProductToCatalogProduct(dbProduct: {
       : [{ name: "Default", hex: "#181818", images: rawImages }];
 
   const sizes = sizeSet.size > 0 ? Array.from(sizeSet) : ["One Size"];
-  const hasSale =
-    dbProduct.salePrice !== null && dbProduct.salePrice < dbProduct.regularPrice;
-  const price = hasSale ? dbProduct.salePrice! : dbProduct.regularPrice;
+  const hasSale = baseHasSale;
+  const price = basePrice;
   const originalPrice = hasSale ? dbProduct.regularPrice : undefined;
   const discountLabel =
     hasSale && originalPrice
@@ -150,6 +219,8 @@ function mapDbProductToCatalogProduct(dbProduct: {
     inStock: activeVariants.length > 0 ? totalStock > 0 : true,
     stock: totalStock,
     sizeStock,
+    colorSizeVariants:
+      Object.keys(colorSizeVariants).length > 0 ? colorSizeVariants : undefined,
     tabs: {
       details: {
         summary:
@@ -166,9 +237,9 @@ function mapDbProductToCatalogProduct(dbProduct: {
       ],
       sizeAndFit: ["True to studio fit specifications"],
       shippingAndReturns: [
-        "Inside Dhaka: 24-hour express courier delivery",
-        "Nationwide Bangladesh: 48–72 hours via tracked courier",
-        "7-day easy size exchange at our Dhaka studio or via courier",
+        "Inside Khulna: Same-day / 24-hour express courier delivery",
+        "Outside Khulna (Nationwide Bangladesh): 48–72 hours via tracked courier",
+        "7-day easy size exchange at our Khulna showroom (Shib Bari Mor) or via courier",
       ],
       detailImage: rawImages[1] ?? rawImages[0] ?? "",
     },
@@ -195,7 +266,16 @@ export async function getLiveStorefrontSettings(): Promise<LiveStorefrontSetting
       heroTag: s.heroTag || DEFAULT_SETTINGS.heroTag,
       heroCtaText: s.heroCtaText || DEFAULT_SETTINGS.heroCtaText,
       heroCtaHref: s.heroCtaHref || DEFAULT_SETTINGS.heroCtaHref,
+      heroMediaType: s.heroMediaType === "image" ? "image" : "video",
       heroVideoUrl: s.heroVideoUrl || MEDIA_CONFIG.hero.videoSrc,
+      heroAltVideoUrl: s.heroAltVideoUrl || "",
+      heroImageUrl: s.heroImageUrl || "",
+      showcaseMediaType: s.showcaseMediaType === "image" ? "image" : "video",
+      showcaseVideoUrl: s.showcaseVideoUrl || "/videos/showcase.mp4",
+      showcaseAltVideoUrl: s.showcaseAltVideoUrl || "",
+      showcaseImageUrl: s.showcaseImageUrl || "",
+      showcaseLeftImage: s.showcaseLeftImage || "",
+      showcaseRightImage: s.showcaseRightImage || "",
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -210,10 +290,13 @@ export async function getLiveCatalogProducts(): Promise<ProductWithStock[]> {
         category: { select: { name: true } },
         variants: {
           select: {
+            id: true,
             option1Value: true,
             option2Value: true,
             colorHex: true,
             variantImage: true,
+            regularPrice: true,
+            salePrice: true,
             stock: true,
             isActive: true,
           },
@@ -242,10 +325,13 @@ export async function getLiveProductBySlug(
         category: { select: { name: true } },
         variants: {
           select: {
+            id: true,
             option1Value: true,
             option2Value: true,
             colorHex: true,
             variantImage: true,
+            regularPrice: true,
+            salePrice: true,
             stock: true,
             isActive: true,
           },

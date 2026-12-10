@@ -16,9 +16,9 @@ import {
 } from "@/src/components/admin/StickerLabel";
 import {
   printStickersInIframe,
-  type A4Cols,
   type PrinterMode,
 } from "@/src/lib/printStickers";
+import { useAdminLang } from "@/src/components/admin/AdminLangProvider";
 
 interface SerialUnit {
   id: string;
@@ -59,8 +59,7 @@ interface BackfillSummary {
 
 type UnitFilter = "unprinted" | "all";
 
-const PRINTER_STORAGE_KEY = "dreevv_barcode_printer_mode_v1";
-const A4_COLS_STORAGE_KEY = "dreevv_barcode_a4_cols_v1";
+const PRINTER_STORAGE_KEY = "dreevv_barcode_printer_mode_v2";
 
 function formatVariantLabel(v: {
   option1Value: string | null;
@@ -79,6 +78,7 @@ function toPrintableSticker(
     variantId: variant.id,
     productName: product.name,
     variantLabel: formatVariantLabel(variant),
+    sizeLabel: variant.option2Value,
     serialNumber: unit.serialNumber,
     barcode: unit.barcode,
     printedAt: unit.printedAt,
@@ -88,6 +88,7 @@ function toPrintableSticker(
 }
 
 export default function AdminBarcodesPage() {
+  const { t } = useAdminLang();
   const [products, setProducts] = useState<BarcodeProduct[]>([]);
   const [summary, setSummary] = useState<BackfillSummary>({
     totalAvailableUnits: 0,
@@ -96,9 +97,8 @@ export default function AdminBarcodesPage() {
     unitsNeedingBackfill: 0,
   });
 
-  // Step 1 Printer Settings (persisted in localStorage)
-  const [printerMode, setPrinterMode] = useState<PrinterMode>("a4");
-  const [a4Cols, setA4Cols] = useState<A4Cols>(4);
+  // Step 1 Printer Settings (Thermal Roll only, persisted in localStorage)
+  const [printerMode, setPrinterMode] = useState<PrinterMode>("38x25");
   const [showPrice, setShowPrice] = useState(true);
   const [unitFilter, setUnitFilter] = useState<UnitFilter>("unprinted");
   const [reprintMode, setReprintMode] = useState(false);
@@ -115,16 +115,8 @@ export default function AdminBarcodesPage() {
     const id = window.setTimeout(() => {
       try {
         const savedMode = window.localStorage.getItem(PRINTER_STORAGE_KEY);
-        if (
-          savedMode === "a4" ||
-          savedMode === "38x25" ||
-          savedMode === "50x30"
-        ) {
+        if (savedMode === "38x25" || savedMode === "50x30") {
           setPrinterMode(savedMode);
-        }
-        const savedCols = window.localStorage.getItem(A4_COLS_STORAGE_KEY);
-        if (savedCols === "4" || savedCols === "5") {
-          setA4Cols(Number(savedCols) as A4Cols);
         }
       } catch {
         // Ignore storage errors
@@ -142,15 +134,6 @@ export default function AdminBarcodesPage() {
     }
   };
 
-  const handleChangeA4Cols = (cols: A4Cols) => {
-    setA4Cols(cols);
-    try {
-      window.localStorage.setItem(A4_COLS_STORAGE_KEY, String(cols));
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
   const loadUnits = useCallback(async (preloadFromUrl = false) => {
     const res = await fetch("/api/admin/barcodes/units");
     if (!res.ok) return;
@@ -162,10 +145,19 @@ export default function AdminBarcodesPage() {
     if (preloadFromUrl) {
       const params = new URLSearchParams(window.location.search);
       const pid = params.get("productId");
-      if (pid) {
-        const match = loaded.find((p) => p.id === pid);
-        if (match) {
-          const stickers: PrintableSticker[] = [];
+      const pidsParam = params.get("productIds");
+      const targetIds = new Set<string>();
+      if (pid) targetIds.add(pid);
+      if (pidsParam) {
+        for (const id of pidsParam.split(",")) {
+          const clean = id.trim();
+          if (clean) targetIds.add(clean);
+        }
+      }
+      if (targetIds.size > 0) {
+        const stickers: PrintableSticker[] = [];
+        for (const match of loaded) {
+          if (!targetIds.has(match.id)) continue;
           for (const v of match.variants) {
             const unprinted = v.units.filter((u) => !u.printedAt);
             const chosen = unprinted.length > 0 ? unprinted : v.units;
@@ -173,6 +165,8 @@ export default function AdminBarcodesPage() {
               stickers.push(toPrintableSticker(match, v, u));
             }
           }
+        }
+        if (stickers.length > 0) {
           setSelected(stickers);
         }
       }
@@ -239,7 +233,6 @@ export default function AdminBarcodesPage() {
     printStickersInIframe({
       stickers: selected,
       printerMode,
-      a4Cols,
       showPrice,
     });
 
@@ -323,18 +316,10 @@ export default function AdminBarcodesPage() {
     });
   };
 
-  const stickersPerA4Page = a4Cols * 10;
-  const a4PageCount = Math.max(
-    1,
-    Math.ceil(selected.length / stickersPerA4Page)
-  );
-
   const previewSummaryText =
     selected.length === 0
-      ? "Ready to Print: 0 Stickers"
-      : printerMode === "a4"
-        ? `Ready to Print: ${selected.length} Sticker${selected.length === 1 ? "" : "s"} (${a4PageCount} A4 Page${a4PageCount === 1 ? "" : "s"})`
-        : `Ready to Print: ${selected.length} Thermal Label${selected.length === 1 ? "" : "s"}`;
+      ? "Ready to Print: 0 Labels"
+      : `Ready to Print: ${selected.length} Thermal Label${selected.length === 1 ? "" : "s"} (${printerMode === "38x25" ? "38×25mm" : "50×30mm"})`;
 
   return (
     <div className="w-full space-y-4">
@@ -389,45 +374,6 @@ export default function AdminBarcodesPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => handleChangePrinter("a4")}
-              className={`h-9 rounded-full px-3.5 font-sans text-xs font-semibold transition-colors ${
-                printerMode === "a4"
-                  ? "bg-[#111111] text-white"
-                  : "bg-[#F6F7F9] text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#111111]"
-              }`}
-            >
-              A4 Paper Sheet
-            </button>
-
-            {printerMode === "a4" && (
-              <div className="inline-flex h-9 items-center rounded-full border border-[#ECEEF2] bg-[#F6F7F9] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleChangeA4Cols(4)}
-                  className={`h-full rounded-full px-2.5 font-sans text-[11px] font-semibold transition-colors ${
-                    a4Cols === 4
-                      ? "bg-[#E11D2E] text-white"
-                      : "text-[#6B7280] hover:text-[#111111]"
-                  }`}
-                >
-                  4 per row
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChangeA4Cols(5)}
-                  className={`h-full rounded-full px-2.5 font-sans text-[11px] font-semibold transition-colors ${
-                    a4Cols === 5
-                      ? "bg-[#E11D2E] text-white"
-                      : "text-[#6B7280] hover:text-[#111111]"
-                  }`}
-                >
-                  5 per row
-                </button>
-              </div>
-            )}
-
-            <button
-              type="button"
               onClick={() => handleChangePrinter("38x25")}
               className={`h-9 rounded-full px-3.5 font-sans text-xs font-semibold transition-colors ${
                 printerMode === "38x25"
@@ -468,7 +414,7 @@ export default function AdminBarcodesPage() {
                     : "text-[#6B7280] hover:text-[#111111]"
                 }`}
               >
-                Show MRP
+                {t("bcShowPrice")}
               </button>
               <button
                 type="button"
@@ -479,7 +425,7 @@ export default function AdminBarcodesPage() {
                     : "text-[#6B7280] hover:text-[#111111]"
                 }`}
               >
-                Hide Price
+                {t("bcHidePrice")}
               </button>
             </div>
           </div>
@@ -501,7 +447,7 @@ export default function AdminBarcodesPage() {
                     : "text-[#6B7280] hover:text-[#111111]"
                 }`}
               >
-                Not Printed
+                {t("bcNotPrinted")}
               </button>
               <button
                 type="button"
@@ -512,7 +458,7 @@ export default function AdminBarcodesPage() {
                     : "text-[#6B7280] hover:text-[#111111]"
                 }`}
               >
-                All Stock
+                {t("bcAllStock")}
               </button>
             </div>
           </div>
@@ -547,8 +493,8 @@ export default function AdminBarcodesPage() {
         <section className="flex flex-col rounded-3xl border border-[#ECEEF2] bg-white p-4 lg:col-span-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-sans text-sm font-bold text-[#111111]">
-                2. Pick Products to Print
+              <h2 className="font-sans text-[14px] font-semibold text-[#111111]">
+                {t("bcPickProducts")}
               </h2>
               <p className="font-sans text-[11px] text-[#6B7280]">
                 {summary.totalUnprintedUnits} new unprinted ·{" "}
@@ -754,70 +700,8 @@ export default function AdminBarcodesPage() {
                 </p>
                 <p className="mt-1 max-w-xs font-sans text-xs text-[#6B7280]">
                   Click <strong>+ Select</strong> on any product on the left to
-                  see your exact{" "}
-                  {printerMode === "a4"
-                    ? "A4 sticker sheet"
-                    : "thermal roll labels"}{" "}
-                  here.
+                  see your exact thermal roll labels here.
                 </p>
-              </div>
-            ) : printerMode === "a4" ? (
-              /* A4 PAPER SHEET LIVE VISUAL PREVIEW (Tightly Packed Top-Left) */
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-[#ECEEF2] pb-2 font-sans text-[11px] text-[#6B7280]">
-                  <span>
-                    A4 Paper Preview · {a4Cols} stickers per row (packed
-                    top-left)
-                  </span>
-                  <span className="font-mono font-semibold text-[#111111]">
-                    {a4PageCount} page{a4PageCount === 1 ? "" : "s"}
-                  </span>
-                </div>
-
-                <div
-                  className={`grid gap-2 ${
-                    a4Cols === 5
-                      ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"
-                      : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
-                  }`}
-                >
-                  {selected.map((sticker) => (
-                    <div
-                      key={sticker.unitId}
-                      className="group relative h-[116px]"
-                    >
-                      <StickerLabel
-                        sticker={sticker}
-                        showPrice={showPrice}
-                        size="compact"
-                      />
-
-                      {/* Hover Actions: Scan Test & Remove */}
-                      <div className="absolute top-1 right-1 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => setScanTestItem(sticker)}
-                          title="Scan Test View"
-                          className="flex h-6 w-6 items-center justify-center rounded-full bg-[#111111]/90 text-white shadow-xs hover:bg-[#E11D2E]"
-                        >
-                          <Maximize2 className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelected((prev) =>
-                              prev.filter((s) => s.unitId !== sticker.unitId)
-                            )
-                          }
-                          title="Remove sticker"
-                          className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D2E] text-white shadow-xs hover:bg-[#C81626]"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
             ) : (
               /* THERMAL ROLL LIVE VISUAL PREVIEW (Stacked Exact Labels) */

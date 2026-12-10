@@ -78,7 +78,30 @@ export async function POST(request: Request) {
       );
     }
 
-    const { variants, ...productData } = parsed.data;
+    const { variants, colorImages, ...productData } = parsed.data;
+
+    // Normalize per-color images & ensure main product.images always has cover photos for cards/catalogs
+    const normalizedColorImages: Record<string, string[]> | null =
+      colorImages && Object.keys(colorImages).length > 0
+        ? Object.fromEntries(
+            Object.entries(colorImages)
+              .map(([k, arr]) => [k.trim(), arr.filter(Boolean)] as const)
+              .filter(([k, arr]) => k.length > 0 && arr.length > 0)
+          )
+        : null;
+
+    const mergedImages =
+      productData.images.length > 0
+        ? productData.images
+        : normalizedColorImages
+          ? Array.from(
+              new Set(
+                Object.values(normalizedColorImages)
+                  .map((arr) => arr[0])
+                  .filter(Boolean)
+              )
+            )
+          : [];
 
     // Preload validation & uniqueness sets outside the transaction in parallel (1 round-trip!)
     const [categoryExists, slugCollision, existingVariants] = await Promise.all([
@@ -160,6 +183,12 @@ export async function POST(request: Request) {
         const product = await tx.product.create({
           data: {
             ...productData,
+            images: mergedImages,
+            colorImages:
+              normalizedColorImages &&
+              Object.keys(normalizedColorImages).length > 0
+                ? normalizedColorImages
+                : undefined,
             slug: uniqueSlug,
             description: productData.description || null,
             brand: productData.brand || null,

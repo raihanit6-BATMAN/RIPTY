@@ -2,26 +2,31 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 
-function resolveVariantImage(
-  variantImage: string | null,
-  productImages: unknown
-): string | null {
-  if (variantImage) return variantImage;
-  if (Array.isArray(productImages)) {
-    const first = productImages.find((x): x is string => typeof x === "string");
-    if (first) return first;
-  }
-  return null;
-}
-
-const variantProductSelect = {
+/**
+ * Ultra-lean zero-image Prisma select for instant POS performance.
+ * Strictly excludes images, colorImages, variantImage, and description.
+ */
+const posProductSelect = {
   id: true,
   name: true,
   categoryId: true,
   category: { select: { name: true } },
   regularPrice: true,
   salePrice: true,
-  images: true,
+} as const;
+
+const posVariantSelect = {
+  id: true,
+  productId: true,
+  option1Value: true,
+  option2Value: true,
+  sku: true,
+  barcode: true,
+  stock: true,
+  regularPrice: true,
+  salePrice: true,
+  isActive: true,
+  product: { select: posProductSelect },
 } as const;
 
 function formatVariantDto(v: {
@@ -34,7 +39,6 @@ function formatVariantDto(v: {
   stock: number;
   regularPrice: number | null;
   salePrice: number | null;
-  variantImage: string | null;
   product: {
     id: string;
     name: string;
@@ -42,7 +46,6 @@ function formatVariantDto(v: {
     category?: { name: string };
     regularPrice: number;
     salePrice: number | null;
-    images: unknown;
   };
 }) {
   const effectiveRegular = v.regularPrice ?? v.product.regularPrice;
@@ -53,14 +56,13 @@ function formatVariantDto(v: {
     productName: v.product.name,
     categoryName: v.product.category?.name ?? "",
     variantLabel:
-      [v.option1Value, v.option2Value].filter(Boolean).join(" / ") || "Default",
+      [v.option1Value, v.option2Value].filter(Boolean).join(" · ") || "Default",
     sku: v.sku,
     barcode: v.barcode,
     stock: v.stock,
     unitPrice: effectiveSale ?? effectiveRegular,
     regularPrice: effectiveRegular,
     salePrice: effectiveSale,
-    image: resolveVariantImage(v.variantImage, v.product.images),
   };
 }
 
@@ -71,7 +73,7 @@ async function buildVariantScanPayload(
   const [siblingsRaw, relatedRaw] = await Promise.all([
     prisma.productVariant.findMany({
       where: { productId: variant.productId, isActive: true },
-      include: { product: { select: variantProductSelect } },
+      select: posVariantSelect,
       orderBy: { option2Value: "asc" },
     }),
     prisma.productVariant.findMany({
@@ -81,7 +83,7 @@ async function buildVariantScanPayload(
         productId: { not: variant.productId },
         product: { isActive: true },
       },
-      include: { product: { select: variantProductSelect } },
+      select: posVariantSelect,
       orderBy: { stock: "desc" },
       take: 18,
     }),
@@ -120,21 +122,24 @@ export async function GET(request: Request) {
   const q = searchParams.get("q")?.trim();
   const catalog = searchParams.get("catalog");
 
-  // Full POS clickable catalog preload + merchant payment numbers
+  // Full POS clickable catalog preload + merchant payment numbers (zero images)
   if (catalog === "1") {
     const [variants, categories, settings] = await Promise.all([
       prisma.productVariant.findMany({
         where: { isActive: true, product: { isActive: true } },
-        include: { product: { select: variantProductSelect } },
+        select: posVariantSelect,
         orderBy: [{ stock: "desc" }, { product: { name: "asc" } }],
-        take: 120,
+        take: 150,
       }),
       prisma.category.findMany({
         where: { isActive: true },
         select: { id: true, name: true },
         orderBy: { sortOrder: "asc" },
       }),
-      prisma.storeSetting.findUnique({ where: { id: "default" } }),
+      prisma.storeSetting.findUnique({
+        where: { id: "default" },
+        select: { bkashNumber: true, nagadNumber: true },
+      }),
     ]);
 
     return NextResponse.json({
@@ -149,10 +154,13 @@ export async function GET(request: Request) {
   if (code) {
     const unit = await prisma.productUnit.findFirst({
       where: { barcode: { equals: code, mode: "insensitive" } },
-      include: {
-        variant: {
-          include: { product: { select: variantProductSelect } },
-        },
+      select: {
+        id: true,
+        barcode: true,
+        serialNumber: true,
+        status: true,
+        orderId: true,
+        variant: { select: posVariantSelect },
       },
     });
 
@@ -213,7 +221,7 @@ export async function GET(request: Request) {
           { id: code },
         ],
       },
-      include: { product: { select: variantProductSelect } },
+      select: posVariantSelect,
     });
 
     if (!variant) {
@@ -240,8 +248,8 @@ export async function GET(request: Request) {
           { units: { some: { barcode: { contains: q, mode: "insensitive" } } } },
         ],
       },
-      include: { product: { select: variantProductSelect } },
-      take: 15,
+      select: posVariantSelect,
+      take: 20,
       orderBy: { stock: "desc" },
     });
 

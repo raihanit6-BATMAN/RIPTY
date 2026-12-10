@@ -32,6 +32,22 @@ export default async function AdminEditProductPage({
     ? product.images.filter((x): x is string => typeof x === "string")
     : [];
 
+  const colorImages: Record<string, string[]> = {};
+  if (
+    product.colorImages &&
+    typeof product.colorImages === "object" &&
+    !Array.isArray(product.colorImages)
+  ) {
+    for (const [k, val] of Object.entries(
+      product.colorImages as Record<string, unknown>
+    )) {
+      if (Array.isArray(val)) {
+        const clean = val.filter((x): x is string => typeof x === "string" && x.length > 0);
+        if (clean.length > 0) colorImages[k] = clean;
+      }
+    }
+  }
+
   return (
     <div className="mx-auto max-w-6xl">
       <ProductForm
@@ -51,6 +67,7 @@ export default async function AdminEditProductPage({
           regularPrice: product.regularPrice,
           salePrice: product.salePrice,
           images,
+          colorImages,
           option1Name: product.option1Name ?? "Color",
           option2Name: product.option2Name ?? "Size",
           isNew: product.isNew,

@@ -237,24 +237,32 @@ export async function POST(request: Request) {
         const splitSum = split.CASH + split.BKASH + split.NAGAD + split.CARD;
         if (splitSum < total) {
           throw new Error(
-            `Split payment total (${splitSum}) is less than grand total (${total})`
+            `Split payment total (৳${splitSum}) is less than grand total (৳${total})`
           );
         }
         paidAmount = splitSum;
+      } else if (data.paymentMethod === "CASH" && paidAmount <= 0) {
+        // Empty cash field means exact total received
+        paidAmount = total;
       } else if (paidAmount < total) {
         throw new Error(
-          `Paid amount (${paidAmount}) is less than total (${total})`
+          `Received amount (৳${paidAmount}) is less than total (৳${total})`
         );
       }
 
       const changeAmount = Math.max(0, paidAmount - total);
 
-      // 3. Generate sequential Invoice No: DRV-YYYYMMDD-001
+      // 3. Collision-proof sequential Invoice No: DRV-YYYYMMDD-001
       const datePrefix = `DRV-${formatDateKey(now)}-`;
-      const todayCount = await tx.order.count({
+      const lastOrder = await tx.order.findFirst({
         where: { invoiceNo: { startsWith: datePrefix } },
+        orderBy: { invoiceNo: "desc" },
+        select: { invoiceNo: true },
       });
-      const invoiceNo = `${datePrefix}${String(todayCount + 1).padStart(3, "0")}`;
+      const lastSeq = lastOrder
+        ? Number.parseInt(lastOrder.invoiceNo.slice(datePrefix.length), 10) || 0
+        : 0;
+      const invoiceNo = `${datePrefix}${String(lastSeq + 1).padStart(3, "0")}`;
 
       // 4. Create Order + OrderItems with exact unitBarcodes
       const order = await tx.order.create({
@@ -345,15 +353,16 @@ export async function POST(request: Request) {
 
       const settings = await tx.storeSetting.findUnique({
         where: { id: "default" },
+        select: { receiptFooter: true },
       });
 
       return {
         order,
         receiptFooter:
-          settings?.receiptFooter ??
-          "Thank you for shopping with DREEVV. Exchange within 7 days with receipt.",
+          settings?.receiptFooter?.trim() ||
+          "Exchange within 7 days with receipt & original tag.",
       };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     revalidateStorefront();
     return NextResponse.json(result, { status: 201 });

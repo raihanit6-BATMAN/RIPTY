@@ -56,7 +56,10 @@ export function StorefrontShell({
             liveSettings
               ? {
                   heroTag: liveSettings.heroTag,
+                  heroMediaType: liveSettings.heroMediaType,
                   heroVideoUrl: liveSettings.heroVideoUrl,
+                  heroAltVideoUrl: liveSettings.heroAltVideoUrl,
+                  heroImageUrl: liveSettings.heroImageUrl,
                 }
               : undefined
           }

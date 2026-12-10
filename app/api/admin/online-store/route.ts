@@ -5,7 +5,7 @@ import { getAdminSession } from "@/src/lib/adminAuth";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 const onlineStorePatchSchema = z.object({
-  section: z.enum(["announcement", "hero", "look"]),
+  section: z.enum(["announcement", "hero", "showcase", "look"]),
   announcementEnabled: z.boolean().optional(),
   announcementItems: z.array(z.string().trim().min(1)).optional(),
   announcementLink: z.string().trim().optional(),
@@ -13,7 +13,16 @@ const onlineStorePatchSchema = z.object({
   heroTag: z.string().trim().min(1).optional(),
   heroCtaText: z.string().trim().min(1).optional(),
   heroCtaHref: z.string().trim().min(1).optional(),
+  heroMediaType: z.enum(["video", "image"]).optional(),
   heroVideoUrl: z.string().trim().optional(),
+  heroAltVideoUrl: z.string().trim().optional(),
+  heroImageUrl: z.string().trim().optional(),
+  showcaseMediaType: z.enum(["video", "image"]).optional(),
+  showcaseVideoUrl: z.string().trim().optional(),
+  showcaseAltVideoUrl: z.string().trim().optional(),
+  showcaseImageUrl: z.string().trim().optional(),
+  showcaseLeftImage: z.string().trim().optional(),
+  showcaseRightImage: z.string().trim().optional(),
   look: z
     .object({
       id: z.string().optional(),
@@ -109,7 +118,10 @@ export async function PATCH(request: Request) {
           heroTag: d.heroTag ?? "DROP 01",
           heroCtaText: d.heroCtaText ?? "Explore Products",
           heroCtaHref: d.heroCtaHref ?? "/shop",
+          heroMediaType: d.heroMediaType ?? "video",
           heroVideoUrl: d.heroVideoUrl ?? "",
+          heroAltVideoUrl: d.heroAltVideoUrl ?? "",
+          heroImageUrl: d.heroImageUrl ?? "",
         },
         create: {
           id: "default",
@@ -117,7 +129,35 @@ export async function PATCH(request: Request) {
           heroTag: d.heroTag ?? "DROP 01",
           heroCtaText: d.heroCtaText ?? "Explore Products",
           heroCtaHref: d.heroCtaHref ?? "/shop",
+          heroMediaType: d.heroMediaType ?? "video",
           heroVideoUrl: d.heroVideoUrl ?? "",
+          heroAltVideoUrl: d.heroAltVideoUrl ?? "",
+          heroImageUrl: d.heroImageUrl ?? "",
+        },
+      });
+      revalidateStorefront();
+      return NextResponse.json({ settings: updated });
+    }
+
+    if (d.section === "showcase") {
+      const updated = await prisma.storeSetting.upsert({
+        where: { id: "default" },
+        update: {
+          showcaseMediaType: d.showcaseMediaType ?? "video",
+          showcaseVideoUrl: d.showcaseVideoUrl ?? "",
+          showcaseAltVideoUrl: d.showcaseAltVideoUrl ?? "",
+          showcaseImageUrl: d.showcaseImageUrl ?? "",
+          showcaseLeftImage: d.showcaseLeftImage ?? "",
+          showcaseRightImage: d.showcaseRightImage ?? "",
+        },
+        create: {
+          id: "default",
+          showcaseMediaType: d.showcaseMediaType ?? "video",
+          showcaseVideoUrl: d.showcaseVideoUrl ?? "",
+          showcaseAltVideoUrl: d.showcaseAltVideoUrl ?? "",
+          showcaseImageUrl: d.showcaseImageUrl ?? "",
+          showcaseLeftImage: d.showcaseLeftImage ?? "",
+          showcaseRightImage: d.showcaseRightImage ?? "",
         },
       });
       revalidateStorefront();

@@ -8,12 +8,12 @@ const EDITORIAL_FEATURES = [
   {
     tag: "SHOWROOM",
     title: "INSIDE THE DREEVV SHOWROOM",
-    meta: "EXPERIENCE IN PERSON • DHAKA",
+    meta: "EXPERIENCE IN PERSON • KHULNA",
     href: "/shop",
     isCrimsonFeature: false,
     image:
       "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=85",
-    alt: "Inside the DREEVV flagship showroom in Dhaka",
+    alt: "Inside the DREEVV flagship showroom in Khulna",
   },
   {
     tag: "QUALITY",
@@ -51,7 +51,7 @@ export function EditorialFeatures() {
             eyebrow="BEHIND THE LABEL"
             line1="STUDIO STORIES"
             line2="& FEATURES"
-            sticker="Dhaka • 2026"
+            sticker="Khulna • 2026"
           />
 
           <Link

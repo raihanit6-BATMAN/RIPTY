@@ -29,11 +29,15 @@ export const STORE_CONFIG = {
   storeName: "DREEVV",
   currencySymbol: "৳",
   business: {
-    address: "House 14, Road 11, Banani, Dhaka 1213",
+    address: "102/1 Majid Sarani (Beside City Inn Hotel), Shib Bari Mor, Khulna 9100",
     hours: "Daily · 11:30 AM – 9:30 PM",
-    phone: "+880 1700-000000",
-    email: "studio@dreevv.com",
-    instagram: "@dreevv.studio",
+    phone: "01410-673090",
+    email: "dreevvbd@gmail.com",
+    instagram: "@dreevv.bd",
+  },
+  delivery: {
+    insideKhulnaFee: 60,
+    outsideKhulnaFee: 120,
   },
   categories: [
     {

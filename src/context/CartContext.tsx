@@ -26,11 +26,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { formatPrice } from "@/src/config/store";
+import { formatPrice, STORE_CONFIG } from "@/src/config/store";
 
 export interface CartItem {
   key: string;
   productId?: string;
+  variantId?: string;
   name: string;
   size: string;
   price: number;
@@ -74,6 +75,7 @@ interface CartContextValue {
   closeCart: () => void;
   addToCart: (item: {
     productId?: string;
+    variantId?: string;
     name: string;
     size: string;
     price: number;
@@ -147,6 +149,14 @@ function CartDrawerSheet({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  const [deliveryZone, setDeliveryZone] = useState<"inside" | "outside">(
+    "inside"
+  );
+  const deliveryFee =
+    deliveryZone === "inside"
+      ? STORE_CONFIG.delivery.insideKhulnaFee
+      : STORE_CONFIG.delivery.outsideKhulnaFee;
+  const totalWithDelivery = finalTotal + deliveryFee;
 
   const dragX = useMotionValue(0);
   const backdropOpacity = useTransform(dragX, [0, 360], [1, 0]);
@@ -405,6 +415,43 @@ function CartDrawerSheet({
         {/* Footer Checkout Action */}
         {!orderNumber && items.length > 0 && (
           <div className="border-t border-[#E5E5E5] bg-[#FAFAFA] px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
+            {/* Delivery Zone Selector: Inside Khulna / Outside Khulna */}
+            <div className="mb-3">
+              <p className="mb-1.5 font-sans text-[11px] font-semibold tracking-[0.06em] text-[#555555] uppercase">
+                Delivery from Khulna
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryZone("inside")}
+                  className={`flex items-center justify-between border px-3 py-2 font-sans text-xs font-medium transition-colors ${
+                    deliveryZone === "inside"
+                      ? "border-[#111111] bg-[#111111] text-white"
+                      : "border-[#E5E5E5] bg-white text-[#111111] hover:border-[#111111]"
+                  }`}
+                >
+                  <span>Inside Khulna</span>
+                  <span className="font-mono text-[11px] tabular-nums">
+                    {formatPrice(STORE_CONFIG.delivery.insideKhulnaFee)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryZone("outside")}
+                  className={`flex items-center justify-between border px-3 py-2 font-sans text-xs font-medium transition-colors ${
+                    deliveryZone === "outside"
+                      ? "border-[#111111] bg-[#111111] text-white"
+                      : "border-[#E5E5E5] bg-white text-[#111111] hover:border-[#111111]"
+                  }`}
+                >
+                  <span>Outside Khulna</span>
+                  <span className="font-mono text-[11px] tabular-nums">
+                    {formatPrice(STORE_CONFIG.delivery.outsideKhulnaFee)}
+                  </span>
+                </button>
+              </div>
+            </div>
+
             <div className="mb-3 space-y-1.5">
               <div className="flex items-baseline justify-between">
                 <span className="font-sans text-sm text-[#555555]">
@@ -412,6 +459,19 @@ function CartDrawerSheet({
                 </span>
                 <span className="font-mono text-sm font-semibold text-[#111111] tabular-nums">
                   {formatPrice(subtotal)}
+                </span>
+              </div>
+
+              <div className="flex items-baseline justify-between">
+                <span className="font-sans text-xs text-[#555555]">
+                  Delivery (
+                  {deliveryZone === "inside"
+                    ? "Inside Khulna"
+                    : "Outside Khulna"}
+                  )
+                </span>
+                <span className="font-mono text-xs font-semibold text-[#111111] tabular-nums">
+                  {formatPrice(deliveryFee)}
                 </span>
               </div>
 
@@ -434,7 +494,7 @@ function CartDrawerSheet({
                   Total
                 </span>
                 <span className="font-mono text-lg font-bold text-[#111111] tabular-nums">
-                  {formatPrice(finalTotal)}
+                  {formatPrice(totalWithDelivery)}
                 </span>
               </div>
             </div>
@@ -524,6 +584,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addToCart = useCallback(
     (item: {
       productId?: string;
+      variantId?: string;
       name: string;
       size: string;
       price: number;
@@ -539,6 +600,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
               ? {
                   ...entry,
                   productId: entry.productId ?? item.productId,
+                  variantId: entry.variantId ?? item.variantId,
                   quantity: entry.quantity + 1,
                 }
               : entry

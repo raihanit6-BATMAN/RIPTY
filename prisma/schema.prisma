@@ -119,6 +119,7 @@ model Product {
   regularPrice Int
   salePrice    Int?
   images       Json             @default("[]")
+  colorImages  Json?
   option1Name  String?
   option2Name  String?
   isNew        Boolean          @default(false)
@@ -249,12 +250,23 @@ model StoreSetting {
   heroTag             String   @default("DROP 01")
   heroCtaText         String   @default("Explore Products")
   heroCtaHref         String   @default("/shop")
-  heroVideoUrl        String?  @default("")
-  dhakaDeliveryFee    Int      @default(80)
-  outsideDhakaFee     Int      @default(150)
-  bkashNumber         String?  @default("")
-  nagadNumber         String?  @default("")
-  receiptFooter       String   @default("Thank you for shopping with DREEVV. Exchange within 7 days with receipt.")
+  heroMediaType        String   @default("video")
+  heroVideoUrl         String?  @default("")
+  heroAltVideoUrl      String?  @default("")
+  heroImageUrl         String?  @default("")
+  showcaseMediaType    String   @default("video")
+  showcaseVideoUrl     String?  @default("")
+  showcaseAltVideoUrl  String?  @default("")
+  showcaseImageUrl     String?  @default("")
+  showcaseLeftImage    String?  @default("")
+  showcaseRightImage   String?  @default("")
+  dhakaDeliveryFee     Int      @default(80)
+  outsideDhakaFee      Int      @default(150)
+  bkashNumber          String?  @default("")
+  nagadNumber          String?  @default("")
+  exchangeEnabled      Boolean  @default(true)
+  noExchangeOnDiscount Boolean  @default(true)
+  receiptFooter        String   @default("Thank you for shopping with DREEVV. Exchange within 7 days with receipt.")
   updatedAt           DateTime @updatedAt
 }
 

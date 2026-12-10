@@ -92,6 +92,15 @@ export async function PATCH(
           where: { id },
           data: {
             ...productData,
+            colorImages:
+              productData.colorImages &&
+              Object.keys(productData.colorImages).length > 0
+                ? Object.fromEntries(
+                    Object.entries(productData.colorImages)
+                      .map(([k, arr]) => [k.trim(), arr.filter(Boolean)] as const)
+                      .filter(([k, arr]) => k.length > 0 && arr.length > 0)
+                  )
+                : undefined,
             description: productData.description || null,
             brand: productData.brand || null,
             collectionId: productData.collectionId || null,

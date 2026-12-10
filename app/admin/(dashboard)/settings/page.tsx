@@ -12,6 +12,8 @@ export default function AdminSettingsPage() {
   const [outsideFee, setOutsideFee] = useState("150");
   const [bkashNumber, setBkashNumber] = useState("");
   const [nagadNumber, setNagadNumber] = useState("");
+  const [exchangeEnabled, setExchangeEnabled] = useState(true);
+  const [noExchangeOnDiscount, setNoExchangeOnDiscount] = useState(true);
   const [receiptFooter, setReceiptFooter] = useState(
     "Thank you for shopping with DREEVV. Exchange within 7 days with receipt."
   );
@@ -35,6 +37,8 @@ export default function AdminSettingsPage() {
       setOutsideFee(String(s.outsideDhakaFee ?? 150));
       setBkashNumber(s.bkashNumber ?? "");
       setNagadNumber(s.nagadNumber ?? "");
+      setExchangeEnabled(s.exchangeEnabled ?? true);
+      setNoExchangeOnDiscount(s.noExchangeOnDiscount ?? true);
       setReceiptFooter(
         s.receiptFooter ??
           "Thank you for shopping with DREEVV. Exchange within 7 days with receipt."
@@ -61,6 +65,8 @@ export default function AdminSettingsPage() {
         outsideDhakaFee: Number(outsideFee) || 0,
         bkashNumber,
         nagadNumber,
+        exchangeEnabled,
+        noExchangeOnDiscount,
         receiptFooter,
       }),
     });
@@ -150,7 +156,7 @@ export default function AdminSettingsPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
-              Inside Dhaka Delivery Fee (৳)
+              Inside Khulna Delivery Fee (৳)
             </span>
             <input
               type="number"
@@ -164,7 +170,7 @@ export default function AdminSettingsPage() {
 
           <label className="block">
             <span className="mb-1 block font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
-              Outside Dhaka Delivery Fee (৳)
+              Outside Khulna Delivery Fee (৳)
             </span>
             <input
               type="number"
@@ -205,18 +211,94 @@ export default function AdminSettingsPage() {
           </label>
         </div>
 
-        <label className="block">
-          <span className="mb-1 block font-mono text-[10px] font-bold tracking-[0.12em] text-neutral-500 uppercase">
-            POS Receipt Footer Text
-          </span>
-          <input
-            type="text"
-            required
-            value={receiptFooter}
-            onChange={(e) => setReceiptFooter(e.target.value)}
-            className="h-10 w-full border border-neutral-300 px-3 text-sm"
-          />
-        </label>
+        {/* Flexible Receipt & Exchange Policy Controls */}
+        <div className="space-y-3 rounded-2xl border border-[#ECEEF2] bg-[#F6F7F9]/70 p-4">
+          <div>
+            <p className="font-sans text-[14px] font-semibold text-[#111111]">
+              POS Receipt &amp; Exchange Policy
+            </p>
+            <p className="font-sans text-[12px] text-[#6B7280]">
+              Control exchange rules anytime — turn off exchange during offers or block exchange on discounted items.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#ECEEF2] bg-white px-3.5 py-2.5 font-sans text-[13px] font-medium text-[#111111]">
+              <span>Allow Exchange Offer</span>
+              <input
+                type="checkbox"
+                checked={exchangeEnabled}
+                onChange={(e) => setExchangeEnabled(e.target.checked)}
+                className="h-4 w-4 accent-[#E11D2E]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#ECEEF2] bg-white px-3.5 py-2.5 font-sans text-[13px] font-medium text-[#111111]">
+              <span>No Exchange on Discount Items</span>
+              <input
+                type="checkbox"
+                checked={noExchangeOnDiscount}
+                onChange={(e) => setNoExchangeOnDiscount(e.target.checked)}
+                className="h-4 w-4 accent-[#E11D2E]"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setExchangeEnabled(true);
+                setNoExchangeOnDiscount(true);
+                setReceiptFooter(
+                  "Thank you for shopping with DREEVV. Exchange within 7 days with receipt. No exchange on discounted items."
+                );
+              }}
+              className="rounded-lg border border-[#ECEEF2] bg-white px-2.5 py-1.5 font-sans text-[11px] font-medium text-[#111111] hover:border-[#111111]"
+            >
+              7-Day Exchange (No Discount Exchange)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExchangeEnabled(true);
+                setNoExchangeOnDiscount(false);
+                setReceiptFooter(
+                  "Thank you for shopping with DREEVV. Exchange within 7 days with receipt."
+                );
+              }}
+              className="rounded-lg border border-[#ECEEF2] bg-white px-2.5 py-1.5 font-sans text-[11px] font-medium text-[#111111] hover:border-[#111111]"
+            >
+              7-Day Exchange (All Items)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExchangeEnabled(false);
+                setNoExchangeOnDiscount(true);
+                setReceiptFooter(
+                  "Thank you for shopping with DREEVV. No exchange or return on this purchase."
+                );
+              }}
+              className="rounded-lg border border-[#ECEEF2] bg-white px-2.5 py-1.5 font-sans text-[11px] font-medium text-[#E11D2E] hover:border-[#E11D2E]"
+            >
+              No Exchange / Final Sale
+            </button>
+          </div>
+
+          <label className="block">
+            <span className="mb-1 block font-sans text-[12px] font-medium text-[#6B7280]">
+              Custom Receipt Footer Text
+            </span>
+            <input
+              type="text"
+              required
+              value={receiptFooter}
+              onChange={(e) => setReceiptFooter(e.target.value)}
+              className="h-10 w-full rounded-xl border border-[#ECEEF2] bg-white px-3 text-[13px] text-[#111111] focus:border-[#111111] focus:outline-none"
+            />
+          </label>
+        </div>
 
         <div className="flex items-center justify-between pt-2">
           {saved ? (

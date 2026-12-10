@@ -39,6 +39,10 @@ export const productInputSchema = z.object({
   regularPrice: z.coerce.number().int().min(1, "Regular price must be > 0"),
   salePrice: z.coerce.number().int().min(1).nullable().optional(),
   images: z.array(z.string().trim().min(1)).default([]),
+  colorImages: z
+    .record(z.string(), z.array(z.string().trim().min(1)))
+    .nullable()
+    .optional(),
   option1Name: z.string().trim().nullable().optional(),
   option2Name: z.string().trim().nullable().optional(),
   isNew: z.boolean().default(false),
@@ -106,5 +110,7 @@ export const storeSettingsSchema = z.object({
   outsideDhakaFee: z.coerce.number().int().min(0),
   bkashNumber: z.string().trim().nullable().optional(),
   nagadNumber: z.string().trim().nullable().optional(),
+  exchangeEnabled: z.boolean().default(true),
+  noExchangeOnDiscount: z.boolean().default(true),
   receiptFooter: z.string().trim().min(1),
 });

@@ -34,10 +34,18 @@ export interface CatalogQueryState {
   q: string;
 }
 
+export interface ColorSizeVariantInfo {
+  size: string;
+  stock: number;
+  variantId?: string;
+  price?: number;
+}
+
 export type ProductWithStock = Product & {
   inStock?: boolean;
   stock?: number;
   sizeStock?: Record<string, number>;
+  colorSizeVariants?: Record<string, ColorSizeVariantInfo[]>;
 };
 
 export const DEFAULT_CATALOG_STATE: CatalogQueryState = {
@@ -491,9 +499,9 @@ function sneakerToProduct(sneaker: SneakerItem): Product {
         "Half sizes recommended to size up for a relaxed fit",
       ],
       shippingAndReturns: [
-        "Inside Dhaka: 24-hour express courier delivery",
-        "Nationwide Bangladesh: 48–72 hours via tracked courier",
-        "7-day hassle-free size exchange at our Dhaka studio or via courier",
+        "Inside Khulna: Same-day / 24-hour express courier delivery",
+        "Outside Khulna (Nationwide Bangladesh): 48–72 hours via tracked courier",
+        "7-day hassle-free size exchange at our Khulna showroom or via courier",
       ],
       detailImage: sneaker.hoverImage || sneaker.primaryImage,
     },

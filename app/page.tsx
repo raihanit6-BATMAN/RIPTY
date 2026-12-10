@@ -80,7 +80,16 @@ async function LiveHomeContent({ logos }: { logos: string[] }) {
         <ShopByCategory liveCategories={liveCategories} />
       </SectionTransition>
       <BrandLogoMarquee logos={logos} />
-      <SplitVideoShowcase />
+      <SplitVideoShowcase
+        liveShowcase={{
+          mediaType: liveSettings.showcaseMediaType,
+          videoUrl: liveSettings.showcaseVideoUrl,
+          altVideoUrl: liveSettings.showcaseAltVideoUrl,
+          imageUrl: liveSettings.showcaseImageUrl,
+          leftImage: liveSettings.showcaseLeftImage,
+          rightImage: liveSettings.showcaseRightImage,
+        }}
+      />
       <SectionTransition>
         <EditorialFeatures />
       </SectionTransition>

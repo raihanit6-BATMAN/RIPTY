@@ -321,12 +321,41 @@ export function ProductDetail({
   const prefersReducedMotion = useReducedMotion();
   const { addToCart, isWishlisted, toggleWishlist } = useCart();
 
+  const productWithStock = product as Product & {
+    colorSizeVariants?: Record<
+      string,
+      { size: string; stock: number; variantId?: string; price?: number }[]
+    >;
+  };
+
+  const getStockMapForColor = (colorName?: string): Record<string, number> => {
+    const map: Record<string, number> = {};
+    const perColorMap = productWithStock.colorSizeVariants;
+    if (perColorMap && colorName) {
+      const colorEntries = perColorMap[colorName] ?? [];
+      const bySize = new Map(
+        colorEntries.map((entry) => [entry.size, entry.stock])
+      );
+      for (const sz of product.sizes) {
+        map[sz] = bySize.get(sz) ?? 0;
+      }
+      return map;
+    }
+    for (const sz of product.sizes) {
+      map[sz] = getSizeStock(product, sz);
+    }
+    return map;
+  };
+
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [mobileSlideIdx, setMobileSlideIdx] = useState(0);
-  const [selectedSize, setSelectedSize] = useState<string | null>(
-    product.sizes.length === 1 ? product.sizes[0] : null
-  );
+  const [selectedSize, setSelectedSize] = useState<string | null>(() => {
+    const initialColorName = product.colors[0]?.name;
+    const initialMap = getStockMapForColor(initialColorName);
+    const firstInStock = product.sizes.find((sz) => (initialMap[sz] ?? 0) > 0);
+    return firstInStock ?? null;
+  });
   const [sizeError, setSizeError] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
@@ -348,11 +377,30 @@ export function ProductDetail({
 
   const sizeStockMap = useMemo(() => {
     const map: Record<string, number> = {};
+    const perColorMap = productWithStock.colorSizeVariants;
+    if (perColorMap && activeColor?.name) {
+      const colorEntries = perColorMap[activeColor.name] ?? [];
+      const bySize = new Map(
+        colorEntries.map((entry) => [entry.size, entry.stock])
+      );
+      for (const sz of product.sizes) {
+        map[sz] = bySize.get(sz) ?? 0;
+      }
+      return map;
+    }
     for (const sz of product.sizes) {
       map[sz] = getSizeStock(product, sz);
     }
     return map;
-  }, [product]);
+  }, [product, productWithStock.colorSizeVariants, activeColor]);
+
+  const activeVariantInfo = useMemo(() => {
+    if (!selectedSize || !activeColor?.name) return null;
+    const entries = productWithStock.colorSizeVariants?.[activeColor.name];
+    return entries?.find((e) => e.size === selectedSize) ?? null;
+  }, [productWithStock.colorSizeVariants, activeColor, selectedSize]);
+
+  const activePrice = activeVariantInfo?.price ?? product.price;
 
   const totalStock = useMemo(
     () => Object.values(sizeStockMap).reduce((sum, n) => sum + n, 0),
@@ -360,6 +408,27 @@ export function ProductDetail({
   );
   const isSoldOut = totalStock <= 0;
   const selectedSizeStock = selectedSize ? (sizeStockMap[selectedSize] ?? 0) : 0;
+
+  const handleSelectColor = (idx: number) => {
+    const nextColor = product.colors[idx];
+    setSelectedColorIdx(idx);
+    setActiveImageIdx(0);
+    setMobileSlideIdx(0);
+    setSizeError(false);
+    if (mobileCarouselRef.current) {
+      mobileCarouselRef.current.scrollTo({ left: 0 });
+    }
+    if (nextColor) {
+      const nextStockMap = getStockMapForColor(nextColor.name);
+      if (selectedSize && (nextStockMap[selectedSize] ?? 0) > 0) {
+        return;
+      }
+      const firstInStock = product.sizes.find(
+        (sz) => (nextStockMap[sz] ?? 0) > 0
+      );
+      setSelectedSize(firstInStock ?? null);
+    }
+  };
 
   const discountPct = getDiscountPercent(product);
   const isNew = isNewArrivalProduct(product);
@@ -400,9 +469,11 @@ export function ProductDetail({
     }
 
     addToCart({
+      productId: product.id,
+      variantId: activeVariantInfo?.variantId,
       name: product.name,
       size: selectedSize,
-      price: product.price,
+      price: activePrice,
       colorName: activeColor?.name,
       image: images[0],
     });
@@ -469,10 +540,10 @@ export function ProductDetail({
       title: "Delivery & Exchange",
       content: (
         <ul className="list-disc space-y-1.5 pl-4 font-sans text-xs leading-relaxed text-neutral-600">
-          <li>Inside Dhaka: 24-hour express courier delivery.</li>
-          <li>Nationwide Bangladesh: 48–72 hours via tracked courier.</li>
+          <li>Inside Khulna: Same-day / 24-hour express courier delivery.</li>
+          <li>Outside Khulna (Nationwide Bangladesh): 48–72 hours via tracked courier.</li>
           <li>
-            7-day easy size exchange at our Dhaka studio showroom or via courier.
+            7-day easy size exchange at our Khulna showroom (Shib Bari Mor) or via courier.
           </li>
         </ul>
       ),
@@ -633,9 +704,9 @@ export function ProductDetail({
             {/* Price in ৳ */}
             <div className="mt-4 flex flex-wrap items-baseline gap-2.5 border-b border-neutral-200 pb-5 tabular-nums">
               <span className="font-sans text-2xl font-semibold tracking-[-0.01em] text-[#111111]">
-                {formatPrice(product.price)}
+                {formatPrice(activePrice)}
               </span>
-              {product.originalPrice && product.originalPrice > product.price && (
+              {product.originalPrice && product.originalPrice > activePrice && (
                 <>
                   <span className="font-sans text-sm font-normal text-neutral-400 line-through">
                     {formatPrice(product.originalPrice)}
@@ -663,26 +734,24 @@ export function ProductDetail({
                       <button
                         key={color.name}
                         type="button"
-                        onClick={() => {
-                          setSelectedColorIdx(idx);
-                          setActiveImageIdx(0);
-                          setMobileSlideIdx(0);
-                          if (mobileCarouselRef.current) {
-                            mobileCarouselRef.current.scrollTo({ left: 0 });
-                          }
-                        }}
+                        onClick={() => handleSelectColor(idx)}
                         aria-label={`Select color ${color.name}`}
                         aria-pressed={isSelected}
-                        className={`flex h-9 w-9 items-center justify-center rounded-full border-2 p-0.5 transition-transform active:scale-95 ${
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 font-sans text-[12px] font-medium transition-all active:scale-95 ${
                           isSelected
-                            ? "border-[#0A0A0A]"
-                            : "border-transparent hover:border-neutral-300"
+                            ? "border-[#111111] bg-[#111111] text-white"
+                            : "border-neutral-300 bg-white text-[#111111] hover:border-[#111111]"
                         }`}
                       >
                         <span
-                          className="h-full w-full rounded-full border border-black/15"
+                          className={`h-3.5 w-3.5 shrink-0 rounded-full ${
+                            isSelected
+                              ? "border border-white/60"
+                              : "border border-black/20"
+                          }`}
                           style={{ backgroundColor: color.hex }}
                         />
+                        <span>{color.name}</span>
                       </button>
                     );
                   })}
