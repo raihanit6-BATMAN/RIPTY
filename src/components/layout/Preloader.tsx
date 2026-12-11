@@ -24,38 +24,20 @@ interface BrandGlyph {
   exitClip: string;
 }
 
-const PRELOADER_SESSION_KEY = "dreevv_preloader_seen";
-const COUNT_DURATION_MS = 850;
-const FAILSAFE_MAX_MS = 2100;
+const COUNT_DURATION_MS = 1750;
+const FAILSAFE_MAX_MS = 3800;
 
-// Module-level continuity so Suspense hydration swaps NEVER restart the preloader from 000
+// In-memory continuity only: preserves smooth progress across Suspense hydration
+// swaps and SPA back-navigation, while playing cleanly on every fresh page load/refresh.
 let sharedStartTime: number | null = null;
 let sharedCompleted = false;
 
 export function hasPreloaderCompleted(): boolean {
-  if (sharedCompleted) return true;
-  if (typeof window !== "undefined") {
-    try {
-      if (window.sessionStorage.getItem(PRELOADER_SESSION_KEY) === "1") {
-        sharedCompleted = true;
-        return true;
-      }
-    } catch {
-      // Ignore storage errors in restricted contexts
-    }
-  }
-  return false;
+  return sharedCompleted;
 }
 
 function markPreloaderCompleted() {
   sharedCompleted = true;
-  if (typeof window !== "undefined") {
-    try {
-      window.sessionStorage.setItem(PRELOADER_SESSION_KEY, "1");
-    } catch {
-      // Ignore storage errors
-    }
-  }
 }
 
 const BRAND_GLYPHS: readonly BrandGlyph[] = [
@@ -103,7 +85,7 @@ function PreloaderPhotoCard({
         y: card.offsetY,
       }}
       transition={{
-        duration: 0.18,
+        duration: 0.24,
         ease: SLICE_IN_EASE,
       }}
       style={{
@@ -133,7 +115,18 @@ function PreloaderPhotoCard({
 
 export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
   const prefersReducedMotion = useReducedMotion();
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(() => {
+    if (sharedStartTime === null || typeof performance === "undefined") {
+      return 0;
+    }
+    const raw = Math.min(
+      (performance.now() - sharedStartTime) / COUNT_DURATION_MS,
+      1
+    );
+    const eased =
+      raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+    return Math.round(eased * 100);
+  });
   const [phase, setPhase] = useState<PreloaderPhase>("counting");
   const [isDotHidden, setIsDotHidden] = useState(false);
 
@@ -173,6 +166,12 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
     }
     const startTime = sharedStartTime;
 
+    // Eagerly warm all 5 tossed photo cards so they appear crisp with zero decode delay
+    for (const card of preloaderCards) {
+      const preloadImg = new window.Image();
+      preloadImg.src = card.src;
+    }
+
     let rafId = 0;
     let wave2Timer = 0;
     let hideDotTimer = 0;
@@ -180,7 +179,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
     let doneTimer = 0;
     let lastShownCount = -1;
 
-    // Hard failsafe guarantees the preloader can NEVER stall or lock scrolling
+    // Hard failsafe (after full sequence) guarantees scrolling can never stall
     const failsafeTimer = window.setTimeout(finishAll, FAILSAFE_MAX_MS);
 
     const startExitSequence = () => {
@@ -189,18 +188,18 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
 
       wave2Timer = window.setTimeout(() => {
         setPhase("exit-wave-2");
-      }, 95);
+      }, 150);
 
       hideDotTimer = window.setTimeout(() => {
         setIsDotHidden(true);
-      }, 190);
+      }, 280);
 
       liftTimer = window.setTimeout(() => {
         setPhase("lifting");
         onRevealStart();
 
-        doneTimer = window.setTimeout(finishAll, 490);
-      }, 195);
+        doneTimer = window.setTimeout(finishAll, 580);
+      }, 300);
     };
 
     const tick = (now: number) => {
@@ -257,7 +256,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
       initial={{ y: "0%" }}
       animate={{ y: phase === "lifting" ? "-100%" : "0%" }}
       transition={{
-        duration: 0.48,
+        duration: 0.56,
         ease: CURTAIN_EASE,
       }}
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#000000] will-change-transform select-none"
@@ -274,10 +273,10 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
             }}
             transition={
               isCollapsingOrDone
-                ? { duration: 0.2, ease: CURTAIN_EASE }
+                ? { duration: 0.28, ease: CURTAIN_EASE }
                 : { duration: 0 }
             }
-            className="relative z-10 aspect-[3/4] max-h-[60vh] w-[min(260px,45vh)] sm:w-[min(340px,45vh)] md:w-[min(400px,45vh)]"
+            className="relative z-10 aspect-[3/4] max-h-[62vh] w-[min(280px,46vh)] sm:w-[min(360px,46vh)] md:w-[min(420px,46vh)]"
           >
             {(effectiveCount < (preloaderCards[0]?.triggerAt ?? 8) ||
               isCollapsingOrDone) && (
