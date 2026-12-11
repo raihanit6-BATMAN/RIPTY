@@ -7,7 +7,7 @@ import { PRODUCTS, type Product } from "@/src/data/products";
 import { ProductCard } from "@/src/components/catalog/ProductCard";
 import { EditorialHeading } from "@/src/components/ui/EditorialHeading";
 
-// Strictly 4 curated products (Sneaker, Garment/Hoodie, Football Jersey, Cap/Accessory)
+// Curated priority slugs first, then filled up to 12 items (3 desktop rows x 4 cards)
 const ARRIVAL_SLUGS = [
   "adidas-handball-spezial-suede",
   "dreevv-480gsm-boxy-hoodie",
@@ -15,7 +15,9 @@ const ARRIVAL_SLUGS = [
   "structured-6-panel-twill-cap",
 ] as const;
 
-function getFourNewArrivals(): Product[] {
+const MAX_ARRIVALS = 12;
+
+function getTwelveNewArrivals(): Product[] {
   const picked: Product[] = [];
   const seen = new Set<string>();
 
@@ -28,21 +30,21 @@ function getFourNewArrivals(): Product[] {
   }
 
   for (const item of PRODUCTS) {
-    if (picked.length >= 4) break;
+    if (picked.length >= MAX_ARRIVALS) break;
     if (!seen.has(item.id)) {
       picked.push(item);
       seen.add(item.id);
     }
   }
 
-  return picked.slice(0, 4);
+  return picked.slice(0, MAX_ARRIVALS);
 }
 
 export function NewArrivals({ liveProducts }: { liveProducts?: Product[] } = {}) {
   const products =
-    liveProducts && liveProducts.length >= 4
-      ? liveProducts.slice(0, 4)
-      : getFourNewArrivals();
+    liveProducts && liveProducts.length > 0
+      ? liveProducts.slice(0, MAX_ARRIVALS)
+      : getTwelveNewArrivals();
   const prefersReducedMotion = useReducedMotion();
 
   return (
@@ -82,17 +84,17 @@ export function NewArrivals({ liveProducts }: { liveProducts?: Product[] } = {})
           </Link>
         </motion.div>
 
-        {/* Strictly 1 Desktop Row of 4 Red-Accent Hover Studio Cards */}
-        <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4 lg:grid-cols-4">
+        {/* 3 Desktop Rows of 4 Red-Accent Hover Studio Cards (12 Products) */}
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 md:gap-x-4 md:gap-y-10 lg:grid-cols-4">
           {products.map((product, idx) => (
             <motion.div
               key={product.id}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
+              viewport={{ once: true, amount: 0.1 }}
               transition={{
                 duration: 0.45,
-                delay: prefersReducedMotion ? 0 : idx * 0.06,
+                delay: prefersReducedMotion ? 0 : (idx % 4) * 0.05,
                 ease: [0.22, 1, 0.36, 1],
               }}
             >

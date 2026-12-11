@@ -54,10 +54,12 @@ function ProductDetailSkeleton() {
 
 async function ProductDetailContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ color?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, { color }] = await Promise.all([params, searchParams]);
   const [product, allProducts] = await Promise.all([
     getLiveProductBySlug(slug),
     getLiveCatalogProducts(),
@@ -69,13 +71,21 @@ async function ProductDetailContent({
 
   const relatedProducts = getLiveRelatedProducts(allProducts, product, 4);
 
-  return <ProductDetail product={product} relatedProducts={relatedProducts} />;
+  return (
+    <ProductDetail
+      product={product}
+      relatedProducts={relatedProducts}
+      initialColorName={color}
+    />
+  );
 }
 
 export default function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ color?: string }>;
 }) {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#111111]">
@@ -88,7 +98,7 @@ export default function ProductDetailPage({
         className="pt-[calc(4.5rem+env(safe-area-inset-top,0px))]"
       >
         <Suspense fallback={<ProductDetailSkeleton />}>
-          <ProductDetailContent params={params} />
+          <ProductDetailContent params={params} searchParams={searchParams} />
         </Suspense>
       </main>
     </div>

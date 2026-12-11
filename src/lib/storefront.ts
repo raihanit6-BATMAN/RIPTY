@@ -10,6 +10,14 @@ import {
   type ProductWithStock,
 } from "@/src/lib/catalog";
 
+export interface CategoryBentoImages {
+  sneakers?: string;
+  menClothing?: string;
+  womenClothing?: string;
+  accessories?: string;
+  sale?: string;
+}
+
 export interface LiveStorefrontSettings {
   announcementEnabled: boolean;
   announcementItems: string[];
@@ -28,6 +36,7 @@ export interface LiveStorefrontSettings {
   showcaseImageUrl: string;
   showcaseLeftImage: string;
   showcaseRightImage: string;
+  categoryBentoImages: CategoryBentoImages;
 }
 
 export interface LiveCategoryCard {
@@ -56,6 +65,7 @@ const DEFAULT_SETTINGS: LiveStorefrontSettings = {
   showcaseImageUrl: "",
   showcaseLeftImage: "",
   showcaseRightImage: "",
+  categoryBentoImages: {},
 };
 
 function normalizeStoreCategory(name: string): StoreCategory {
@@ -257,6 +267,25 @@ export async function getLiveStorefrontSettings(): Promise<LiveStorefrontSetting
       ? s.announcementItems.filter((x): x is string => typeof x === "string")
       : DEFAULT_SETTINGS.announcementItems;
 
+    const rawBento =
+      s.categoryBentoImages &&
+      typeof s.categoryBentoImages === "object" &&
+      !Array.isArray(s.categoryBentoImages)
+        ? (s.categoryBentoImages as Record<string, unknown>)
+        : {};
+    const categoryBentoImages: CategoryBentoImages = {
+      sneakers: typeof rawBento.sneakers === "string" ? rawBento.sneakers : "",
+      menClothing:
+        typeof rawBento.menClothing === "string" ? rawBento.menClothing : "",
+      womenClothing:
+        typeof rawBento.womenClothing === "string"
+          ? rawBento.womenClothing
+          : "",
+      accessories:
+        typeof rawBento.accessories === "string" ? rawBento.accessories : "",
+      sale: typeof rawBento.sale === "string" ? rawBento.sale : "",
+    };
+
     return {
       announcementEnabled: s.announcementEnabled,
       announcementItems:
@@ -276,6 +305,7 @@ export async function getLiveStorefrontSettings(): Promise<LiveStorefrontSetting
       showcaseImageUrl: s.showcaseImageUrl || "",
       showcaseLeftImage: s.showcaseLeftImage || "",
       showcaseRightImage: s.showcaseRightImage || "",
+      categoryBentoImages,
     };
   } catch {
     return DEFAULT_SETTINGS;

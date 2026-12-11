@@ -15,7 +15,8 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Menu,
   Search,
@@ -598,6 +599,53 @@ function TopNavTrigger({
   );
 }
 
+const MOBILE_DRILL_MENUS: Record<
+  NavMenuKey,
+  {
+    title: string;
+    links: readonly { label: string; href: string }[];
+  }
+> = {
+  new: {
+    title: "New",
+    links: [
+      { label: "New Arrivals", href: "/shop?collection=new" },
+      { label: "Best Sellers", href: "/shop?sort=featured" },
+      { label: "Shoes / Sneakers", href: "/shop?collection=new&category=sneakers" },
+      { label: "Clothing", href: "/shop?collection=new&category=clothing" },
+      { label: "Accessories", href: "/shop?collection=new&category=accessories" },
+    ],
+  },
+  men: {
+    title: "Men",
+    links: [
+      { label: "New Arrivals", href: "/shop?gender=men&collection=new" },
+      { label: "Shoes", href: "/shop?gender=men&category=sneakers" },
+      { label: "Clothing", href: "/shop?gender=men&category=clothing" },
+      { label: "Accessories", href: "/shop?gender=men&category=accessories" },
+      { label: "Shop All Men", href: "/shop?gender=men" },
+    ],
+  },
+  women: {
+    title: "Women",
+    links: [
+      { label: "New Arrivals", href: "/shop?gender=women&collection=new" },
+      { label: "Shoes", href: "/shop?gender=women&category=sneakers" },
+      { label: "Clothing", href: "/shop?gender=women&category=clothing" },
+      { label: "Accessories", href: "/shop?gender=women&category=accessories" },
+      { label: "Shop All Women", href: "/shop?gender=women" },
+    ],
+  },
+  sale: {
+    title: "Sale",
+    links: [
+      { label: "All Sale", href: "/shop?sale=true" },
+      { label: "Shoes on Sale", href: "/shop?sale=true&category=sneakers" },
+      { label: "Clothing on Sale", href: "/shop?sale=true&category=clothing" },
+    ],
+  },
+};
+
 export interface NavbarProps {
   liveAnnouncement?: {
     enabled: boolean;
@@ -614,9 +662,9 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isPastHero, setIsPastHero] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [expandedMobileSection, setExpandedMobileSection] =
-    useState<NavMenuKey | null>("new");
-  const [mobileSubId, setMobileSubId] = useState<string | null>(null);
+  const [mobileDrillLevel, setMobileDrillLevel] = useState<NavMenuKey | null>(
+    null
+  );
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
@@ -1700,7 +1748,7 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
         </header>
       </div>
 
-      {/* Mobile Slide-Out Poster Drawer (Bold DREEVV Crimson Red + Giant White Condensed Links + White Close Pill) */}
+      {/* Mobile Slide-Out 2-Level Nike-Style Drill-Down Drawer (< lg ONLY) */}
       <AnimatePresence>
         {isMobileMenuOpen && (
           <>
@@ -1710,8 +1758,11 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              onClick={() => setIsMobileMenuOpen(false)}
+              transition={{ duration: 0.2 }}
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                setMobileDrillLevel(null);
+              }}
               aria-hidden="true"
               className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs lg:hidden"
             />
@@ -1732,295 +1783,180 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
               exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
               transition={
                 prefersReducedMotion
-                  ? { duration: 0.18 }
-                  : { type: "spring", bounce: 0, duration: 0.38 }
+                  ? { duration: 0.16 }
+                  : { type: "spring", bounce: 0, duration: 0.34 }
               }
-              className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-full max-w-sm flex-col justify-between overflow-x-hidden overflow-y-auto overscroll-contain bg-[#C8102E] px-5 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-white shadow-2xl sm:px-7 lg:hidden"
+              className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-[86vw] max-w-[340px] flex-col overflow-hidden bg-white text-[#111111] shadow-2xl lg:hidden"
             >
-              <div>
-                {/* Poster Header: White DREEVV + Crisp White "× Close" Pill Button */}
-                <div className="flex items-center justify-between border-b border-white/20 pb-5">
-                  <Link
-                    href="/"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="font-display text-3xl leading-none font-black tracking-[-0.02em] text-white uppercase"
-                  >
-                    DREEVV
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    aria-label="Close navigation menu"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 font-sans text-xs font-bold text-[#C8102E] shadow-sm transition-transform active:scale-95"
-                  >
-                    <X className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    <span>Close</span>
-                  </button>
-                </div>
-
-                {/* Giant Stacked White Condensed Accordion Categories */}
-                <nav
-                  aria-label="Mobile categories"
-                  className="mt-5 flex flex-col"
+              {/* Top Bar */}
+              <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3.5">
+                <Link
+                  href="/"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setMobileDrillLevel(null);
+                  }}
+                  className="font-brand text-lg leading-none font-extrabold tracking-[-0.02em] uppercase"
                 >
-                  {TOP_NAV_ITEMS.map((section, idx) => {
-                    const isExpanded = expandedMobileSection === section.id;
+                  <span className="text-[#E11D2E]">DREE</span>
+                  <span className="text-[#111111]">VV</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setMobileDrillLevel(null);
+                  }}
+                  aria-label="Close navigation menu"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-neutral-100 active:scale-95"
+                >
+                  <X className="h-5 w-5" strokeWidth={2} />
+                </button>
+              </div>
 
-                    return (
-                      <motion.div
-                        key={section.id}
-                        initial={
-                          prefersReducedMotion ? false : { opacity: 0, x: 14 }
-                        }
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{
-                          duration: 0.28,
-                          delay: 0.04 + idx * 0.04,
-                          ease: SLOT_EASE,
-                        }}
-                        className="border-b border-white/20"
-                      >
+              {/* 2-Level Sliding Panels */}
+              <div className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+                <AnimatePresence mode="wait" initial={false}>
+                  {mobileDrillLevel === null ? (
+                    /* LEVEL 1: Root Categories */
+                    <motion.div
+                      key="mobile-level-1"
+                      initial={
+                        prefersReducedMotion ? { opacity: 0 } : { x: -24, opacity: 0 }
+                      }
+                      animate={{ x: 0, opacity: 1 }}
+                      exit={
+                        prefersReducedMotion ? { opacity: 0 } : { x: -24, opacity: 0 }
+                      }
+                      transition={{ duration: 0.2, ease: SLOT_EASE }}
+                      className="flex h-full flex-col justify-between px-5 py-5"
+                    >
+                      <nav aria-label="Mobile categories" className="space-y-1">
+                        {(
+                          [
+                            { id: "new", label: "New", hot: false },
+                            { id: "men", label: "Men", hot: false },
+                            { id: "women", label: "Women", hot: false },
+                            { id: "sale", label: "Sale", hot: true },
+                          ] as const
+                        ).map((row) => (
+                          <button
+                            key={row.id}
+                            type="button"
+                            onClick={() => setMobileDrillLevel(row.id)}
+                            className="flex w-full items-center justify-between rounded-xl px-2 py-3.5 text-left font-sans text-[22px] font-medium tracking-[-0.015em] text-[#111111] transition-colors hover:bg-neutral-100 active:bg-neutral-100"
+                          >
+                            <span className="flex items-center gap-2.5">
+                              <span>{row.label}</span>
+                              {row.hot && (
+                                <span className="rounded-full bg-[#E11D2E] px-2 py-0.5 font-sans text-[10px] font-bold tracking-[0.06em] text-white uppercase">
+                                  HOT
+                                </span>
+                              )}
+                            </span>
+                            <ChevronRight
+                              className="h-5 w-5 text-neutral-400"
+                              strokeWidth={2}
+                            />
+                          </button>
+                        ))}
+                      </nav>
+
+                      {/* Bottom Utility Links */}
+                      <div className="mt-8 space-y-2 border-t border-neutral-200 pt-5 pb-[env(safe-area-inset-bottom,0px)]">
+                        <Link
+                          href="/shop"
+                          onClick={() => {
+                            setIsMobileMenuOpen(false);
+                            setMobileDrillLevel(null);
+                          }}
+                          className="flex h-11 w-full items-center justify-between rounded-full bg-[#111111] px-5 font-sans text-[13px] font-semibold text-white transition-colors hover:bg-[#E11D2E]"
+                        >
+                          <span>Shop Full Catalog</span>
+                          <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                        </Link>
                         <button
                           type="button"
                           onClick={() => {
-                            setMobileSubId(null);
-                            setExpandedMobileSection((prev) =>
-                              prev === section.id ? null : section.id
-                            );
+                            setIsMobileMenuOpen(false);
+                            setMobileDrillLevel(null);
+                            openCart();
                           }}
-                          aria-expanded={isExpanded}
-                          className="flex w-full items-center justify-between py-3.5 text-left"
+                          className="flex w-full items-center justify-between rounded-xl px-2 py-2.5 font-sans text-[14px] font-medium text-[#111111] hover:bg-neutral-100"
                         >
-                          <span className="flex items-center gap-2.5 font-display text-4xl leading-[0.95] font-black tracking-[-0.01em] text-white uppercase">
-                            <span>{section.label}</span>
-                            {section.isAccent && (
-                              <span className="rounded-full bg-white px-2.5 py-0.5 font-sans text-[10px] font-bold tracking-wider text-[#C8102E]">
-                                HOT
-                              </span>
-                            )}
+                          <span className="flex items-center gap-2.5">
+                            <ShoppingBag className="h-4 w-4" strokeWidth={1.8} />
+                            <span>Shopping Bag</span>
                           </span>
-                          <ChevronDown
-                            className={`h-5 w-5 shrink-0 text-white/80 transition-transform duration-200 ${
-                              isExpanded ? "rotate-180 text-white" : ""
-                            }`}
-                            strokeWidth={2}
-                          />
+                          <span className="font-mono text-xs text-neutral-500">
+                            {cartCount}
+                          </span>
                         </button>
+                        <Link
+                          href="/shop"
+                          onClick={() => {
+                            setIsMobileMenuOpen(false);
+                            setMobileDrillLevel(null);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2.5 font-sans text-[14px] font-medium text-neutral-600 hover:bg-neutral-100 hover:text-[#111111]"
+                        >
+                          <User className="h-4 w-4" strokeWidth={1.8} />
+                          <span>Track Order &amp; Account</span>
+                        </Link>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    /* LEVEL 2: Sub-Menu with "‹ All" Back Header */
+                    <motion.div
+                      key={`mobile-level-2-${mobileDrillLevel}`}
+                      initial={
+                        prefersReducedMotion ? { opacity: 0 } : { x: 32, opacity: 0 }
+                      }
+                      animate={{ x: 0, opacity: 1 }}
+                      exit={
+                        prefersReducedMotion ? { opacity: 0 } : { x: 32, opacity: 0 }
+                      }
+                      transition={{ duration: 0.2, ease: SLOT_EASE }}
+                      className="px-5 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setMobileDrillLevel(null)}
+                        className="inline-flex items-center gap-1.5 rounded-lg py-1.5 pr-3 font-sans text-[14px] font-medium text-neutral-600 transition-colors hover:text-[#111111]"
+                      >
+                        <ChevronLeft className="h-4.5 w-4.5" strokeWidth={2} />
+                        <span>All</span>
+                      </button>
 
-                        <AnimatePresence initial={false}>
-                          {isExpanded && (() => {
-                            const activeMobileSub =
-                              section.subCategories.find(
-                                (s) => s.id === mobileSubId
-                              ) ?? null;
+                      <h3 className="mt-4 font-sans text-[24px] font-semibold tracking-[-0.02em] text-[#111111]">
+                        {MOBILE_DRILL_MENUS[mobileDrillLevel].title}
+                      </h3>
 
-                            const mobileSubProducts = activeMobileSub
-                              ? queryLiveProducts(
-                                  activeMobileSub.filter,
-                                  3,
-                                  Boolean(activeMobileSub.preferSaleSort)
-                                )
-                              : [];
-
-                            const mobileFeaturedCards = !activeMobileSub
-                              ? section.featuredSpecs.map((spec) => {
-                                  const match =
-                                    queryLiveProducts(
-                                      spec.filter,
-                                      1,
-                                      section.id === "sale"
-                                    )[0] ?? PRODUCTS[0];
-                                  return {
-                                    ...spec,
-                                    image: match?.colors[0]?.images[0] ?? "",
-                                  };
-                                })
-                              : [];
-
-                            const ctaHref = activeMobileSub
-                              ? activeMobileSub.href
-                              : section.shopAllHref;
-                            const ctaLabel = activeMobileSub
-                              ? activeMobileSub.viewAllLabel
-                              : section.shopAllLabel;
-
-                            return (
-                              <motion.div
-                                initial={
-                                  prefersReducedMotion
-                                    ? { opacity: 0 }
-                                    : { height: 0, opacity: 0 }
-                                }
-                                animate={
-                                  prefersReducedMotion
-                                    ? { opacity: 1 }
-                                    : { height: "auto", opacity: 1 }
-                                }
-                                exit={
-                                  prefersReducedMotion
-                                    ? { opacity: 0 }
-                                    : { height: 0, opacity: 0 }
-                                }
-                                transition={{ duration: 0.24, ease: SLOT_EASE }}
-                                className="overflow-hidden"
+                      <ul className="mt-4 divide-y divide-neutral-100">
+                        {MOBILE_DRILL_MENUS[mobileDrillLevel].links.map(
+                          (subLink) => (
+                            <li key={subLink.href + subLink.label}>
+                              <Link
+                                href={subLink.href}
+                                onClick={() => {
+                                  setIsMobileMenuOpen(false);
+                                  setMobileDrillLevel(null);
+                                }}
+                                className="flex items-center justify-between py-3.5 font-sans text-[16px] font-normal text-neutral-700 transition-colors hover:text-[#111111] active:text-[#E11D2E]"
                               >
-                                <div className="space-y-3.5 pb-4">
-                                  {/* Horizontally Scrollable Tappable Sub-Category Pills */}
-                                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setMobileSubId(null)}
-                                      className={`shrink-0 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.1em] uppercase transition-colors ${
-                                        mobileSubId === null
-                                          ? "bg-white text-[#C8102E]"
-                                          : "bg-white/15 text-white hover:bg-white/25"
-                                      }`}
-                                    >
-                                      Featured
-                                    </button>
-                                    {section.subCategories.map((sub) => {
-                                      const isSubActive =
-                                        mobileSubId === sub.id;
-                                      return (
-                                        <button
-                                          key={sub.id}
-                                          type="button"
-                                          onClick={() => setMobileSubId(sub.id)}
-                                          className={`shrink-0 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.1em] uppercase transition-colors ${
-                                            isSubActive
-                                              ? "bg-white text-[#C8102E]"
-                                              : "bg-white/15 text-white hover:bg-white/25"
-                                          }`}
-                                        >
-                                          {sub.label}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-
-                                  {/* Tap-to-Preview Horizontal Swipeable Card Strip */}
-                                  <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1">
-                                    {activeMobileSub
-                                      ? mobileSubProducts.map((product) => {
-                                          const img =
-                                            product.colors[0]?.images[0] ?? "";
-                                          const onSale = Boolean(
-                                            product.discountLabel ||
-                                              (product.originalPrice &&
-                                                product.originalPrice >
-                                                  product.price)
-                                          );
-                                          return (
-                                            <Link
-                                              key={product.id}
-                                              href={`/product/${product.slug}`}
-                                              onClick={() =>
-                                                setIsMobileMenuOpen(false)
-                                              }
-                                              className="w-36 shrink-0 snap-start overflow-hidden rounded-lg bg-white text-[#0A0A0A] shadow-sm transition-transform active:scale-[0.98]"
-                                            >
-                                              <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-100">
-                                                {onSale && (
-                                                  <span className="absolute top-2 left-2 z-10 bg-[#E11D2E] px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-[0.08em] text-white uppercase">
-                                                    SALE
-                                                  </span>
-                                                )}
-                                                {img && (
-                                                  /* eslint-disable-next-line @next/next/no-img-element */
-                                                  <img
-                                                    src={img}
-                                                    alt={product.name}
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    className="h-full w-full object-cover object-center"
-                                                  />
-                                                )}
-                                              </div>
-                                              <div className="p-2">
-                                                <p className="line-clamp-1 font-sans text-xs font-medium text-[#111111]">
-                                                  {product.name}
-                                                </p>
-                                                <p className="mt-0.5 font-sans text-[12px] font-semibold text-[#E11D2E] tabular-nums">
-                                                  {formatPrice(product.price)}
-                                                </p>
-                                              </div>
-                                            </Link>
-                                          );
-                                        })
-                                      : mobileFeaturedCards.map((card) => (
-                                          <Link
-                                            key={card.id}
-                                            href={card.href}
-                                            onClick={() =>
-                                              setIsMobileMenuOpen(false)
-                                            }
-                                            className="relative flex h-44 w-56 shrink-0 snap-start flex-col justify-end overflow-hidden rounded-lg bg-[#0A0A0A] p-3 text-white shadow-sm transition-transform active:scale-[0.98]"
-                                          >
-                                            {card.image && (
-                                              /* eslint-disable-next-line @next/next/no-img-element */
-                                              <img
-                                                src={card.image}
-                                                alt={card.title}
-                                                loading="lazy"
-                                                decoding="async"
-                                                className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
-                                              />
-                                            )}
-                                            <div
-                                              aria-hidden="true"
-                                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"
-                                            />
-                                            <div className="relative z-10">
-                                              <span className="font-mono text-[9px] font-bold tracking-[0.14em] text-white/80 uppercase">
-                                                {card.eyebrow}
-                                              </span>
-                                              <p className="mt-0.5 line-clamp-1 font-display text-xl leading-none font-black uppercase">
-                                                {card.title}
-                                              </p>
-                                            </div>
-                                          </Link>
-                                        ))}
-                                  </div>
-
-                                  {/* Dynamic Full-Width CTA Button */}
-                                  <Link
-                                    href={ctaHref}
-                                    onClick={() =>
-                                      handleCatalogLinkActivation(
-                                        activeMobileSub?.catalogPayload
-                                      )
-                                    }
-                                    className="flex w-full items-center justify-between rounded-md bg-white/15 px-3.5 py-2.5 font-mono text-[11px] font-bold tracking-[0.12em] text-white uppercase transition-colors hover:bg-white hover:text-[#C8102E] active:scale-[0.98]"
-                                  >
-                                    <span>{ctaLabel}</span>
-                                    <ArrowRight
-                                      className="h-3.5 w-3.5"
-                                      strokeWidth={2}
-                                    />
-                                  </Link>
-                                </div>
-                              </motion.div>
-                            );
-                          })()}
-                        </AnimatePresence>
-                      </motion.div>
-                    );
-                  })}
-                </nav>
-              </div>
-
-              <div className="mt-6 space-y-4 border-t border-white/20 pt-5">
-                <Link
-                  href="/shop"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex w-full items-center justify-between rounded-full bg-white px-5 py-3.5 font-sans text-xs font-bold tracking-[0.14em] text-[#C8102E] uppercase shadow-md transition-colors hover:bg-[#0A0A0A] hover:text-white active:scale-[0.98]"
-                >
-                  <span>Shop Full Catalog</span>
-                  <ArrowRight className="h-4 w-4" strokeWidth={2} />
-                </Link>
-                <p className="font-sans text-xs text-white/80">
-                  Express nationwide delivery · Easy 7-day size swap
-                </p>
+                                <span>{subLink.label}</span>
+                                <ChevronRight
+                                  className="h-4 w-4 text-neutral-300"
+                                  strokeWidth={2}
+                                />
+                              </Link>
+                            </li>
+                          )
+                        )}
+                      </ul>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             </motion.aside>
           </>

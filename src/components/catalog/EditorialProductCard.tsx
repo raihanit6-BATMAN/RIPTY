@@ -18,22 +18,30 @@ interface EditorialProductCardProps {
 }
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const MAX_VISIBLE_SWATCHES = 5;
 
 export function EditorialProductCard({ product }: EditorialProductCardProps) {
   const prefersReducedMotion = useReducedMotion();
   const { isWishlisted, toggleWishlist } = useCart();
 
   const [isHovered, setIsHovered] = useState(false);
+  const [activeColorIdx, setActiveColorIdx] = useState(0);
 
   const inStock = isProductInStock(product);
   const discountPct = getDiscountPercent(product);
   const isNew = isNewArrivalProduct(product);
   const wishlisted = isWishlisted(product.id);
 
-  const activeColor = product.colors[0];
-  const primaryImg = activeColor?.images[0] ?? "";
+  const hasMultipleColors = product.colors.length >= 2;
+  const activeColor = product.colors[activeColorIdx] ?? product.colors[0];
+  const primaryImg = activeColor?.images[0] ?? product.colors[0]?.images[0] ?? "";
   const secondaryImg = activeColor?.images[1] ?? primaryImg;
   const hasSecondary = Boolean(secondaryImg && secondaryImg !== primaryImg);
+
+  const productHref =
+    hasMultipleColors && activeColor?.name
+      ? `/product/${product.slug}?color=${encodeURIComponent(activeColor.name)}`
+      : `/product/${product.slug}`;
 
   const handleWishlist = (e: MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -48,6 +56,9 @@ export function EditorialProductCard({ product }: EditorialProductCardProps) {
       : isNew
         ? { label: "NEW", className: "bg-[#0A0A0A] text-white" }
         : null;
+
+  const visibleColors = product.colors.slice(0, MAX_VISIBLE_SWATCHES);
+  const overflowCount = Math.max(0, product.colors.length - MAX_VISIBLE_SWATCHES);
 
   return (
     <article
@@ -64,7 +75,7 @@ export function EditorialProductCard({ product }: EditorialProductCardProps) {
     >
       {/* 3:4 Portrait Image Stage — 100% Clean (No Quick-Add / Size Overlays) */}
       <Link
-        href={`/product/${product.slug}`}
+        href={productHref}
         className="relative block aspect-[3/4] w-full overflow-hidden bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]"
       >
         {/* Top-Left Status Pill (Only when relevant) */}
@@ -139,15 +150,69 @@ export function EditorialProductCard({ product }: EditorialProductCardProps) {
         )}
       </Link>
 
+      {/* Nike-Style Live Multi-Color Mini Thumbnail Switcher (2+ Colors Only) */}
+      {hasMultipleColors && (
+        <div className="mt-2 flex items-center gap-1.5">
+          {visibleColors.map((color, idx) => {
+            const isSelected = idx === activeColorIdx;
+            const thumbSrc = color.images[0] ?? "";
+            return (
+              <button
+                key={`${product.id}-color-${color.name}-${idx}`}
+                type="button"
+                onMouseEnter={() => setActiveColorIdx(idx)}
+                onClick={() => setActiveColorIdx(idx)}
+                aria-label={`Preview ${color.name}`}
+                aria-pressed={isSelected}
+                title={color.name}
+                className={`relative h-7 w-7 shrink-0 overflow-hidden rounded-[3px] border transition-all ${
+                  isSelected
+                    ? "border-[#111111] ring-1 ring-[#111111]"
+                    : "border-neutral-200 hover:border-neutral-500"
+                }`}
+              >
+                {thumbSrc ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={thumbSrc}
+                    alt={color.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : (
+                  <span
+                    className="block h-full w-full"
+                    style={{ backgroundColor: color.hex || "#111111" }}
+                  />
+                )}
+              </button>
+            );
+          })}
+          {overflowCount > 0 && (
+            <span className="font-sans text-[11px] font-medium text-[#737373] tabular-nums">
+              +{overflowCount}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Crisp Editorial Metadata Below */}
-      <div className="flex min-w-0 flex-1 flex-col pt-3">
-        <p className="truncate font-sans text-[10.5px] font-medium tracking-[0.08em] text-[#737373] uppercase">
-          {product.category === "Jerseys" ? "Football Jerseys" : product.category}
-          {product.subCategory ? ` / ${product.subCategory}` : ""}
-        </p>
+      <div className={`flex min-w-0 flex-1 flex-col ${hasMultipleColors ? "pt-2" : "pt-3"}`}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate font-sans text-[10.5px] font-medium tracking-[0.08em] text-[#737373] uppercase">
+            {product.category === "Jerseys" ? "Football Jerseys" : product.category}
+            {product.subCategory ? ` / ${product.subCategory}` : ""}
+          </p>
+          {hasMultipleColors && (
+            <span className="shrink-0 font-sans text-[11px] text-[#737373]">
+              {product.colors.length} Colours
+            </span>
+          )}
+        </div>
 
         <Link
-          href={`/product/${product.slug}`}
+          href={productHref}
           className="mt-1 line-clamp-1 font-sans text-[13.5px] font-medium text-[#111111] transition-colors duration-150 hover:text-[#E11D2E] focus-visible:outline-2 focus-visible:outline-[#E11D2E]"
         >
           {product.name}

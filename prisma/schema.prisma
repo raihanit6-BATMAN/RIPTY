@@ -260,6 +260,7 @@ model StoreSetting {
   showcaseImageUrl     String?  @default("")
   showcaseLeftImage    String?  @default("")
   showcaseRightImage   String?  @default("")
+  categoryBentoImages  Json?
   dhakaDeliveryFee     Int      @default(80)
   outsideDhakaFee      Int      @default(150)
   bkashNumber          String?  @default("")

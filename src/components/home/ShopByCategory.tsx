@@ -3,106 +3,236 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { EditorialHeading } from "@/src/components/ui/EditorialHeading";
-import type { LiveCategoryCard } from "@/src/lib/storefront";
+import { PRODUCTS, type Product } from "@/src/data/products";
+import type {
+  CategoryBentoImages,
+  LiveCategoryCard,
+} from "@/src/lib/storefront";
 
-const CATEGORY_CARDS = [
-  {
-    label: "SNEAKERS",
-    count: "01",
-    href: "/shop/sneakers",
-    image:
-      "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=1000&q=85",
-    alt: "DREEVV curated sneakers collection",
-  },
-  {
-    label: "GARMENTS",
-    count: "02",
-    href: "/shop/garments",
-    image:
-      "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=1000&q=85",
-    alt: "DREEVV heavyweight streetwear garments",
-  },
-  {
-    label: "JERSEYS",
-    count: "03",
-    href: "/shop/jerseys",
-    image:
-      "https://images.unsplash.com/photo-1577212017184-80cc0da11082?auto=format&fit=crop&w=1000&q=85",
-    alt: "DREEVV player-issue football jerseys",
-  },
-  {
-    label: "CAPS & GEAR",
-    count: "04",
-    href: "/shop/accessories",
-    image:
-      "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=1000&q=85",
-    alt: "DREEVV structured caps and everyday accessories",
-  },
-] as const;
+const DEFAULT_BENTO_IMAGES: Required<CategoryBentoImages> = {
+  menClothing:
+    "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=1000&q=85",
+  accessories:
+    "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=1000&q=85",
+  sneakers:
+    "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=1200&q=85",
+  womenClothing:
+    "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1000&q=85",
+  sale:
+    "https://images.unsplash.com/photo-1577212017184-80cc0da11082?auto=format&fit=crop&w=1000&q=85",
+};
+
+interface BentoCardConfig {
+  id: keyof CategoryBentoImages;
+  pill: string;
+  pillVariant: "white" | "black";
+  title: string;
+  href: string;
+  image: string;
+  alt: string;
+  meta: string;
+  surfaceBg: string;
+  isCrimson?: boolean;
+  gridClass: string;
+  isTall?: boolean;
+}
+
+function isClothingCategory(category: Product["category"]): boolean {
+  return category === "Garments" || category === "Jerseys";
+}
+
+function isAccessoryCategory(category: Product["category"]): boolean {
+  return category === "Accessories" || category === "Caps";
+}
 
 export function ShopByCategory({
-  liveCategories,
+  liveProducts,
+  bentoImages,
 }: {
   liveCategories?: LiveCategoryCard[] | null;
+  liveProducts?: Product[];
+  bentoImages?: CategoryBentoImages | null;
 } = {}) {
-  const cards =
-    liveCategories && liveCategories.length >= 4
-      ? liveCategories
-      : CATEGORY_CARDS;
+  const catalog =
+    liveProducts && liveProducts.length > 0 ? liveProducts : PRODUCTS;
+
+  const menClothingCount = catalog.filter(
+    (p) =>
+      isClothingCategory(p.category) &&
+      (p.gender === "men" || p.gender === "unisex")
+  ).length;
+
+  const womenClothingCount = catalog.filter(
+    (p) =>
+      isClothingCategory(p.category) &&
+      (p.gender === "women" || p.gender === "unisex")
+  ).length;
+
+  const sneakersCount = catalog.filter((p) => p.category === "Sneakers").length;
+
+  const accessoriesCount = catalog.filter((p) =>
+    isAccessoryCategory(p.category)
+  ).length;
+
+  const saleCount = catalog.filter(
+    (p) => typeof p.originalPrice === "number" && p.originalPrice > p.price
+  ).length;
+
+  const cards: BentoCardConfig[] = [
+    {
+      id: "menClothing",
+      pill: "Men's Clothing",
+      pillVariant: "white",
+      title: "Discover Our Latest Men's Streetwear Edit",
+      href: "/shop?gender=men&category=clothing",
+      image: bentoImages?.menClothing || DEFAULT_BENTO_IMAGES.menClothing,
+      alt: "DREEVV Men's Clothing collection",
+      meta: `${menClothingCount} Products · DREEVV`,
+      surfaceBg: "bg-[#A6A8AB]",
+      gridClass:
+        "lg:col-start-1 lg:row-start-1 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+    },
+    {
+      id: "sneakers",
+      pill: "Sneakers",
+      pillVariant: "white",
+      title: "Elevate Your Rotation: Latest Limited Sneakers",
+      href: "/shop?category=sneakers",
+      image: bentoImages?.sneakers || DEFAULT_BENTO_IMAGES.sneakers,
+      alt: "DREEVV curated sneakers collection",
+      meta: `${sneakersCount} Products · Curated Floor`,
+      surfaceBg: "bg-[#18181B]",
+      gridClass:
+        "sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:row-span-2 min-h-[420px] lg:h-full lg:min-h-[642px] xl:min-h-[702px]",
+      isTall: true,
+    },
+    {
+      id: "womenClothing",
+      pill: "Women's Clothing",
+      pillVariant: "black",
+      title: "Clean Silhouettes: Women's Studio Collection",
+      href: "/shop?gender=women&category=clothing",
+      image: bentoImages?.womenClothing || DEFAULT_BENTO_IMAGES.womenClothing,
+      alt: "DREEVV Women's Clothing collection",
+      meta: `${womenClothingCount} Products · DREEVV`,
+      surfaceBg: "bg-[#CFC8BE]",
+      gridClass:
+        "lg:col-start-3 lg:row-start-1 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+    },
+    {
+      id: "accessories",
+      pill: "Accessories",
+      pillVariant: "black",
+      title: "Complete Your Fit with Everyday Essentials",
+      href: "/shop?category=accessories",
+      image: bentoImages?.accessories || DEFAULT_BENTO_IMAGES.accessories,
+      alt: "DREEVV caps and everyday accessories",
+      meta: `${accessoriesCount} Products · Studio Gear`,
+      surfaceBg: "bg-[#DFC3A6]",
+      gridClass:
+        "lg:col-start-1 lg:row-start-2 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+    },
+    {
+      id: "sale",
+      pill: "Sale",
+      pillVariant: "white",
+      title: "Limited Price Drops: Shop Active Markdowns",
+      href: "/shop?sale=true",
+      image: bentoImages?.sale || DEFAULT_BENTO_IMAGES.sale,
+      alt: "DREEVV Sale and hot drops",
+      meta:
+        saleCount > 0
+          ? `${saleCount} Products · Hot Drops`
+          : "Hot Drops · DREEVV",
+      surfaceBg: "bg-[#E11D2E]",
+      isCrimson: true,
+      gridClass:
+        "lg:col-start-3 lg:row-start-2 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+    },
+  ];
+
   return (
     <section
       aria-labelledby="shop-by-category-heading"
-      className="w-full bg-[#FFF7F8] py-16 text-[#0A0A0A] md:py-24"
+      className="w-full bg-[#FFFFFF] py-10 text-[#0A0A0A] md:py-14"
     >
-      <div className="mx-auto w-full max-w-[1680px] px-4 md:px-10">
-        {/* Big Readable 2-Line Stacked Display Header */}
-        <div className="mb-10 border-b-2 border-[#E11D2E]/15 pb-6 md:mb-12">
+      <div className="w-full max-w-none px-4 sm:px-6 lg:px-8">
+        {/* Single-Line Scroll-Synced Display Header (Preserved Scroll Wave & Hover Wipe) */}
+        <div className="mb-4 md:mb-5">
           <EditorialHeading
             id="shop-by-category-heading"
             eyebrow="CURATED FLOOR"
             line1="SHOP BY"
             line2="CATEGORY"
-            sticker="4 Departments"
+            sticker="5 Departments"
+            singleLine
           />
         </div>
 
-        {/* 4 Equal Editorial Category Cards in One Desktop Row */}
-        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        {/* 5-Card Reference Bento Grid: 2 Left + 1 Tall Center + 2 Right (Razor-thin 2px seam, square edges) */}
+        <div className="grid grid-cols-1 gap-[2px] sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2">
           {cards.map((card) => (
             <Link
-              key={card.label}
+              key={card.id}
               href={card.href}
-              className="group relative aspect-[4/4.8] w-full overflow-hidden rounded-none border-2 border-transparent bg-[#F0F0F0] transition-all duration-200 hover:border-[#E11D2E] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]"
+              className={`group relative flex w-full flex-col justify-between overflow-hidden rounded-none ${card.surfaceBg} ${card.gridClass} transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(10,10,10,0.14)] active:scale-[0.998] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]`}
             >
+              {/* Background Photo */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={card.image}
                 alt={card.alt}
                 loading="lazy"
                 decoding="async"
-                className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                className={`absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05] ${
+                  card.isCrimson ? "opacity-45 mix-blend-luminosity" : ""
+                }`}
               />
 
-              {/* Subtle bottom scrim for crisp contrast */}
+              {/* Subtle Gradient Scrim for Crisp Editorial Contrast */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/55 via-black/20 to-transparent"
+                className={`pointer-events-none absolute inset-0 ${
+                  card.isCrimson
+                    ? "bg-gradient-to-t from-[#B91220]/95 via-[#E11D2E]/60 to-[#E11D2E]/35"
+                    : "bg-gradient-to-t from-black/75 via-black/25 to-black/15"
+                }`}
               />
 
-              {/* Top-Left Red Index Pill */}
-              <span className="absolute top-3 left-3 z-10 rounded-full bg-[#E11D2E] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-white">
-                {card.count}
-              </span>
-
-              {/* Signature Bottom Label Bar: White -> Crimson Red Wipe on Hover */}
-              <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between bg-[#FFFFFF] px-3.5 py-2.5 text-[#0A0A0A] shadow-md transition-colors duration-300 group-hover:bg-[#E11D2E] group-hover:text-white sm:inset-x-4 sm:bottom-4 sm:px-4">
-                <span className="font-display text-xl leading-none font-black tracking-[0.03em] uppercase sm:text-2xl">
-                  {card.label}
+              {/* Top Bar: Micro Product Count + Subtle Corner Arrow */}
+              <div className="relative z-10 flex items-center justify-between p-4 sm:p-5">
+                <span className="text-[11px] font-medium tracking-[0.02em] text-white/90 drop-shadow-xs">
+                  {card.meta}
                 </span>
-                <ArrowUpRight
-                  className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  strokeWidth={2.3}
-                />
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-all duration-300 group-hover:bg-[#E11D2E] group-hover:text-white">
+                  <ArrowUpRight
+                    className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    strokeWidth={2.2}
+                  />
+                </span>
+              </div>
+
+              {/* Bottom Editorial Content: Pill Tag + 2-Line Title */}
+              <div className="relative z-10 p-4 pt-12 sm:p-5 sm:pt-16">
+                <span
+                  className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.01em] shadow-xs transition-colors duration-300 ${
+                    card.pillVariant === "white"
+                      ? "bg-white text-[#0A0A0A] group-hover:bg-[#0A0A0A] group-hover:text-white"
+                      : "bg-[#0A0A0A] text-white group-hover:bg-white group-hover:text-[#0A0A0A]"
+                  }`}
+                >
+                  {card.pill}
+                </span>
+
+                <h3
+                  className={`mt-2.5 max-w-[92%] font-sans font-semibold tracking-[-0.02em] text-white drop-shadow-xs ${
+                    card.isTall
+                      ? "text-xl leading-[1.22] sm:text-2xl"
+                      : "text-base leading-[1.28] sm:text-[18px]"
+                  }`}
+                >
+                  {card.title}
+                </h3>
               </div>
             </Link>
           ))}

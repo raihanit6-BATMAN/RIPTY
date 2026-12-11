@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -20,6 +21,10 @@ interface EditorialHeadingProps {
   /** "light" = white/blush canvas (blush -> crimson -> ink/red); "red" = solid crimson canvas */
   tone?: "light" | "red";
   align?: "left" | "center";
+  /** Guarantees scroll progress reaches 100% before document bottom (for footer headings) */
+  completeAtBottom?: boolean;
+  /** Renders line1 and line2 on a single horizontal baseline instead of stacked */
+  singleLine?: boolean;
   className?: string;
 }
 
@@ -82,6 +87,8 @@ export function EditorialHeading({
   sticker,
   tone = "light",
   align = "left",
+  completeAtBottom = false,
+  singleLine = false,
   className = "",
 }: EditorialHeadingProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,10 +100,65 @@ export function EditorialHeading({
     offset: ["start 88%", "start 18%"],
   });
 
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 68,
-    damping: 24,
-    mass: 0.45,
+  const bottomProgress = useMotionValue(0);
+
+  useEffect(() => {
+    if (!completeAtBottom || prefersReducedMotion) return;
+
+    let rafId = 0;
+
+    const updateProgress = () => {
+      rafId = 0;
+      const el = containerRef.current;
+      if (!el) return;
+      const vh = window.innerHeight;
+      const scrollY = window.scrollY;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+      const rect = el.getBoundingClientRect();
+      const elDocTop = rect.top + scrollY;
+
+      // Start filling as heading enters lower viewport; guarantee 1.0 slightly before maxScroll
+      const startScrollY = Math.max(0, elDocTop - vh * 0.94);
+      const endScrollY = Math.max(startScrollY + 1, maxScroll - 24);
+
+      if (maxScroll - scrollY <= 28) {
+        bottomProgress.set(1);
+        return;
+      }
+
+      const raw = (scrollY - startScrollY) / (endScrollY - startScrollY);
+      bottomProgress.set(Math.max(0, Math.min(1, raw)));
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateProgress);
+    };
+
+    updateProgress();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && document.body) {
+      resizeObserver = new ResizeObserver(scheduleUpdate);
+      resizeObserver.observe(document.body);
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      resizeObserver?.disconnect();
+    };
+  }, [completeAtBottom, prefersReducedMotion, bottomProgress]);
+
+  const activeSourceProgress = completeAtBottom ? bottomProgress : scrollYProgress;
+
+  const smoothProgress = useSpring(activeSourceProgress, {
+    stiffness: 85,
+    damping: 26,
+    mass: 0.4,
   });
 
   const y = useTransform(smoothProgress, [0, 0.45], [20, 0]);
@@ -133,10 +195,16 @@ export function EditorialHeading({
       >
         <h2
           id={id}
-          className="cursor-default font-display text-[clamp(2.6rem,6.6vw,5.25rem)] leading-[0.88] font-black tracking-[-0.01em] uppercase select-none"
+          className={`cursor-default font-display text-[clamp(2.6rem,6.6vw,5.25rem)] leading-[0.88] font-black tracking-[-0.01em] uppercase select-none ${
+            singleLine
+              ? `flex flex-wrap items-baseline gap-x-[0.24em] ${
+                  align === "center" ? "justify-center" : ""
+                }`
+              : ""
+          }`}
         >
           {/* LINE 1: Scroll-Synced Color Wave + Double-Line Offset Ghost on Hover */}
-          <span className="relative block">
+          <span className={`relative ${singleLine ? "inline-block" : "block"}`}>
             <motion.span
               aria-hidden="true"
               animate={
@@ -183,7 +251,11 @@ export function EditorialHeading({
           </span>
 
           {/* LINE 2: Architectural Two-Line Inline Scroll Wave -> Solid Fill Curtain Wipe on Hover */}
-          <span className="relative mt-0.5 block">
+          <span
+            className={`relative ${
+              singleLine ? "inline-block" : "mt-0.5 block"
+            }`}
+          >
             <span className="font-inline flex flex-wrap gap-x-[0.22em]">
               {prefersReducedMotion ? (
                 <span className={isLight ? "text-[#E11D2E]" : "text-white"}>
@@ -246,7 +318,11 @@ export function EditorialHeading({
                   }
             }
             transition={{ type: "spring", stiffness: 420, damping: 20 }}
-            className={`pointer-events-none mt-2 inline-flex items-center rounded-full px-3 py-1 font-sans text-[11px] leading-none font-bold tracking-[0.04em] shadow-md sm:absolute sm:-top-2 sm:-right-4 sm:mt-0 md:-right-12 ${
+            className={`pointer-events-none mt-2 inline-flex items-center rounded-full px-3 py-1 font-sans text-[11px] leading-none font-bold tracking-[0.04em] whitespace-nowrap shadow-md sm:absolute sm:-top-2 sm:mt-0 ${
+              singleLine
+                ? "sm:left-full sm:ml-3"
+                : "sm:-right-4 md:-right-12"
+            } ${
               isLight
                 ? "bg-[#0A0A0A] text-white group-hover/heading:bg-[#E11D2E]"
                 : "bg-white text-[#C8102E]"

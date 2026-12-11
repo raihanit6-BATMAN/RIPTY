@@ -5,7 +5,13 @@ import { getAdminSession } from "@/src/lib/adminAuth";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
 
 const onlineStorePatchSchema = z.object({
-  section: z.enum(["announcement", "hero", "showcase", "look"]),
+  section: z.enum([
+    "announcement",
+    "hero",
+    "showcase",
+    "categoryBento",
+    "look",
+  ]),
   announcementEnabled: z.boolean().optional(),
   announcementItems: z.array(z.string().trim().min(1)).optional(),
   announcementLink: z.string().trim().optional(),
@@ -23,6 +29,15 @@ const onlineStorePatchSchema = z.object({
   showcaseImageUrl: z.string().trim().optional(),
   showcaseLeftImage: z.string().trim().optional(),
   showcaseRightImage: z.string().trim().optional(),
+  categoryBentoImages: z
+    .object({
+      sneakers: z.string().trim().optional(),
+      menClothing: z.string().trim().optional(),
+      womenClothing: z.string().trim().optional(),
+      accessories: z.string().trim().optional(),
+      sale: z.string().trim().optional(),
+    })
+    .optional(),
   look: z
     .object({
       id: z.string().optional(),
@@ -159,6 +174,23 @@ export async function PATCH(request: Request) {
           showcaseLeftImage: d.showcaseLeftImage ?? "",
           showcaseRightImage: d.showcaseRightImage ?? "",
         },
+      });
+      revalidateStorefront();
+      return NextResponse.json({ settings: updated });
+    }
+
+    if (d.section === "categoryBento") {
+      const cleanBento = {
+        sneakers: d.categoryBentoImages?.sneakers ?? "",
+        menClothing: d.categoryBentoImages?.menClothing ?? "",
+        womenClothing: d.categoryBentoImages?.womenClothing ?? "",
+        accessories: d.categoryBentoImages?.accessories ?? "",
+        sale: d.categoryBentoImages?.sale ?? "",
+      };
+      const updated = await prisma.storeSetting.upsert({
+        where: { id: "default" },
+        update: { categoryBentoImages: cleanBento },
+        create: { id: "default", categoryBentoImages: cleanBento },
       });
       revalidateStorefront();
       return NextResponse.json({ settings: updated });

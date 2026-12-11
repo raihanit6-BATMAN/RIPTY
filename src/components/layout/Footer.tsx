@@ -45,17 +45,18 @@ export function Footer() {
     <footer className="mt-auto w-full overflow-x-clip bg-[#C8102E] text-white">
       {/* Compact Community / Newsletter Bar */}
       <div className="border-b border-white/20">
-        <div className="mx-auto flex w-full max-w-[1680px] flex-col items-start justify-between gap-4 px-4 py-6 md:px-10 md:py-9 lg:flex-row lg:items-center lg:gap-8">
+        <div className="mx-auto flex w-full max-w-[1680px] flex-col items-start justify-between gap-3.5 px-4 py-5 sm:py-6 md:px-10 md:py-9 lg:flex-row lg:items-center lg:gap-8">
           <div className="max-w-xl">
             <EditorialHeading
               tone="red"
+              completeAtBottom
               eyebrow="DREEVV INNER CIRCLE"
               line1="WANT FIRST ACCESS"
               line2="TO NEW DROPS?"
               sticker="Drop 01 VIP"
-              className="[&_h2]:text-[1.9rem] md:[&_h2]:text-[clamp(2.2rem,4.5vw,3.4rem)]"
+              className="[&_h2]:text-[1.75rem] sm:[&_h2]:text-[2rem] md:[&_h2]:text-[clamp(2.2rem,4.5vw,3.4rem)]"
             />
-            <p className="mt-2 max-w-md font-sans text-xs leading-relaxed text-white/90 sm:text-sm">
+            <p className="mt-1.5 max-w-md font-sans text-[12px] leading-snug text-white/90 sm:text-sm md:mt-2 md:leading-relaxed">
               Early access to Drop 01 restocks, limited sneakers &amp;
               player-issue club jerseys—straight from our Khulna showroom.
             </p>
@@ -63,7 +64,7 @@ export function Footer() {
 
           <form
             onSubmit={handleSubscribe}
-            className="flex w-full max-w-md flex-col gap-2 sm:flex-row"
+            className="flex w-full max-w-md flex-row items-center gap-1.5 sm:gap-2"
           >
             <input
               type="email"
@@ -73,23 +74,23 @@ export function Footer() {
                 setEmail(e.target.value);
                 if (subscribed) setSubscribed(false);
               }}
-              placeholder="Enter your email address"
+              placeholder="Your email address"
               aria-label="Email address"
-              className="h-11 flex-1 rounded-full border-2 border-white/45 bg-white/10 px-4 font-sans text-sm text-white placeholder:text-white/75 focus:border-white focus:bg-white/15 focus:outline-none md:h-12 md:px-5"
+              className="h-10 min-w-0 flex-1 rounded-full border border-white/45 bg-white/10 px-3.5 font-sans text-[13px] text-white placeholder:text-white/75 focus:border-white focus:bg-white/15 focus:outline-none md:h-12 md:border-2 md:px-5 md:text-sm"
             />
             <button
               type="submit"
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-5 font-display text-base font-black tracking-[0.08em] text-[#C8102E] uppercase shadow-lg transition-colors duration-200 hover:bg-[#0A0A0A] hover:text-white active:scale-[0.98] md:h-12 md:px-6"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 font-display text-sm font-black tracking-[0.08em] text-[#C8102E] uppercase shadow-md transition-colors duration-200 hover:bg-[#0A0A0A] hover:text-white active:scale-[0.98] md:h-12 md:gap-2 md:px-6 md:text-base"
             >
               {subscribed ? (
                 <>
-                  <Check className="h-4 w-4" strokeWidth={2.6} />
+                  <Check className="h-3.5 w-3.5 md:h-4 md:w-4" strokeWidth={2.6} />
                   <span>JOINED</span>
                 </>
               ) : (
                 <>
                   <span>SIGN UP</span>
-                  <ArrowUpRight className="h-4 w-4" strokeWidth={2.4} />
+                  <ArrowUpRight className="h-3.5 w-3.5 md:h-4 md:w-4" strokeWidth={2.4} />
                 </>
               )}
             </button>
@@ -98,8 +99,8 @@ export function Footer() {
       </div>
 
       {/* Compact 4-Column Navigation & Khulna Showroom Grid (Zero Wasted Gaps) */}
-      <div className="mx-auto w-full max-w-[1680px] px-4 py-6 md:px-10 md:py-9">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-12 lg:gap-8">
+      <div className="mx-auto w-full max-w-[1680px] px-4 py-5 sm:py-6 md:px-10 md:py-9">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:gap-x-6 sm:gap-y-5 lg:grid-cols-12 lg:gap-8">
           {/* Column 1: DREEVV Wordmark & Khulna Showroom Info */}
           <div className="col-span-2 lg:col-span-4">
             <Link

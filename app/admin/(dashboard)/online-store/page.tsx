@@ -77,7 +77,7 @@ async function uploadMediaFile(
 
 export default function AdminOnlineStorePage() {
   const [tab, setTab] = useState<
-    "lookbook" | "announcement" | "hero" | "showcase"
+    "lookbook" | "categoryBento" | "announcement" | "hero" | "showcase"
   >("lookbook");
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -110,6 +110,13 @@ export default function AdminOnlineStorePage() {
   const [showcaseLeftImage, setShowcaseLeftImage] = useState("");
   const [showcaseRightImage, setShowcaseRightImage] = useState("");
 
+  // Category Bento Cards state (Upload-only, ZERO image previews in Admin!)
+  const [bentoSneakers, setBentoSneakers] = useState("");
+  const [bentoMenClothing, setBentoMenClothing] = useState("");
+  const [bentoWomenClothing, setBentoWomenClothing] = useState("");
+  const [bentoAccessories, setBentoAccessories] = useState("");
+  const [bentoSale, setBentoSale] = useState("");
+
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/online-store");
     if (!res.ok) return;
@@ -137,6 +144,15 @@ export default function AdminOnlineStorePage() {
       setShowcaseImageUrl(s.showcaseImageUrl || "");
       setShowcaseLeftImage(s.showcaseLeftImage || "");
       setShowcaseRightImage(s.showcaseRightImage || "");
+      const bento =
+        s.categoryBentoImages && typeof s.categoryBentoImages === "object"
+          ? (s.categoryBentoImages as Record<string, string>)
+          : {};
+      setBentoSneakers(bento.sneakers || "");
+      setBentoMenClothing(bento.menClothing || "");
+      setBentoWomenClothing(bento.womenClothing || "");
+      setBentoAccessories(bento.accessories || "");
+      setBentoSale(bento.sale || "");
     }
   }, []);
 
@@ -230,6 +246,25 @@ export default function AdminOnlineStorePage() {
     if (res.ok) showSaved("Showcase Section saved & published live!");
   };
 
+  const saveCategoryBento = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/online-store", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        section: "categoryBento",
+        categoryBentoImages: {
+          sneakers: bentoSneakers,
+          menClothing: bentoMenClothing,
+          womenClothing: bentoWomenClothing,
+          accessories: bentoAccessories,
+          sale: bentoSale,
+        },
+      }),
+    });
+    if (res.ok) showSaved("Category Bento photos saved & published live!");
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-5 font-sans">
       <div>
@@ -259,6 +294,7 @@ export default function AdminOnlineStorePage() {
         {(
           [
             { id: "lookbook", label: "Lookbook (6 Avatars)" },
+            { id: "categoryBento", label: "Category Cards" },
             { id: "announcement", label: "Announcement Bar" },
             { id: "hero", label: "Hero Section" },
             { id: "showcase", label: "Showcase Section" },
@@ -282,6 +318,137 @@ export default function AdminOnlineStorePage() {
       {/* Tab 1: Visual 6-Avatar Lookbook Manager */}
       {tab === "lookbook" && (
         <AdminLookbookManager onSavedMessage={showSaved} />
+      )}
+
+      {/* Tab 1B: Category Bento Photos (Upload-only, ZERO image previews in Admin) */}
+      {tab === "categoryBento" && (
+        <form
+          onSubmit={saveCategoryBento}
+          className="space-y-4 rounded-2xl border border-[#ECEEF2] bg-white p-6"
+        >
+          <div>
+            <h3 className="text-[15px] font-semibold text-[#111111]">
+              Homepage &ldquo;Shop by Category&rdquo; Bento Cards
+            </h3>
+            <p className="mt-0.5 text-[12px] text-[#6B7280]">
+              Upload or paste a photo link for each of the 5 homepage category cards. Previews are hidden here to keep the Admin panel fast and lightweight.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {(
+              [
+                {
+                  slot: "bento-sneakers",
+                  title: "Sneakers (Center Tall Card)",
+                  hint: "Best ratio: tall portrait photo",
+                  value: bentoSneakers,
+                  setter: setBentoSneakers,
+                },
+                {
+                  slot: "bento-men",
+                  title: "Men's Clothing (Top Left)",
+                  hint: "Best ratio: clean horizontal / 4:3 studio photo",
+                  value: bentoMenClothing,
+                  setter: setBentoMenClothing,
+                },
+                {
+                  slot: "bento-women",
+                  title: "Women's Clothing (Top Right)",
+                  hint: "Best ratio: clean horizontal / 4:3 studio photo",
+                  value: bentoWomenClothing,
+                  setter: setBentoWomenClothing,
+                },
+                {
+                  slot: "bento-accessories",
+                  title: "Accessories (Bottom Left)",
+                  hint: "Best ratio: caps, bags, socks or studio object",
+                  value: bentoAccessories,
+                  setter: setBentoAccessories,
+                },
+                {
+                  slot: "bento-sale",
+                  title: "Sale / Hot Drops (Bottom Right Red Card)",
+                  hint: "Optional photo overlay on DREEVV Crimson card",
+                  value: bentoSale,
+                  setter: setBentoSale,
+                },
+              ] as const
+            ).map((item) => (
+              <div
+                key={item.slot}
+                className="space-y-2 rounded-2xl border border-[#ECEEF2] bg-[#FAFAFB] p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#111111]">
+                      {item.title}
+                    </p>
+                    <p className="text-[11px] text-[#6B7280]">{item.hint}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium ${
+                        item.value
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-[#ECEEF2] text-[#6B7280]"
+                      }`}
+                    >
+                      {item.value ? "Custom photo set" : "Using default"}
+                    </span>
+                    {item.value && (
+                      <button
+                        type="button"
+                        onClick={() => item.setter("")}
+                        className="text-[11px] font-medium text-[#6B7280] hover:text-[#E11D2E]"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#ECEEF2] bg-white px-3 text-[12px] font-medium text-[#111111] hover:border-[#111111]">
+                    {uploadingSlot === item.slot ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E11D2E]" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-[#E11D2E]" />
+                    )}
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        void handleSlotUpload(
+                          item.slot,
+                          e.target.files?.[0],
+                          "image",
+                          item.setter
+                        )
+                      }
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={item.value}
+                    onChange={(e) => item.setter(e.target.value)}
+                    placeholder="Or paste photo URL..."
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#ECEEF2] bg-white px-3 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            className="h-10 rounded-xl bg-[#E11D2E] px-6 text-[13px] font-medium text-white hover:bg-[#C81626]"
+          >
+            Save &amp; Publish Category Cards
+          </button>
+        </form>
       )}
 
       {/* Tab 2: Announcement Bar */}

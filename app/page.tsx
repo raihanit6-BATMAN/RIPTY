@@ -12,7 +12,6 @@ import { EditorialFeatures } from "@/src/components/home/EditorialFeatures";
 import { CustomerReviews } from "@/src/components/home/CustomerReviews";
 import {
   getLiveCatalogProducts,
-  getLiveHomepageCategories,
   getLiveStorefrontSettings,
 } from "@/src/lib/storefront";
 import { getLiveTryTheLooks } from "@/src/lib/lookbook";
@@ -62,13 +61,11 @@ function getHomepageLogos(): string[] {
 }
 
 async function LiveHomeContent({ logos }: { logos: string[] }) {
-  const [liveSettings, liveProducts, liveCategories, liveLooks] =
-    await Promise.all([
-      getLiveStorefrontSettings(),
-      getLiveCatalogProducts(),
-      getLiveHomepageCategories(),
-      getLiveTryTheLooks(),
-    ]);
+  const [liveSettings, liveProducts, liveLooks] = await Promise.all([
+    getLiveStorefrontSettings(),
+    getLiveCatalogProducts(),
+    getLiveTryTheLooks(),
+  ]);
 
   return (
     <StorefrontShell liveSettings={liveSettings}>
@@ -77,7 +74,10 @@ async function LiveHomeContent({ logos }: { logos: string[] }) {
         <NewArrivals liveProducts={liveProducts} />
       </SectionTransition>
       <SectionTransition>
-        <ShopByCategory liveCategories={liveCategories} />
+        <ShopByCategory
+          liveProducts={liveProducts}
+          bentoImages={liveSettings.categoryBentoImages}
+        />
       </SectionTransition>
       <BrandLogoMarquee logos={logos} />
       <SplitVideoShowcase

@@ -25,6 +25,9 @@ export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
   const [isVideoReady, setIsVideoReady] = useState(false);
   const [isFallbackImgLoaded, setIsFallbackImgLoaded] = useState(false);
   const [isCtaHovered, setIsCtaHovered] = useState(false);
+  const [heroVideoSrc, setHeroVideoSrc] = useState<string>(
+    liveHero?.heroVideoUrl?.trim() || MEDIA_CONFIG.hero.videoSrc
+  );
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -81,6 +84,7 @@ export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
       ) : (
         <video
           ref={videoRef}
+          src={heroVideoSrc}
           poster={MEDIA_CONFIG.hero.posterSrc}
           autoPlay
           loop
@@ -89,19 +93,20 @@ export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
           preload="metadata"
           onLoadedData={() => setIsVideoReady(true)}
           onCanPlay={() => setIsVideoReady(true)}
-          onError={() => setIsVideoReady(false)}
+          onError={() => {
+            const alt = liveHero?.heroAltVideoUrl?.trim();
+            if (alt && heroVideoSrc !== alt) {
+              setHeroVideoSrc(alt);
+            } else if (heroVideoSrc !== MEDIA_CONFIG.hero.videoSrc) {
+              setHeroVideoSrc(MEDIA_CONFIG.hero.videoSrc);
+            } else {
+              setIsVideoReady(false);
+            }
+          }}
           className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
             isVideoReady ? "opacity-100" : "opacity-0"
           }`}
-        >
-          <source
-            src={liveHero?.heroVideoUrl || MEDIA_CONFIG.hero.videoSrc}
-            type="video/mp4"
-          />
-          {liveHero?.heroAltVideoUrl && (
-            <source src={liveHero.heroAltVideoUrl} type="video/mp4" />
-          )}
-        </video>
+        />
       )}
 
       {/* 3. Subtle Dark Gradient Overlay for Crisp Text Readability */}

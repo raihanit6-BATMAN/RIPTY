@@ -312,11 +312,13 @@ interface ProductDetailProps {
   product: Product;
   similarProducts?: Product[];
   relatedProducts: Product[];
+  initialColorName?: string;
 }
 
 export function ProductDetail({
   product,
   relatedProducts,
+  initialColorName,
 }: ProductDetailProps) {
   const prefersReducedMotion = useReducedMotion();
   const { addToCart, isWishlisted, toggleWishlist } = useCart();
@@ -347,12 +349,23 @@ export function ProductDetail({
     return map;
   };
 
-  const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+  const resolvedInitialColorIdx = (() => {
+    if (!initialColorName) return 0;
+    const target = initialColorName.trim().toLowerCase();
+    const found = product.colors.findIndex(
+      (c) => c.name.trim().toLowerCase() === target
+    );
+    return found >= 0 ? found : 0;
+  })();
+
+  const [selectedColorIdx, setSelectedColorIdx] = useState(
+    resolvedInitialColorIdx
+  );
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [mobileSlideIdx, setMobileSlideIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string | null>(() => {
-    const initialColorName = product.colors[0]?.name;
-    const initialMap = getStockMapForColor(initialColorName);
+    const initialColorNameVal = product.colors[resolvedInitialColorIdx]?.name;
+    const initialMap = getStockMapForColor(initialColorNameVal);
     const firstInStock = product.sizes.find((sz) => (initialMap[sz] ?? 0) > 0);
     return firstInStock ?? null;
   });

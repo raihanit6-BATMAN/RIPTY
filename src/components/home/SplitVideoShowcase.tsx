@@ -151,40 +151,10 @@ export function SplitVideoShowcase({
     return () => mq.removeEventListener("change", syncViewport);
   }, []);
 
-  // Enforce muted autoplay on mount, on canplay, and whenever the showcase enters the viewport
-  useEffect(() => {
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-
-    const triggerPlay = () => {
-      videoEl.muted = true;
-      videoEl.defaultMuted = true;
-      videoEl.play().catch(() => {});
-    };
-
-    triggerPlay();
-    videoEl.addEventListener("canplay", triggerPlay);
-    videoEl.addEventListener("loadeddata", triggerPlay);
-
-    const target = containerRef.current ?? videoEl;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            triggerPlay();
-          }
-        }
-      },
-      { threshold: 0.05 }
-    );
-    observer.observe(target);
-
-    return () => {
-      videoEl.removeEventListener("canplay", triggerPlay);
-      videoEl.removeEventListener("loadeddata", triggerPlay);
-      observer.disconnect();
-    };
-  }, []);
+  const primaryVideoSrc =
+    liveShowcase?.videoUrl?.trim() || "/videos/showcase.mp4";
+  const [videoSrc, setVideoSrc] = useState<string>(primaryVideoSrc);
+  const prevVideoSrcRef = useRef<string>(primaryVideoSrc);
 
   // Raw scroll progress starting immediately when section enters bottom of viewport ("start end")
   const { scrollYProgress } = useScroll({
@@ -197,6 +167,66 @@ export function SplitVideoShowcase({
     damping: 26,
     mass: 0.25,
   });
+
+  // Enforce muted autoplay without resetting the initial network buffer, and resume as soon as the video enters view
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    const ensurePlay = () => {
+      if (!videoEl.paused) return;
+      videoEl.muted = true;
+      videoEl.defaultMuted = true;
+      videoEl.setAttribute("muted", "");
+      videoEl.playsInline = true;
+      videoEl.setAttribute("playsinline", "");
+      const playPromise = videoEl.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {});
+      }
+    };
+
+    if (prevVideoSrcRef.current !== videoSrc) {
+      prevVideoSrcRef.current = videoSrc;
+      videoEl.load();
+    }
+
+    ensurePlay();
+
+    const handleVisibility = () => {
+      if (!document.hidden) ensurePlay();
+    };
+
+    videoEl.addEventListener("canplay", ensurePlay);
+    videoEl.addEventListener("loadeddata", ensurePlay);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            ensurePlay();
+          }
+        }
+      },
+      { threshold: 0.01 }
+    );
+    observer.observe(videoEl);
+
+    const unsubscribeScrollPlay = scrollYProgress.on("change", (progress) => {
+      if (progress >= 0.3 && videoEl.paused) {
+        ensurePlay();
+      }
+    });
+
+    return () => {
+      videoEl.removeEventListener("canplay", ensurePlay);
+      videoEl.removeEventListener("loadeddata", ensurePlay);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      observer.disconnect();
+      unsubscribeScrollPlay();
+    };
+  }, [videoSrc, scrollYProgress]);
 
   // One-way downward-only fullscreen scroll lock (~2-3 scrolls going DOWN, 100% instant & smooth going UP)
   useEffect(() => {
@@ -387,7 +417,7 @@ export function SplitVideoShowcase({
         <div className="relative h-[85dvh] w-full overflow-hidden bg-[#0A0A0A]">
           <video
             ref={videoRef}
-            src="/videos/showcase.mp4"
+            src={videoSrc}
             autoPlay
             loop
             muted
@@ -525,21 +555,22 @@ export function SplitVideoShowcase({
             ) : (
               <video
                 ref={videoRef}
+                src={videoSrc}
                 autoPlay
                 loop
                 muted
                 playsInline
                 preload="auto"
+                onError={() => {
+                  const alt = liveShowcase?.altVideoUrl?.trim();
+                  if (alt && videoSrc !== alt) {
+                    setVideoSrc(alt);
+                  } else if (videoSrc !== "/videos/showcase.mp4") {
+                    setVideoSrc("/videos/showcase.mp4");
+                  }
+                }}
                 className="block h-full w-full object-cover"
-              >
-                <source
-                  src={liveShowcase?.videoUrl || "/videos/showcase.mp4"}
-                  type="video/mp4"
-                />
-                {liveShowcase?.altVideoUrl && (
-                  <source src={liveShowcase.altVideoUrl} type="video/mp4" />
-                )}
-              </video>
+              />
             )}
 
             {/* Negative-Transparent Overlay (No opacity/transform/scrim wrapper isolating mix-blend-difference from <video>) */}
