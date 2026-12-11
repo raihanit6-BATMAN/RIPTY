@@ -13,8 +13,17 @@ export interface AdminSessionPayload {
 }
 
 function getSessionSecret(): Uint8Array {
+  const envSecret = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (process.env.NODE_ENV === "production") {
+    if (!envSecret || envSecret.length < 32) {
+      throw new Error(
+        "ADMIN_SESSION_SECRET must be configured (at least 32 characters) in production."
+      );
+    }
+    return new TextEncoder().encode(envSecret);
+  }
   const secret =
-    process.env.ADMIN_SESSION_SECRET ||
+    envSecret ||
     "dreevv-dev-only-fallback-secret-change-in-production-32chars";
   return new TextEncoder().encode(secret);
 }

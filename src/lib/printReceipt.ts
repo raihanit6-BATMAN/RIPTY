@@ -95,6 +95,7 @@ export function printThermalReceiptInIframe(
   const customerLine = [order.customerName, order.customerPhone]
     .filter(Boolean)
     .join(" · ");
+  const logoUrl = `${window.location.origin}/images/dreevv-logo-black.png`;
   const barcodeSvg = renderInvoiceBarcodeSvg(order.invoiceNo);
 
   const itemsHtml = order.items
@@ -175,14 +176,16 @@ export function printThermalReceiptInIframe(
         text-align: center;
         padding-bottom: 3mm;
       }
-      .brand {
-        font-size: 20px;
-        font-weight: 700;
-        letter-spacing: 0.18em;
-        line-height: 1.1;
+      .brand-logo {
+        display: block;
+        height: 4.8mm;
+        width: auto;
+        max-width: 50mm;
+        margin: 0 auto;
+        object-fit: contain;
       }
       .subtitle {
-        margin-top: 1mm;
+        margin-top: 1.5mm;
         font-size: 9px;
         font-weight: 600;
         letter-spacing: 0.22em;
@@ -336,7 +339,7 @@ export function printThermalReceiptInIframe(
   </head>
   <body>
     <div class="header">
-      <div class="brand">DREEVV</div>
+      <img class="brand-logo" src="${escapeHtml(logoUrl)}" alt="DREEVV" />
       <div class="subtitle">SNEAKERS &amp; STREETWEAR</div>
       <div class="address">
         102/1 Majid Sarani (Beside City Inn Hotel)<br />
@@ -359,14 +362,6 @@ export function printThermalReceiptInIframe(
           ? `<div class="row">
               <span class="label">Customer</span>
               <span class="val">${escapeHtml(customerLine)}</span>
-            </div>`
-          : ""
-      }
-      ${
-        order.adminUser?.name
-          ? `<div class="row">
-              <span class="label">Cashier</span>
-              <span class="val">${escapeHtml(order.adminUser.name)}</span>
             </div>`
           : ""
       }
@@ -470,12 +465,34 @@ export function printThermalReceiptInIframe(
   doc.close();
 
   win.onafterprint = cleanup;
-  window.setTimeout(() => {
+  const triggerPrint = () => {
     try {
       win.focus();
       win.print();
     } finally {
       window.setTimeout(cleanup, 60000);
     }
-  }, 80);
+  };
+  const imgs = Array.from(doc.images);
+  if (imgs.length === 0 || imgs.every((img) => img.complete)) {
+    window.setTimeout(triggerPrint, 80);
+  } else {
+    let fired = false;
+    const done = () => {
+      if (fired) return;
+      fired = true;
+      window.setTimeout(triggerPrint, 60);
+    };
+    Promise.all(
+      imgs.map(
+        (img) =>
+          new Promise<void>((res) => {
+            if (img.complete) return res();
+            img.onload = () => res();
+            img.onerror = () => res();
+          })
+      )
+    ).then(done);
+    window.setTimeout(done, 800);
+  }
 }

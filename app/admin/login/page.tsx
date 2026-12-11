@@ -43,11 +43,13 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#18181B] p-7 shadow-2xl">
         <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
           <div>
-            <p className="font-brand text-xl leading-none font-extrabold tracking-[-0.02em] uppercase">
-              <span className="text-[#E11D2E]">DREE</span>
-              <span className="text-white">VV</span>
-            </p>
-            <p className="mt-1.5 font-sans text-xs text-neutral-400">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/dreevv-logo.png"
+              alt="DREEVV"
+              className="h-4.5 w-auto object-contain"
+            />
+            <p className="mt-2 font-sans text-xs text-neutral-400">
               Admin &amp; POS Terminal Sign In
             </p>
           </div>

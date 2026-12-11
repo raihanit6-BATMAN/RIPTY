@@ -34,10 +34,16 @@
 html {
   background-color: #ffffff;
   color: var(--dreevv-ink);
-  scroll-behavior: smooth;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Smooth anchor scrolling only on fine-pointer desktop devices so mobile touch momentum stays 100% native */
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -46,6 +52,13 @@ body {
   font-family: var(--font-sans);
   overflow-x: clip;
   text-rendering: optimizeLegibility;
+}
+
+/* Faster text layout & smoother touch scrolling on mobile phones */
+@media (pointer: coarse) {
+  body {
+    text-rendering: optimizeSpeed;
+  }
 }
 
 /* Native touch responsiveness: eliminate 300ms click delay & accidental text selection on controls */

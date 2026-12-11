@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
+import { verifySameOrigin } from "@/src/lib/verifySameOrigin";
 
 /**
  * Converts legacy long (>14 char) alphanumeric barcodes into compact 10-digit
  * numeric Code-128C barcodes (e.g., 2600010401) for 3x faster phone camera &
  * budget laser scanner readability.
  */
-export async function POST() {
+export async function POST(request: Request) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

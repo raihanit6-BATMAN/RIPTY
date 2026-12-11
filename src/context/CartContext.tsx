@@ -191,10 +191,17 @@ function CartDrawerSheet({
     }
   };
 
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+
   const handlePlaceOrder = () => {
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    setOrderNumber(`DV-${randomCode}`);
-    onClearCart();
+    if (isPlacingOrder) return;
+    setIsPlacingOrder(true);
+    window.setTimeout(() => {
+      const randomCode = Math.floor(1000 + Math.random() * 9000);
+      setOrderNumber(`DV-${randomCode}`);
+      setIsPlacingOrder(false);
+      onClearCart();
+    }, 320);
   };
 
   return (
@@ -506,13 +513,36 @@ function CartDrawerSheet({
               </p>
             )}
 
-            <button
+            <motion.button
               type="button"
+              disabled={isPlacingOrder}
               onClick={handlePlaceOrder}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#111111] py-4 font-sans text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#E11D2E] active:scale-[0.97]"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.965 }}
+              transition={{ type: "spring", stiffness: 520, damping: 24 }}
+              className="group relative flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-md bg-[#111111] py-4 font-sans text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#E11D2E] disabled:cursor-wait"
             >
-              <span>Place Order · {formatPrice(finalTotal)}</span>
-            </button>
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  scaleX: isPlacingOrder ? 1 : 0,
+                  opacity: isPlacingOrder ? 1 : 0,
+                }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                style={{ originX: 0 }}
+                className="pointer-events-none absolute inset-0 bg-[#15803D]"
+              />
+              <span className="relative z-10 inline-flex items-center gap-2">
+                {isPlacingOrder ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={2.4} />
+                    <span>Confirming Order...</span>
+                  </>
+                ) : (
+                  <span>Place Order · {formatPrice(finalTotal)}</span>
+                )}
+              </span>
+            </motion.button>
           </div>
         )}
       </motion.aside>

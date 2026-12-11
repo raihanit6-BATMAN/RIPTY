@@ -3,6 +3,7 @@ import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { productInputSchema } from "@/src/lib/adminValidators";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
+import { getSafeErrorMessage } from "@/src/lib/safeApiError";
 import {
   allocateBarcodePrefixInMemory,
   buildSerialUnitRows,
@@ -226,8 +227,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ product: created }, { status: 201 });
   } catch (err) {
     console.error("[api/admin/products POST]", err);
-    const message =
-      err instanceof Error ? err.message : "Failed to save product.";
+    const message = getSafeErrorMessage(err, "Failed to save product.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

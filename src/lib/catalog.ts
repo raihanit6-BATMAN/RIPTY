@@ -46,6 +46,7 @@ export type ProductWithStock = Product & {
   stock?: number;
   sizeStock?: Record<string, number>;
   colorSizeVariants?: Record<string, ColorSizeVariantInfo[]>;
+  dbCategoryName?: string;
 };
 
 export const DEFAULT_CATALOG_STATE: CatalogQueryState = {
@@ -64,8 +65,11 @@ export const DEFAULT_CATALOG_STATE: CatalogQueryState = {
 const CLOTHING_CATEGORIES: readonly StoreCategory[] = [
   "Garments",
   "Jerseys",
-  "Caps",
+];
+
+const ACCESSORIES_CATEGORIES: readonly StoreCategory[] = [
   "Accessories",
+  "Caps",
 ];
 
 const CATEGORY_SLUG_MAP: Record<string, CatalogCategoryFilter> = {
@@ -86,6 +90,37 @@ const GENDER_SLUG_MAP: Record<string, CatalogGenderFilter> = {
 };
 
 const CLOTHING_SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+
+const HIDDEN_COLOR_NAMES = new Set([
+  "",
+  "standard / no color",
+  "no color",
+  "default",
+  "standard",
+  "multi / zebra",
+  "multi / pattern",
+  "multi",
+]);
+
+/**
+ * Returns true when a color label represents a single/default/patterned item
+ * that should NOT display a color dot or color switcher on the storefront.
+ */
+export function isHiddenColorName(color?: string | null): boolean {
+  if (!color) return true;
+  return HIDDEN_COLOR_NAMES.has(color.trim().toLowerCase());
+}
+
+/**
+ * Storefront color swatches/dots only appear when a product has 2+ colors
+ * and at least one of them is a real named color (not hidden/default/multi).
+ */
+export function hasVisibleColorSwatches(
+  colors: readonly { name: string }[]
+): boolean {
+  if (colors.length <= 1) return false;
+  return colors.some((c) => !isHiddenColorName(c.name));
+}
 
 /**
  * Future DB/Prisma adapter entry point.
@@ -118,9 +153,10 @@ export function matchesGenderFilter(
   gender: CatalogGenderFilter
 ): boolean {
   if (gender === "all") return true;
-  if (gender === "unisex") return product.gender === "unisex";
-  // Men & Women both include Unisex staples
-  return product.gender === gender || product.gender === "unisex";
+  const prodGender = product.gender || "unisex";
+  if (gender === "unisex") return prodGender === "unisex";
+  // Men & Women both automatically include Unisex (and unset legacy) staples
+  return prodGender === gender || prodGender === "unisex";
 }
 
 export function getDiscountPercent(product: Product): number | null {
@@ -280,13 +316,16 @@ export function buildCatalogQueryString(
   return query ? `?${query}` : "";
 }
 
-function matchesCategoryFilter(
+export function matchesCategoryFilter(
   product: Product,
   category: CatalogCategoryFilter
 ): boolean {
   if (category === "all") return true;
   if (category === "clothing") {
     return CLOTHING_CATEGORIES.includes(product.category);
+  }
+  if (category === "accessories") {
+    return ACCESSORIES_CATEGORIES.includes(product.category);
   }
   return product.category.toLowerCase() === category;
 }
@@ -430,16 +469,34 @@ export function getCatalogTitle(state: CatalogQueryState): string {
     return "SALE";
   }
   if (state.collection === "new") {
-    return "NEW COLLECTION";
+    if (state.gender === "men") return "MEN'S NEW ARRIVALS";
+    if (state.gender === "women") return "WOMEN'S NEW ARRIVALS";
+    return "NEW ARRIVALS";
   }
   if (state.gender === "men") {
-    return state.category === "sneakers" ? "MEN'S SNEAKERS" : "MEN";
+    if (state.category === "sneakers") return "MEN'S SNEAKERS";
+    if (state.category === "clothing" || state.category === "garments") {
+      return "MEN'S CLOTHING";
+    }
+    if (state.category === "jerseys") return "MEN'S JERSEYS";
+    if (state.category === "accessories" || state.category === "caps") {
+      return "MEN'S ACCESSORIES";
+    }
+    return "MEN'S COLLECTION";
   }
   if (state.gender === "women") {
-    return state.category === "sneakers" ? "WOMEN'S SNEAKERS" : "WOMEN";
+    if (state.category === "sneakers") return "WOMEN'S SNEAKERS";
+    if (state.category === "clothing" || state.category === "garments") {
+      return "WOMEN'S CLOTHING";
+    }
+    if (state.category === "jerseys") return "WOMEN'S JERSEYS";
+    if (state.category === "accessories" || state.category === "caps") {
+      return "WOMEN'S ACCESSORIES";
+    }
+    return "WOMEN'S COLLECTION";
   }
   if (state.gender === "unisex") {
-    return "UNISEX";
+    return "UNISEX COLLECTION";
   }
   switch (state.category) {
     case "clothing":
@@ -455,7 +512,7 @@ export function getCatalogTitle(state: CatalogQueryState): string {
     case "accessories":
       return "ACCESSORIES";
     default:
-      return "SHOP ALL";
+      return "ALL PRODUCTS";
   }
 }
 

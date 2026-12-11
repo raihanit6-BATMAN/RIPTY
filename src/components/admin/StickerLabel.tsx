@@ -23,6 +23,11 @@ export function getCleanStickerSize(sticker: PrintableSticker): string | null {
   if (lower === "default" || lower === "one size" || lower === "free size") {
     return null;
   }
+  // For footwear sizes like "EU 40", "UK 42", "US 9", strip prefix to show clean number (e.g. "40", "42")
+  const numericMatch = raw.match(/^(?:eu|uk|us|size)\s*[-:]?\s*(\d+(?:\.\d+)?)$/i);
+  if (numericMatch) {
+    return numericMatch[1];
+  }
   return raw;
 }
 
@@ -46,34 +51,49 @@ export function StickerLabel({
           : "w-full max-w-[260px] rounded-xl border border-neutral-300 px-3 py-2.5 shadow-2xs"
       }`}
     >
-      {/* 1. Top Brand + Clean Product Name (Full width, up to 2 lines, NO variant/default clutter) */}
-      <div className="w-full min-w-0 leading-tight">
+      {/* 1. Top Official DREEVV Logo + Centered Product Name + Centered Size */}
+      <div className="flex w-full min-w-0 flex-col items-center leading-tight">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/dreevv-logo-black.png"
+          alt="DREEVV"
+          className={`w-auto object-contain ${isLarge ? "h-3.5" : "h-2.5"}`}
+        />
         <p
-          className={`font-brand font-extrabold tracking-tight text-black uppercase ${
-            isLarge ? "text-sm" : "text-[11px]"
-          }`}
-        >
-          DREEVV
-        </p>
-        <p
-          className={`mt-0.5 line-clamp-2 font-sans font-bold text-black ${
+          className={`mt-1 line-clamp-2 font-sans font-bold text-black ${
             isLarge ? "text-sm leading-snug" : "text-[11px] leading-[1.2]"
           }`}
         >
           {sticker.productName}
         </p>
+        {cleanSize && (
+          <p
+            className={`mt-0.5 font-sans leading-none font-extrabold text-black uppercase ${
+              isLarge ? "text-sm" : "text-[11px]"
+            }`}
+          >
+            {cleanSize}
+          </p>
+        )}
       </div>
 
-      {/* 2. Full-Width Crisp Code-128 Barcode + Tight Serial Text */}
-      <div
-        className={`flex w-full flex-col items-center bg-white ${
-          isLarge ? "my-3" : "my-1.5"
-        }`}
-      >
+      {/* 2. Centered Price Directly Above Barcode */}
+      {showPrice && (
+        <p
+          className={`font-mono leading-none font-black text-black tabular-nums ${
+            isLarge ? "mt-2 mb-1.5 text-base" : "mt-1 mb-0.5 text-xs"
+          }`}
+        >
+          {formatPrice(sticker.regularPrice)}
+        </p>
+      )}
+
+      {/* 3. Very Bottom: Full-Width Crisp Code-128 Barcode + Tight Serial Text */}
+      <div className="flex w-full flex-col items-center bg-white">
         <BarcodeSvg
           value={sticker.barcode}
           width={isLarge ? 2.6 : 1.8}
-          height={isLarge ? 74 : 40}
+          height={isLarge ? 70 : 38}
           margin={0}
           marginTop={0}
           marginBottom={0}
@@ -84,44 +104,12 @@ export function StickerLabel({
         />
         <p
           className={`mt-0.5 font-mono leading-none font-bold tracking-[0.06em] text-black tabular-nums ${
-            isLarge ? "text-sm" : "text-[11px]"
+            isLarge ? "text-sm" : "text-[10.5px]"
           }`}
         >
           {sticker.barcode}
         </p>
       </div>
-
-      {/* 3. Bottom Corner Row: Size (left corner) + MRP (right corner) */}
-      {(cleanSize || showPrice) && (
-        <div
-          className={`flex w-full items-center gap-2 leading-none text-black ${
-            cleanSize && showPrice
-              ? "justify-between"
-              : cleanSize
-                ? "justify-start"
-                : "justify-center"
-          } ${isLarge ? "border-t border-neutral-200 pt-2" : "pt-0.5"}`}
-        >
-          {cleanSize && (
-            <span
-              className={`font-sans font-extrabold uppercase ${
-                isLarge ? "text-sm" : "text-[11px]"
-              }`}
-            >
-              Size: {cleanSize}
-            </span>
-          )}
-          {showPrice && (
-            <span
-              className={`font-mono font-black tabular-nums ${
-                isLarge ? "text-base" : "text-xs"
-              }`}
-            >
-              MRP: {formatPrice(sticker.regularPrice)}
-            </span>
-          )}
-        </div>
-      )}
     </div>
   );
 }

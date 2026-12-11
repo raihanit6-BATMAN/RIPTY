@@ -68,6 +68,49 @@ const DEFAULT_SETTINGS: LiveStorefrontSettings = {
   categoryBentoImages: {},
 };
 
+const NAMED_COLOR_HEX: Record<string, string> = {
+  black: "#111111",
+  "core black": "#1A1A1A",
+  white: "#FFFFFF",
+  "cloud white": "#F5F5F5",
+  "off white": "#F5F2EB",
+  grey: "#9CA3AF",
+  gray: "#9CA3AF",
+  charcoal: "#374151",
+  cream: "#F5F0E6",
+  beige: "#D6C7B2",
+  brown: "#6B4423",
+  tan: "#C29B6C",
+  olive: "#556B2F",
+  navy: "#1E293B",
+  blue: "#2563EB",
+  "sky blue": "#38BDF8",
+  red: "#E11D2E",
+  crimson: "#E11D2E",
+  burgundy: "#7F1D1D",
+  maroon: "#7F1D1D",
+  green: "#15803D",
+  pink: "#F472B6",
+  yellow: "#EAB308",
+  gold: "#CA8A04",
+  orange: "#F97316",
+  purple: "#7C3AED",
+};
+
+function resolveColorHex(colorName: string, savedHex?: string | null): string {
+  const lower = colorName.trim().toLowerCase();
+  const mapped = NAMED_COLOR_HEX[lower];
+  const cleaned = savedHex?.trim();
+  if (
+    cleaned &&
+    cleaned.toLowerCase() !== "#181818" &&
+    !(cleaned.toLowerCase() === "#111111" && mapped && mapped !== "#111111")
+  ) {
+    return cleaned;
+  }
+  return mapped ?? cleaned ?? "#181818";
+}
+
 function normalizeStoreCategory(name: string): StoreCategory {
   const lower = name.toLowerCase();
   if (lower.includes("sneaker") || lower.includes("shoe")) return "Sneakers";
@@ -183,7 +226,7 @@ function mapDbProductToCatalogProduct(dbProduct: {
             : rawImages;
       colorMap.set(colorName, {
         name: colorName,
-        hex: v.colorHex || "#181818",
+        hex: resolveColorHex(colorName, v.colorHex),
         images: colorImgs.length > 0 ? colorImgs : [""],
       });
     }
@@ -208,6 +251,7 @@ function mapDbProductToCatalogProduct(dbProduct: {
     slug: dbProduct.slug,
     name: dbProduct.name,
     category: normalizeStoreCategory(dbProduct.category.name),
+    dbCategoryName: dbProduct.category.name,
     subCategory: dbProduct.brand || dbProduct.category.name,
     gender:
       dbProduct.gender === "MEN"

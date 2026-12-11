@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
+import { verifySameOrigin } from "@/src/lib/verifySameOrigin";
 import {
   allocateBarcodePrefixInMemory,
   buildSerialUnitRows,
@@ -15,7 +16,10 @@ const VARIANT_UPDATE_CHUNK = 20;
  * Uses in-memory prefix allocation + batched `createMany` so 800+ units complete
  * quickly on Vercel + Neon without hitting interactive transaction timeouts.
  */
-export async function POST() {
+export async function POST(request: Request) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

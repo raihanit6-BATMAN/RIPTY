@@ -18,22 +18,53 @@ type PreloaderPhase =
 
 interface BrandGlyph {
   char: string;
-  /** Counter value (005 -> 060) at which this letter slices in (non-sequential) */
+  src: string;
   enterAt: number;
-  /** Wave 1 slices out first (R, second E, first V); Wave 2 holds ~200ms longer (D, first E, final V) */
   exitWave: 1 | 2;
-  /** Asymmetric vertical clip-path exit slice */
   exitClip: string;
 }
 
-// Strictly "DREEVV" only (no ® symbol)
+const PRELOADER_SESSION_KEY = "dreevv_preloader_seen";
+const COUNT_DURATION_MS = 850;
+const FAILSAFE_MAX_MS = 2100;
+
+// Module-level continuity so Suspense hydration swaps NEVER restart the preloader from 000
+let sharedStartTime: number | null = null;
+let sharedCompleted = false;
+
+export function hasPreloaderCompleted(): boolean {
+  if (sharedCompleted) return true;
+  if (typeof window !== "undefined") {
+    try {
+      if (window.sessionStorage.getItem(PRELOADER_SESSION_KEY) === "1") {
+        sharedCompleted = true;
+        return true;
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+  return false;
+}
+
+function markPreloaderCompleted() {
+  sharedCompleted = true;
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(PRELOADER_SESSION_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
 const BRAND_GLYPHS: readonly BrandGlyph[] = [
-  { char: "D", enterAt: 5, exitWave: 2, exitClip: "inset(0% 0% 100% 0%)" },
-  { char: "R", enterAt: 32, exitWave: 1, exitClip: "inset(100% 0% 0% 0%)" },
-  { char: "E", enterAt: 52, exitWave: 2, exitClip: "inset(100% 0% 0% 0%)" },
-  { char: "E", enterAt: 15, exitWave: 1, exitClip: "inset(0% 0% 100% 0%)" },
-  { char: "V", enterAt: 43, exitWave: 1, exitClip: "inset(100% 0% 0% 0%)" },
-  { char: "V", enterAt: 24, exitWave: 2, exitClip: "inset(0% 0% 100% 0%)" },
+  { char: "D", src: "/images/preloader/d.png", enterAt: 5, exitWave: 2, exitClip: "inset(0% 0% 100% 0%)" },
+  { char: "R", src: "/images/preloader/r.png", enterAt: 32, exitWave: 1, exitClip: "inset(100% 0% 0% 0%)" },
+  { char: "E", src: "/images/preloader/e1.png", enterAt: 52, exitWave: 2, exitClip: "inset(100% 0% 0% 0%)" },
+  { char: "E", src: "/images/preloader/e2.png", enterAt: 15, exitWave: 1, exitClip: "inset(0% 0% 100% 0%)" },
+  { char: "V", src: "/images/preloader/v1.png", enterAt: 43, exitWave: 1, exitClip: "inset(100% 0% 0% 0%)" },
+  { char: "V", src: "/images/preloader/v2.png", enterAt: 24, exitWave: 2, exitClip: "inset(0% 0% 100% 0%)" },
 ];
 
 const CURTAIN_EASE: [number, number, number, number] = [0.76, 0, 0.24, 1];
@@ -60,10 +91,10 @@ function PreloaderPhotoCard({
   return (
     <motion.div
       initial={{
-        scale: 0.9,
-        rotate: card.rotation * 1.25,
-        x: card.offsetX * 1.25,
-        y: card.offsetY * 1.25,
+        scale: 0.92,
+        rotate: card.rotation * 1.15,
+        x: card.offsetX * 1.15,
+        y: card.offsetY * 1.15,
       }}
       animate={{
         scale: 1,
@@ -72,14 +103,14 @@ function PreloaderPhotoCard({
         y: card.offsetY,
       }}
       transition={{
-        duration: 0.22,
+        duration: 0.18,
         ease: SLICE_IN_EASE,
       }}
       style={{
         zIndex,
         background: resolvedSrc ? "transparent" : card.fallbackSurface,
       }}
-      className="absolute inset-0 overflow-hidden rounded-none border-0 bg-transparent p-0 outline-none shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+      className="absolute inset-0 overflow-hidden rounded-none border-0 bg-transparent p-0 outline-none shadow-[0_20px_48px_rgba(0,0,0,0.65)]"
     >
       {resolvedSrc && (
         /* eslint-disable-next-line @next/next/no-img-element */
@@ -107,69 +138,89 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
   const [isDotHidden, setIsDotHidden] = useState(false);
 
   useEffect(() => {
+    // Skip immediately if already played in this tab session
+    if (hasPreloaderCompleted()) {
+      onRevealStart();
+      setPhase("done");
+      onComplete();
+      return;
+    }
+
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    if (prefersReducedMotion) {
-      const quickTimer = window.setTimeout(() => {
-        onRevealStart();
-        document.body.style.overflow = previousOverflow;
-        setPhase("done");
-        onComplete();
-      }, 180);
+    let finished = false;
+    const finishAll = () => {
+      if (finished) return;
+      finished = true;
+      markPreloaderCompleted();
+      document.body.style.overflow = previousOverflow;
+      onRevealStart();
+      setPhase("done");
+      onComplete();
+    };
 
+    if (prefersReducedMotion) {
+      const quickTimer = window.setTimeout(finishAll, 120);
       return () => {
         window.clearTimeout(quickTimer);
         document.body.style.overflow = previousOverflow;
       };
     }
 
-    const durationMs = 2400;
-    const startTime = performance.now();
+    if (sharedStartTime === null) {
+      sharedStartTime = performance.now();
+    }
+    const startTime = sharedStartTime;
+
     let rafId = 0;
     let wave2Timer = 0;
     let hideDotTimer = 0;
     let liftTimer = 0;
     let doneTimer = 0;
+    let lastShownCount = -1;
+
+    // Hard failsafe guarantees the preloader can NEVER stall or lock scrolling
+    const failsafeTimer = window.setTimeout(finishAll, FAILSAFE_MAX_MS);
+
+    const startExitSequence = () => {
+      setCount(100);
+      setPhase("exit-wave-1");
+
+      wave2Timer = window.setTimeout(() => {
+        setPhase("exit-wave-2");
+      }, 95);
+
+      hideDotTimer = window.setTimeout(() => {
+        setIsDotHidden(true);
+      }, 190);
+
+      liftTimer = window.setTimeout(() => {
+        setPhase("lifting");
+        onRevealStart();
+
+        doneTimer = window.setTimeout(finishAll, 490);
+      }, 195);
+    };
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
-      const rawProgress = Math.min(elapsed / durationMs, 1);
+      const rawProgress = Math.min(elapsed / COUNT_DURATION_MS, 1);
       const eased =
         rawProgress < 0.5
           ? 2 * rawProgress * rawProgress
           : 1 - Math.pow(-2 * rawProgress + 2, 2) / 2;
 
-      setCount(Math.round(eased * 100));
+      const nextInt = Math.round(eased * 100);
+      if (nextInt !== lastShownCount) {
+        lastShownCount = nextInt;
+        setCount(nextInt);
+      }
 
       if (rawProgress < 1) {
         rafId = window.requestAnimationFrame(tick);
       } else {
-        setCount(100);
-        // At 100: collapse stack (1 -> 0.08 over ~0.35s) & slice out Wave 1 (R, 2nd E, 1st V)
-        setPhase("exit-wave-1");
-
-        // Hold D, 1st E, final V visible for ~200ms longer before slicing out
-        wave2Timer = window.setTimeout(() => {
-          setPhase("exit-wave-2");
-        }, 200);
-
-        // Hide the collapsed center red dot right as its 0.35s shrink finishes
-        hideDotTimer = window.setTimeout(() => {
-          setIsDotHidden(true);
-        }, 355);
-
-        // Slide the #000000 curtain upward right after last letters slice out
-        liftTimer = window.setTimeout(() => {
-          setPhase("lifting");
-          onRevealStart();
-
-          doneTimer = window.setTimeout(() => {
-            document.body.style.overflow = previousOverflow;
-            setPhase("done");
-            onComplete();
-          }, 760);
-        }, 380);
+        startExitSequence();
       }
     };
 
@@ -181,6 +232,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
       window.clearTimeout(hideDotTimer);
       window.clearTimeout(liftTimer);
       window.clearTimeout(doneTimer);
+      window.clearTimeout(failsafeTimer);
       document.body.style.overflow = previousOverflow;
     };
   }, [onComplete, onRevealStart, prefersReducedMotion]);
@@ -193,7 +245,6 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
   const formattedCount = String(effectiveCount).padStart(3, "0");
   const isCollapsingOrDone = phase !== "counting";
 
-  // Rapidly scale up from tiny center red dot (0.08) at 000 to full size (1.0)
   const climbScaleProgress = Math.min(effectiveCount / 30, 1);
   const easedClimbScale = 1 - Math.pow(1 - climbScaleProgress, 3);
   const activeStackScale = 0.08 + easedClimbScale * 0.92;
@@ -206,17 +257,15 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
       initial={{ y: "0%" }}
       animate={{ y: phase === "lifting" ? "-100%" : "0%" }}
       transition={{
-        duration: 0.75,
+        duration: 0.48,
         ease: CURTAIN_EASE,
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#000000] select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#000000] will-change-transform select-none"
     >
-      {/* Shared Isolation Wrapper: mix-blend-difference composites strictly against cards & #000000 */}
       <div
         style={{ isolation: "isolate" }}
         className="relative flex h-full w-full items-center justify-center bg-[#000000]"
       >
-        {/* 1. Larger Pronounced-Tilt Center Card Stack (w-[280px] sm:w-[360px] md:w-[420px] aspect-[3/4], max-h 62vh) */}
         {!isDotHidden && (
           <motion.div
             initial={{ scale: 0.08 }}
@@ -225,12 +274,11 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
             }}
             transition={
               isCollapsingOrDone
-                ? { duration: 0.35, ease: CURTAIN_EASE }
+                ? { duration: 0.2, ease: CURTAIN_EASE }
                 : { duration: 0 }
             }
-            className="relative z-10 aspect-[3/4] max-h-[62vh] w-[min(280px,46.5vh)] sm:w-[min(360px,46.5vh)] md:w-[min(420px,46.5vh)]"
+            className="relative z-10 aspect-[3/4] max-h-[60vh] w-[min(260px,45vh)] sm:w-[min(340px,45vh)] md:w-[min(400px,45vh)]"
           >
-            {/* Starter / Collapse Center Thumbnail (hidden while borderless photo cards are stacked) */}
             {(effectiveCount < (preloaderCards[0]?.triggerAt ?? 8) ||
               isCollapsingOrDone) && (
               <div
@@ -243,13 +291,13 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
                     src={preloaderCards[0].src}
                     alt=""
                     aria-hidden="true"
+                    decoding="async"
                     className="block h-full w-full object-cover object-center"
                   />
                 )}
               </div>
             )}
 
-            {/* 5 Tossed Editorial Portrait Cards from config/media.ts */}
             {!isCollapsingOrDone &&
               preloaderCards.map((card, index) => {
                 if (effectiveCount < card.triggerAt) {
@@ -266,13 +314,11 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
           </motion.div>
         )}
 
-        {/* 2. "DREEVV" + Bottom-Right Counter with Direct mix-blend-mode: difference */}
-        {/* Plain div (zero transform, filter, opacity<1, or will-change) preserves pure negative blending */}
         <div
           aria-label="DREEVV"
           className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center mix-blend-difference"
         >
-          <div className="relative inline-flex items-baseline justify-center">
+          <div className="relative inline-flex items-center justify-center">
             {BRAND_GLYPHS.map((glyph, idx) => {
               const hasEntered = effectiveCount >= glyph.enterAt;
               const isSlicedOut =
@@ -292,17 +338,24 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
                   initial={{ clipPath: "inset(100% 0% 0% 0%)" }}
                   animate={{ clipPath: targetClipPath }}
                   transition={{
-                    duration: isSlicedOut ? 0.17 : 0.38,
+                    duration: isSlicedOut ? 0.14 : 0.26,
                     ease: isSlicedOut ? CURTAIN_EASE : SLICE_IN_EASE,
                   }}
-                  className="inline-block font-display text-[15vw] leading-none font-black tracking-[-0.04em] text-[#F2EFE9] uppercase sm:text-[11vw] md:text-[9.5rem]"
+                  className="inline-block shrink-0"
                 >
-                  {glyph.char}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={glyph.src}
+                    alt={glyph.char}
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    className="block h-[8.5vw] w-auto object-contain sm:h-[6.8vw] md:h-[5.4rem]"
+                  />
                 </motion.span>
               );
             })}
 
-            {/* 000–100 Counter Locked to Bottom-Right of "DREEVV" (just right of final "V", slightly below baseline) */}
             <motion.span
               initial={{ clipPath: "inset(0% 0% 0% 0%)" }}
               animate={{
@@ -310,7 +363,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
                   ? "inset(0% 0% 100% 0%)"
                   : "inset(0% 0% 0% 0%)",
               }}
-              transition={{ duration: 0.16, ease: CURTAIN_EASE }}
+              transition={{ duration: 0.14, ease: CURTAIN_EASE }}
               className="absolute -bottom-1.5 left-full ml-1.5 font-mono text-xs leading-none font-medium tracking-wider text-[#F2EFE9] tabular-nums sm:-bottom-2 sm:ml-2.5 sm:text-sm"
             >
               {formattedCount}

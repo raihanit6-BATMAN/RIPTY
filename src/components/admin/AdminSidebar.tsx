@@ -171,10 +171,15 @@ export function AdminShell({
           </button>
           <Link
             href="/admin"
-            className="font-brand text-base leading-none font-extrabold tracking-[-0.02em] uppercase"
+            aria-label="DREEVV Admin"
+            className="inline-flex items-center"
           >
-            <span className="text-[#E11D2E]">DREE</span>
-            <span className="text-white">VV</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/dreevv-logo.png"
+              alt="DREEVV"
+              className="h-3.5 w-auto object-contain"
+            />
           </Link>
         </div>
 
@@ -229,10 +234,15 @@ export function AdminShell({
                 <Link
                   href="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="font-brand text-lg leading-none font-extrabold tracking-[-0.02em] uppercase"
+                  aria-label="DREEVV Admin"
+                  className="inline-flex items-center"
                 >
-                  <span className="text-[#E11D2E]">DREE</span>
-                  <span className="text-white">VV</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/dreevv-logo.png"
+                    alt="DREEVV"
+                    className="h-4 w-auto object-contain"
+                  />
                 </Link>
                 <button
                   type="button"
@@ -355,10 +365,12 @@ export function AdminShell({
             }`}
           >
             {expanded ? (
-              <>
-                <span className="text-[#E11D2E]">DREE</span>
-                <span className="text-white">VV</span>
-              </>
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src="/images/dreevv-logo.png"
+                alt="DREEVV"
+                className="h-3.5 w-auto object-contain"
+              />
             ) : (
               <>
                 <span className="text-[#E11D2E]">D</span>

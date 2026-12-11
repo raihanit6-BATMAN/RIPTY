@@ -8,7 +8,6 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type TouchEvent,
 } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -24,7 +23,10 @@ import {
 const AUTOPLAY_MS = 5000;
 const ORBIT_SLOT_COUNT = 8;
 const WINDOW_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
+const MOBILE_WINDOW_OFFSETS = [-2, -1, 0, 1, 2] as const;
 const DRAG_PIXELS_PER_SLOT = 275;
+const MOBILE_DRAG_PIXELS_PER_SLOT = 200;
+const MOBILE_AXIS_LOCK_PX = 8;
 const CLICK_DRAG_LIMIT_PX = 6;
 const CURSOR_SIZE_PX = 68;
 const CURSOR_LERP_FACTOR = 0.22;
@@ -87,10 +89,6 @@ function getCircularOffset(index: number, active: number, total: number): number
   return diff;
 }
 
-function getForwardOffset(index: number, active: number, total: number): number {
-  return (index - active + total) % total;
-}
-
 function getDefaultSizeForPiece(piece: LiveLookPiece): string {
   const firstInStock = piece.sizes.find((s) => s.stock > 0);
   return firstInStock?.size ?? piece.sizes[0]?.size ?? "One Size";
@@ -149,6 +147,84 @@ const OPACITY_KNOTS = [
   [3.85, 0],
   [4.0, 0],
 ] as const;
+
+const MOBILE_X_KNOTS = [
+  [-2.2, -115],
+  [-1.0, -52],
+  [0.0, -6],
+  [1.0, 42],
+  [2.2, 105],
+] as const;
+
+const MOBILE_SCALE_KNOTS = [
+  [0, 1.0],
+  [1.0, 0.68],
+  [1.8, 0.56],
+  [2.2, 0.5],
+] as const;
+
+const MOBILE_Y_KNOTS = [
+  [0, 0],
+  [1.0, -4],
+  [2.0, -6],
+] as const;
+
+const MOBILE_BLUR_KNOTS = [
+  [0, 0],
+  [0.25, 0],
+  [1.0, 0.5],
+  [1.8, 2.5],
+  [2.2, 4.0],
+] as const;
+
+const MOBILE_OPACITY_KNOTS = [
+  [0, 1.0],
+  [1.0, 0.9],
+  [1.35, 0.72],
+  [1.8, 0],
+  [2.2, 0],
+] as const;
+
+function computeMobileSlotStyles(
+  offset: number,
+  framing: AvatarFramingMetrics,
+  inspectProgress: number
+): OrbitalSlotStyles {
+  const clampedOffset = Math.max(-2.2, Math.min(2.2, offset));
+  const absOffset = Math.abs(clampedOffset);
+  const isFrontSlot = absOffset < 0.45;
+
+  const baseX = samplePiecewiseSmooth(clampedOffset, MOBILE_X_KNOTS);
+  const xPct = isFrontSlot ? baseX * (1 - inspectProgress) : baseX;
+  const yPct = samplePiecewiseSmooth(absOffset, MOBILE_Y_KNOTS);
+
+  const baseScale = samplePiecewiseSmooth(absOffset, MOBILE_SCALE_KNOTS);
+  const inspectScale = isFrontSlot
+    ? 1 + 0.03 * inspectProgress
+    : 1 - 0.1 * inspectProgress;
+  const scale = baseScale * framing.heightBoost * inspectScale;
+
+  const baseBlur = samplePiecewiseSmooth(absOffset, MOBILE_BLUR_KNOTS);
+  const blurPx = isFrontSlot ? baseBlur : baseBlur + inspectProgress * 4;
+
+  const baseOpacity = samplePiecewiseSmooth(absOffset, MOBILE_OPACITY_KNOTS);
+  const opacity = isFrontSlot
+    ? baseOpacity
+    : baseOpacity * (1 - inspectProgress);
+
+  const zIndex = absOffset < 0.45 ? 20 : absOffset < 1.45 ? 10 : 4;
+  const interactive = opacity > 0.35 && (isFrontSlot || inspectProgress < 0.2);
+
+  return {
+    xPct,
+    yPct,
+    scale,
+    blurPx,
+    opacity,
+    zIndex,
+    interactive,
+  };
+}
 
 /**
  * Pure continuous 8-slot 360° orbital math driven by floating-point offset:
@@ -229,6 +305,7 @@ export function ShopTheFitLookbook({
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [isUserPaused, setIsUserPaused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isMobileDragging, setIsMobileDragging] = useState(false);
   const [sizePickerPieceId, setSizePickerPieceId] = useState<string | null>(
     null
   );
@@ -250,6 +327,13 @@ export function ShopTheFitLookbook({
   const slotOuterMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
   const slotInnerMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
   const slotFramingMapRef = useRef<Map<number, AvatarFramingMetrics>>(
+    new Map()
+  );
+
+  // Mobile (< lg) direct-DOM continuous slider slot refs
+  const mobileSlotOuterMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const mobileSlotInnerMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const mobileSlotFramingMapRef = useRef<Map<number, AvatarFramingMetrics>>(
     new Map()
   );
 
@@ -276,8 +360,18 @@ export function ShopTheFitLookbook({
   const lastMoveTimeRef = useRef(0);
   const velocitySlotsPerSecRef = useRef(0);
 
-  // Mobile touch swipe ref
-  const touchStartXRef = useRef<number | null>(null);
+  // Mobile 1:1 continuous touch/pointer drag + smart axis-lock refs
+  const isMobileDraggingRef = useRef(false);
+  const mobilePointerIdRef = useRef<number | null>(null);
+  const mobileStartXRef = useRef(0);
+  const mobileStartYRef = useRef(0);
+  const mobileStartFloatRef = useRef(0);
+  const mobileLastXRef = useRef(0);
+  const mobileLastTimeRef = useRef(0);
+  const mobileVelSlotsPerSecRef = useRef(0);
+  const mobileTotalMoveRef = useRef(0);
+  const mobileGestureLockRef = useRef<"horizontal" | "vertical" | null>(null);
+  const mobileSuppressClickUntilRef = useRef(0);
 
   // Pause-aware remaining-time auto-play refs
   const remainingMsRef = useRef(AUTOPLAY_MS);
@@ -291,7 +385,8 @@ export function ShopTheFitLookbook({
   const displayedLook = looks[wrapMod(displayedCardIndex, looks.length)];
   const activeAmbientBg =
     LOOK_AMBIENT_TINTS[safeIndex % LOOK_AMBIENT_TINTS.length];
-  const isEffectivelyPaused = isUserPaused || inspectMode || isDragging;
+  const isEffectivelyPaused =
+    isUserPaused || inspectMode || isDragging || isMobileDragging;
 
   // Apply orbital geometry directly to all mounted virtual slot DOM nodes
   const paintOrbitFrame = useCallback(() => {
@@ -317,6 +412,27 @@ export function ShopTheFitLookbook({
       innerEl.style.opacity = s.opacity.toFixed(3);
       innerEl.style.pointerEvents = s.interactive ? "auto" : "none";
     });
+
+    // Paint mobile (< lg) continuous depth slots on the exact same 60fps rAF tick
+    mobileSlotOuterMapRef.current.forEach((outerEl, slotIndex) => {
+      const innerEl = mobileSlotInnerMapRef.current.get(slotIndex);
+      if (!innerEl) return;
+      const framing = mobileSlotFramingMapRef.current.get(slotIndex) ?? {
+        bottomPadPct: 4.0,
+        heightBoost: 1.0,
+      };
+      const offset = slotIndex - currFloat;
+      const s = computeMobileSlotStyles(offset, framing, inspectP);
+
+      outerEl.style.zIndex = String(s.zIndex);
+      outerEl.style.transform = `translate3d(${s.xPct.toFixed(3)}%, 0, 0)`;
+
+      innerEl.style.transform = `translate3d(0, ${s.yPct.toFixed(3)}%, 0) scale(${s.scale.toFixed(4)})`;
+      innerEl.style.filter =
+        s.blurPx <= 0.05 ? "none" : `blur(${s.blurPx.toFixed(2)}px)`;
+      innerEl.style.opacity = s.opacity.toFixed(3);
+      innerEl.style.pointerEvents = s.interactive ? "auto" : "none";
+    });
   }, []);
 
   // Kick off unified 60fps rAF loop (stops cleanly when settled & cursor hidden)
@@ -329,7 +445,8 @@ export function ShopTheFitLookbook({
       const target = targetFloatRef.current;
       let curr = currentFloatRef.current;
       const diff = target - curr;
-      const lerpFactor = isDraggingRef.current
+      const draggingNow = isDraggingRef.current || isMobileDraggingRef.current;
+      const lerpFactor = draggingNow
         ? ORBIT_DRAG_LERP
         : ORBIT_SETTLE_LERP;
 
@@ -339,7 +456,7 @@ export function ShopTheFitLookbook({
         curr += diff * lerpFactor;
         currentFloatRef.current = curr;
         keepRunning = true;
-      } else if (diff !== 0 && !isDraggingRef.current) {
+      } else if (diff !== 0 && !draggingNow) {
         curr = target;
         currentFloatRef.current = curr;
       }
@@ -375,7 +492,7 @@ export function ShopTheFitLookbook({
         keepRunning = true;
       }
 
-      if (keepRunning || isDraggingRef.current) {
+      if (keepRunning || draggingNow) {
         rafIdRef.current = window.requestAnimationFrame(tick);
       } else {
         rafIdRef.current = null;
@@ -793,18 +910,91 @@ export function ShopTheFitLookbook({
     });
   };
 
-  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
-    if (inspectMode) return;
-    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  // Mobile (< lg) 1:1 continuous touch/pointer drag with smart horizontal/vertical axis lock
+  const handleMobilePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (inspectMode || e.button !== 0) return;
+    mobilePointerIdRef.current = e.pointerId;
+    mobileStartXRef.current = e.clientX;
+    mobileStartYRef.current = e.clientY;
+    mobileStartFloatRef.current = currentFloatRef.current;
+    mobileLastXRef.current = e.clientX;
+    mobileLastTimeRef.current = performance.now();
+    mobileVelSlotsPerSecRef.current = 0;
+    mobileTotalMoveRef.current = 0;
+    mobileGestureLockRef.current = null;
   };
 
-  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
-    if (inspectMode || touchStartXRef.current === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-    const delta = endX - touchStartXRef.current;
-    touchStartXRef.current = null;
-    if (delta < -38) goNext();
-    else if (delta > 38) goPrev();
+  const handleMobilePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (inspectMode || mobilePointerIdRef.current !== e.pointerId) return;
+
+    const dx = e.clientX - mobileStartXRef.current;
+    const dy = e.clientY - mobileStartYRef.current;
+    mobileTotalMoveRef.current = Math.max(
+      mobileTotalMoveRef.current,
+      Math.hypot(dx, dy)
+    );
+
+    if (mobileGestureLockRef.current === null) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < MOBILE_AXIS_LOCK_PX) {
+        return;
+      }
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        // Vertical scroll intent: never hijack page scrolling
+        mobileGestureLockRef.current = "vertical";
+        return;
+      }
+      // Horizontal carousel intent: lock 1:1 drag tracking
+      mobileGestureLockRef.current = "horizontal";
+      isMobileDraggingRef.current = true;
+      setIsMobileDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
+    }
+
+    if (mobileGestureLockRef.current !== "horizontal") return;
+
+    const now = performance.now();
+    const dt = Math.max(8, now - mobileLastTimeRef.current);
+    const stepDx = e.clientX - mobileLastXRef.current;
+    const instVel = (stepDx / MOBILE_DRAG_PIXELS_PER_SLOT / dt) * 1000;
+    mobileVelSlotsPerSecRef.current =
+      mobileVelSlotsPerSecRef.current * 0.5 + instVel * 0.5;
+    mobileLastXRef.current = e.clientX;
+    mobileLastTimeRef.current = now;
+
+    targetFloatRef.current =
+      mobileStartFloatRef.current - dx / MOBILE_DRAG_PIXELS_PER_SLOT;
+    ensureAnimationLoop();
+  };
+
+  const finishMobilePointer = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (mobilePointerIdRef.current !== e.pointerId) return;
+    mobilePointerIdRef.current = null;
+
+    const lock = mobileGestureLockRef.current;
+    mobileGestureLockRef.current = null;
+
+    if (lock === "horizontal") {
+      isMobileDraggingRef.current = false;
+      setIsMobileDragging(false);
+      mobileSuppressClickUntilRef.current = performance.now() + 260;
+
+      const dx = e.clientX - mobileStartXRef.current;
+      const vel = mobileVelSlotsPerSecRef.current;
+      const startSlot = Math.round(mobileStartFloatRef.current);
+      const inertia = Math.max(-1.1, Math.min(1.1, -vel * 0.16));
+      let snappedSlot = Math.round(targetFloatRef.current + inertia);
+
+      // Confident flick or clear swipe (>= 45px or fast velocity) always advances/retreats cleanly
+      if (snappedSlot === startSlot && (Math.abs(vel) > 0.55 || Math.abs(dx) >= 45)) {
+        snappedSlot = dx < 0 ? startSlot + 1 : startSlot - 1;
+      }
+
+      settleOnSlot(snappedSlot);
+    }
   };
 
   const pieceCount = displayedLook.pieces.length;
@@ -812,6 +1002,11 @@ export function ShopTheFitLookbook({
   // Virtual sliding window of 9 continuous orbital slots keyed by stable slotIndex
   const virtualSlots = useMemo(
     () => WINDOW_OFFSETS.map((k) => baseSlot + k),
+    [baseSlot]
+  );
+
+  const mobileVirtualSlots = useMemo(
+    () => MOBILE_WINDOW_OFFSETS.map((k) => baseSlot + k),
     [baseSlot]
   );
 
@@ -1590,59 +1785,25 @@ export function ShopTheFitLookbook({
           )}
         </div>
 
-        {/* Mobile Tall Depth Avatar Stage With Floor Reflections */}
+        {/* Mobile Tall Depth Avatar Stage With 1:1 Continuous Touch Tracking & Smart Vertical Scroll Lock */}
         <div
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          className="relative mt-1 flex h-[435px] w-full items-end justify-center overflow-hidden bg-transparent select-none sm:h-[490px]"
+          onPointerDown={handleMobilePointerDown}
+          onPointerMove={handleMobilePointerMove}
+          onPointerUp={finishMobilePointer}
+          onPointerCancel={finishMobilePointer}
+          style={{ touchAction: "pan-y" }}
+          className="relative mt-1 flex h-[450px] w-full items-end justify-center overflow-hidden bg-transparent select-none sm:h-[500px]"
         >
-          {looks.map((look, idx) => {
-            const forward = getForwardOffset(idx, safeIndex, looks.length);
-            const isCenter = forward === 0;
-            const visibleInCarousel = forward <= 2;
-            const hiddenInInspect = inspectMode && !isCenter;
+          {mobileVirtualSlots.map((slotIndex) => {
+            const lookIdx = wrapMod(slotIndex, looks.length);
+            const look = looks[lookIdx];
             const framing = getAvatarFraming(look.modelImage);
-
-            const xShift = inspectMode
-              ? 0
-              : forward === 0
-                ? -14
-                : forward === 1
-                  ? 31
-                  : forward === 2
-                    ? 56
-                    : 105;
-
-            const scale = +(
-              (hiddenInInspect
-                ? 0.58
-                : forward === 0
-                  ? inspectMode
-                    ? 1.03
-                    : 1
-                  : forward === 1
-                    ? 0.84
-                    : 0.72) * framing.heightBoost
-            ).toFixed(3);
-
-            const blurPx = hiddenInInspect
-              ? 7
-              : forward === 0
-                ? 0
-                : forward === 1
-                  ? 1.2
-                  : 4;
-
-            const opacity =
-              hiddenInInspect || !visibleInCarousel
-                ? 0
-                : forward === 0
-                  ? 1
-                  : forward === 1
-                    ? 0.94
-                    : 0.86;
-
-            const zIndex = forward === 0 ? 30 : forward === 1 ? 20 : 10;
+            const isCenter = slotIndex === Math.round(targetFloatRef.current);
+            const initialStyles = computeMobileSlotStyles(
+              slotIndex - currentFloatRef.current,
+              framing,
+              inspectMode ? 1 : 0
+            );
             const reflectionTopPct = +(100 - framing.bottomPadPct * 2).toFixed(
               2
             );
@@ -1653,32 +1814,54 @@ export function ShopTheFitLookbook({
 
             return (
               <div
-                key={look.id}
-                style={{
-                  zIndex,
-                  transform: `translate3d(${xShift}%, 0, 0)`,
-                  transition: "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)",
+                key={`mob-slot-${slotIndex}`}
+                ref={(el) => {
+                  if (el) {
+                    mobileSlotOuterMapRef.current.set(slotIndex, el);
+                    mobileSlotFramingMapRef.current.set(slotIndex, framing);
+                  } else {
+                    mobileSlotOuterMapRef.current.delete(slotIndex);
+                    mobileSlotFramingMapRef.current.delete(slotIndex);
+                  }
                 }}
-                className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center"
+                style={{
+                  zIndex: initialStyles.zIndex,
+                  transform: `translate3d(${initialStyles.xPct.toFixed(3)}%, 0, 0)`,
+                }}
+                className="pointer-events-none absolute inset-x-0 bottom-5 flex h-[86%] justify-center will-change-transform"
               >
                 <div
+                  ref={(el) => {
+                    if (el) {
+                      mobileSlotInnerMapRef.current.set(slotIndex, el);
+                    } else {
+                      mobileSlotInnerMapRef.current.delete(slotIndex);
+                    }
+                  }}
                   onClick={() => {
+                    if (performance.now() < mobileSuppressClickUntilRef.current) {
+                      return;
+                    }
+                    if (mobileTotalMoveRef.current >= MOBILE_AXIS_LOCK_PX) {
+                      return;
+                    }
                     if (isCenter) {
-                      if (!inspectMode) setInspectMode(true);
+                      setInspectMode((prev) => !prev);
+                      setHoveredPinId(null);
                     } else if (!inspectMode) {
-                      jumpToLookIndex(idx);
+                      settleOnSlot(slotIndex);
                     }
                   }}
                   style={{
-                    transform: `translate3d(0, ${forward === 0 ? 0 : forward === 1 ? -2 : -4}%, 0) scale(${scale})`,
-                    filter: `blur(${blurPx}px)`,
-                    opacity,
-                    pointerEvents:
-                      hiddenInInspect || !visibleInCarousel ? "none" : "auto",
-                    transition:
-                      "transform 700ms cubic-bezier(0.22, 1, 0.36, 1), filter 680ms ease, opacity 580ms ease",
+                    transform: `translate3d(0, ${initialStyles.yPct.toFixed(3)}%, 0) scale(${initialStyles.scale.toFixed(4)})`,
+                    filter:
+                      initialStyles.blurPx <= 0.05
+                        ? "none"
+                        : `blur(${initialStyles.blurPx.toFixed(2)}px)`,
+                    opacity: initialStyles.opacity,
+                    pointerEvents: initialStyles.interactive ? "auto" : "none",
                   }}
-                  className="relative flex h-[410px] w-[275px] origin-bottom items-end justify-center sm:h-[465px] sm:w-[315px]"
+                  className="relative flex h-full w-[285px] origin-bottom items-end justify-center will-change-transform sm:w-[325px]"
                 >
                   <div
                     style={{
@@ -1704,7 +1887,7 @@ export function ShopTheFitLookbook({
                         style={{
                           transform: "scaleY(-1)",
                           filter: "blur(0.85px)",
-                          opacity: isCenter ? 0.25 : 0.21,
+                          opacity: isCenter ? 0.25 : 0.18,
                         }}
                         className="h-full w-full object-contain object-bottom"
                       />
@@ -1764,12 +1947,12 @@ export function ShopTheFitLookbook({
         <div className="mt-2">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="font-sans text-[14px] font-normal text-[#111111]">
+              <span className="font-sans text-[14px] font-medium text-[#111111]">
                 {activeLook.title}
               </span>
               <span className="ml-2 font-sans text-[10.5px] tracking-[0.09em] text-[#8A8A8A] uppercase tabular-nums">
-                {activeLook.pieces.length}{" "}
-                {activeLook.pieces.length === 1 ? "PIECE" : "PIECES"}
+                {String(safeIndex + 1).padStart(2, "0")} /{" "}
+                {String(looks.length).padStart(2, "0")}
               </span>
             </div>
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -20,11 +21,58 @@ import { useCart } from "@/src/context/CartContext";
 import {
   getDiscountPercent,
   getSizeStock,
+  hasVisibleColorSwatches,
   isNewArrivalProduct,
 } from "@/src/lib/catalog";
 import { EditorialProductCard } from "@/src/components/catalog/EditorialProductCard";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+const COLOR_SWATCH_MAP: Record<string, string> = {
+  black: "#111111",
+  "core black": "#1A1A1A",
+  white: "#FFFFFF",
+  "cloud white": "#F5F5F5",
+  "off white": "#F5F2EB",
+  grey: "#9CA3AF",
+  gray: "#9CA3AF",
+  charcoal: "#374151",
+  cream: "#F5F0E6",
+  beige: "#D6C7B2",
+  brown: "#6B4423",
+  tan: "#C29B6C",
+  olive: "#556B2F",
+  navy: "#1E293B",
+  blue: "#2563EB",
+  "sky blue": "#38BDF8",
+  red: "#E11D2E",
+  crimson: "#E11D2E",
+  burgundy: "#7F1D1D",
+  maroon: "#7F1D1D",
+  green: "#15803D",
+  pink: "#F472B6",
+  yellow: "#EAB308",
+  gold: "#CA8A04",
+  orange: "#F97316",
+  purple: "#7C3AED",
+};
+
+function getSwatchDotBackground(colorName: string, hex?: string): string {
+  const lower = colorName.trim().toLowerCase();
+  if (lower.includes("multi") || lower.includes("zebra")) {
+    return "repeating-linear-gradient(135deg, #111111 0px, #111111 4px, #FFFFFF 4px, #FFFFFF 8px)";
+  }
+  const mapped = COLOR_SWATCH_MAP[lower];
+  const cleaned = hex?.trim();
+  if (
+    cleaned &&
+    cleaned.toLowerCase() !== "#181818" &&
+    !(cleaned.toLowerCase() === "#111111" && mapped && mapped !== "#111111")
+  ) {
+    return cleaned;
+  }
+  return mapped ?? cleaned ?? "#181818";
+}
 
 interface SizeGuideModalProps {
   category: StoreCategory;
@@ -321,7 +369,7 @@ export function ProductDetail({
   initialColorName,
 }: ProductDetailProps) {
   const prefersReducedMotion = useReducedMotion();
-  const { addToCart, isWishlisted, toggleWishlist } = useCart();
+  const { addToCart, openCart, isWishlisted, toggleWishlist } = useCart();
 
   const productWithStock = product as Product & {
     colorSizeVariants?: Record<
@@ -371,6 +419,8 @@ export function ProductDetail({
   });
   const [sizeError, setSizeError] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const [buyFeedback, setBuyFeedback] = useState(false);
+  const [sizeShakeKey, setSizeShakeKey] = useState(0);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<
@@ -474,6 +524,7 @@ export function ProductDetail({
     if (isSoldOut) return;
     if (!selectedSize) {
       setSizeError(true);
+      setSizeShakeKey((k) => k + 1);
       sizeSectionRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "center",
@@ -494,6 +545,36 @@ export function ProductDetail({
     setSizeError(false);
     setAddedFeedback(true);
     window.setTimeout(() => setAddedFeedback(false), 1600);
+  };
+
+  const handleBuyNow = () => {
+    if (isSoldOut || buyFeedback) return;
+    if (!selectedSize) {
+      setSizeError(true);
+      setSizeShakeKey((k) => k + 1);
+      sizeSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      return;
+    }
+
+    setSizeError(false);
+    setBuyFeedback(true);
+    addToCart({
+      productId: product.id,
+      variantId: activeVariantInfo?.variantId,
+      name: product.name,
+      size: selectedSize,
+      price: activePrice,
+      colorName: activeColor?.name,
+      image: images[0],
+    });
+
+    window.setTimeout(() => {
+      openCart();
+      window.setTimeout(() => setBuyFeedback(false), 300);
+    }, 260);
   };
 
   const statusPill = isSoldOut
@@ -588,7 +669,7 @@ export function ProductDetail({
                 {images.map((src, idx) => (
                   <div
                     key={`${src}-${idx}`}
-                    className="relative aspect-[3/4] w-full shrink-0 snap-center bg-[#F5F5F5]"
+                    className="relative aspect-[3/4] w-full shrink-0 snap-center bg-[#F6F6F6] p-2"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -596,7 +677,7 @@ export function ProductDetail({
                       alt={`${product.name} — view ${idx + 1}`}
                       loading={idx === 0 ? "eager" : "lazy"}
                       decoding="async"
-                      className={`h-full w-full object-cover object-center ${
+                      className={`h-full w-full object-contain object-center ${
                         isSoldOut ? "opacity-70 grayscale" : ""
                       }`}
                     />
@@ -636,7 +717,7 @@ export function ProductDetail({
                           alt=""
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover object-center"
+                          className="h-full w-full object-contain object-center p-1"
                         />
                       </button>
                     );
@@ -644,7 +725,7 @@ export function ProductDetail({
                 </div>
               )}
 
-              <div className="group relative aspect-[3/4] flex-1 overflow-hidden bg-[#F5F5F5]">
+              <div className="group relative aspect-[3/4] flex-1 overflow-hidden bg-[#F6F6F6]">
                 {statusPill && (
                   <span
                     className={`pointer-events-none absolute top-4 left-4 z-20 px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.08em] uppercase ${statusPill.className}`}
@@ -657,13 +738,13 @@ export function ProductDetail({
                   type="button"
                   onClick={() => setIsLightboxOpen(true)}
                   aria-label="Zoom product image"
-                  className="relative block h-full w-full cursor-zoom-in"
+                  className="relative block h-full w-full cursor-zoom-in p-3"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={images[activeImageIdx] ?? images[0]}
                     alt={`${product.name} — ${activeColor?.name ?? ""}`}
-                    className={`h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02] ${
+                    className={`h-full w-full object-contain object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02] ${
                       isSoldOut ? "opacity-70 grayscale" : ""
                     }`}
                   />
@@ -733,42 +814,29 @@ export function ProductDetail({
               )}
             </div>
 
-            {/* Color / Variant Selector (If Multiple Colors) */}
-            {product.colors.length > 1 && (
-              <div className="mt-5">
-                <p className="mb-2.5 font-sans text-[11px] font-semibold tracking-[0.08em] text-[#737373] uppercase">
-                  COLOR:{" "}
-                  <span className="text-[#111111]">{activeColor?.name}</span>
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {product.colors.map((color, idx) => {
-                    const isSelected = idx === selectedColorIdx;
-                    return (
-                      <button
-                        key={color.name}
-                        type="button"
-                        onClick={() => handleSelectColor(idx)}
-                        aria-label={`Select color ${color.name}`}
-                        aria-pressed={isSelected}
-                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 font-sans text-[12px] font-medium transition-all active:scale-95 ${
-                          isSelected
-                            ? "border-[#111111] bg-[#111111] text-white"
-                            : "border-neutral-300 bg-white text-[#111111] hover:border-[#111111]"
-                        }`}
-                      >
-                        <span
-                          className={`h-3.5 w-3.5 shrink-0 rounded-full ${
-                            isSelected
-                              ? "border border-white/60"
-                              : "border border-black/20"
-                          }`}
-                          style={{ backgroundColor: color.hex }}
-                        />
-                        <span>{color.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Pure Circular Color Dot Swatches (Hidden for single-color / Standard / Multi products) */}
+            {hasVisibleColorSwatches(product.colors) && (
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                {product.colors.map((color, idx) => {
+                  const isSelected = idx === selectedColorIdx;
+                  const swatchBg = getSwatchDotBackground(color.name, color.hex);
+                  return (
+                    <button
+                      key={color.name}
+                      type="button"
+                      onClick={() => handleSelectColor(idx)}
+                      aria-label={`Select color ${color.name}`}
+                      aria-pressed={isSelected}
+                      title={color.name}
+                      className={`relative h-7 w-7 cursor-pointer rounded-full border border-black/25 transition-all active:scale-90 ${
+                        isSelected
+                          ? "ring-2 ring-[#111111] ring-offset-2"
+                          : "hover:scale-110 hover:border-black/60"
+                      }`}
+                      style={{ background: swatchBg }}
+                    />
+                  );
+                })}
               </div>
             )}
 
@@ -798,7 +866,14 @@ export function ProductDetail({
                 </button>
               </div>
 
-              <div
+              <motion.div
+                key={`size-grid-${sizeShakeKey}`}
+                animate={
+                  sizeError && !prefersReducedMotion
+                    ? { x: [0, -6, 6, -4, 4, 0] }
+                    : { x: 0 }
+                }
+                transition={{ duration: 0.34, ease: EASE_OUT }}
                 className={`grid grid-cols-5 gap-2 transition-shadow sm:grid-cols-6 ${
                   sizeError ? "ring-2 ring-[#E11D2E] ring-offset-2" : ""
                 }`}
@@ -829,7 +904,7 @@ export function ProductDetail({
                     </button>
                   );
                 })}
-              </div>
+              </motion.div>
 
               {sizeError && (
                 <p
@@ -841,54 +916,192 @@ export function ProductDetail({
               )}
             </div>
 
-            {/* Primary Actions: ADD TO BAG + Wishlist */}
-            <div ref={primaryCtaRef} className="mt-6 flex items-center gap-2.5">
-              <button
-                type="button"
-                disabled={isSoldOut}
-                onClick={handleAddToBag}
-                className={`flex h-13 flex-1 cursor-pointer items-center justify-center gap-2 font-sans text-[13px] font-semibold tracking-[0.08em] uppercase transition-[background-color,transform] duration-150 active:scale-[0.99] ${
-                  isSoldOut
-                    ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
-                    : addedFeedback
-                      ? "bg-[#E11D2E] text-white"
-                      : "bg-[#111111] text-white hover:bg-[#E11D2E]"
-                }`}
-              >
-                {isSoldOut ? (
-                  <span>SOLD OUT</span>
-                ) : addedFeedback ? (
-                  <>
-                    <Check className="h-4 w-4" strokeWidth={2.5} />
-                    <span>ADDED TO BAG</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="h-4 w-4" strokeWidth={1.9} />
-                    <span>ADD TO BAG</span>
-                  </>
-                )}
-              </button>
+            {/* Primary Actions: Animated ADD TO BAG + Wishlist + BUY NOW */}
+            <div ref={primaryCtaRef} className="mt-6 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <motion.button
+                  type="button"
+                  disabled={isSoldOut}
+                  onClick={handleAddToBag}
+                  whileTap={
+                    isSoldOut || prefersReducedMotion
+                      ? undefined
+                      : { scale: 0.965 }
+                  }
+                  transition={{ type: "spring", stiffness: 520, damping: 24 }}
+                  className={`group relative flex h-13 flex-1 cursor-pointer items-center justify-center overflow-hidden font-sans text-[13px] font-semibold tracking-[0.08em] uppercase transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                    isSoldOut
+                      ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
+                      : "bg-[#111111] text-white hover:bg-[#1E1E1E]"
+                  }`}
+                >
+                  {/* Animated confirmation fill sweep on click */}
+                  {!isSoldOut && (
+                    <motion.span
+                      aria-hidden="true"
+                      initial={false}
+                      animate={{
+                        scaleX: addedFeedback ? 1 : 0,
+                        opacity: addedFeedback ? 1 : 0,
+                      }}
+                      transition={{ duration: 0.32, ease: EASE_OUT }}
+                      style={{ originX: 0 }}
+                      className="pointer-events-none absolute inset-0 bg-[#15803D]"
+                    />
+                  )}
 
-              <button
-                type="button"
-                onClick={() => toggleWishlist(product.id)}
-                aria-label={
-                  wishlisted ? "Remove from wishlist" : "Add to wishlist"
-                }
-                aria-pressed={wishlisted}
-                className={`flex h-13 w-13 shrink-0 items-center justify-center border transition-colors active:scale-95 ${
-                  wishlisted
-                    ? "border-[#E11D2E] bg-[#FFF5F6] text-[#E11D2E]"
-                    : "border-neutral-300 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]"
-                }`}
-              >
-                <Heart
-                  className="h-5 w-5"
-                  strokeWidth={1.8}
-                  fill={wishlisted ? "#E11D2E" : "none"}
-                />
-              </button>
+                  <span className="relative z-10 flex items-center justify-center gap-2">
+                    <AnimatePresence mode="wait" initial={false}>
+                      {isSoldOut ? (
+                        <motion.span key="sold-out">SOLD OUT</motion.span>
+                      ) : addedFeedback ? (
+                        <motion.span
+                          key="added"
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: 10, scale: 0.92 }
+                          }
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: -10 }
+                          }
+                          transition={{ duration: 0.2, ease: EASE_OUT }}
+                          className="inline-flex items-center gap-2"
+                        >
+                          <Check className="h-4 w-4" strokeWidth={2.6} />
+                          <span>ADDED TO BAG</span>
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="add"
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: 8 }
+                          }
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: -8 }
+                          }
+                          transition={{ duration: 0.18, ease: EASE_OUT }}
+                          className="inline-flex items-center gap-2"
+                        >
+                          <ShoppingBag
+                            className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5"
+                            strokeWidth={1.9}
+                          />
+                          <span>ADD TO BAG</span>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </span>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  onClick={() => toggleWishlist(product.id)}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.88 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 22 }}
+                  aria-label={
+                    wishlisted ? "Remove from wishlist" : "Add to wishlist"
+                  }
+                  aria-pressed={wishlisted}
+                  className={`flex h-13 w-13 shrink-0 cursor-pointer items-center justify-center border transition-colors duration-150 ${
+                    wishlisted
+                      ? "border-[#E11D2E] bg-[#FFF5F6] text-[#E11D2E]"
+                      : "border-neutral-300 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]"
+                  }`}
+                >
+                  <motion.span
+                    key={wishlisted ? "wished" : "unwished"}
+                    initial={
+                      wishlisted && !prefersReducedMotion
+                        ? { scale: 0.72 }
+                        : false
+                    }
+                    animate={
+                      wishlisted && !prefersReducedMotion
+                        ? { scale: [0.72, 1.28, 0.94, 1] }
+                        : { scale: 1 }
+                    }
+                    transition={{ type: "spring", stiffness: 500, damping: 16 }}
+                    className="flex items-center justify-center"
+                  >
+                    <Heart
+                      className="h-5 w-5"
+                      strokeWidth={1.8}
+                      fill={wishlisted ? "#E11D2E" : "none"}
+                    />
+                  </motion.span>
+                </motion.button>
+              </div>
+
+              {/* Tactile Animated BUY NOW Button */}
+              {!isSoldOut && (
+                <motion.button
+                  type="button"
+                  onClick={handleBuyNow}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 24 }}
+                  className="group relative flex h-12 w-full cursor-pointer items-center justify-center overflow-hidden border border-[#111111] bg-white font-sans text-[12.5px] font-semibold tracking-[0.08em] text-[#111111] uppercase transition-colors duration-200 hover:border-[#E11D2E] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                >
+                  {/* Liquid crimson sweep on hover or click */}
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 origin-left bg-[#E11D2E] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      buyFeedback
+                        ? "scale-x-100"
+                        : "scale-x-0 group-hover:scale-x-100"
+                    }`}
+                  />
+
+                  <span
+                    className={`relative z-10 inline-flex items-center gap-2 transition-colors duration-200 ${
+                      buyFeedback ? "text-white" : ""
+                    }`}
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      {buyFeedback ? (
+                        <motion.span
+                          key="buying"
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: 8 }
+                          }
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.16, ease: EASE_OUT }}
+                          className="inline-flex items-center gap-2"
+                        >
+                          <Check className="h-4 w-4" strokeWidth={2.4} />
+                          <span>OPENING CHECKOUT...</span>
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="buy-now"
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.16, ease: EASE_OUT }}
+                          className="inline-flex items-center gap-2"
+                        >
+                          <span>BUY NOW</span>
+                          <ArrowRight
+                            className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1"
+                            strokeWidth={2}
+                          />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </span>
+                </motion.button>
+              )}
             </div>
 
             {/* Minimalist Collapsible Accordions */}
@@ -999,26 +1212,46 @@ export function ProductDetail({
               </p>
             </div>
 
-            <button
-              type="button"
-              disabled={isSoldOut}
-              onClick={handleAddToBag}
-              className={`h-11 shrink-0 px-5 font-sans text-xs font-semibold tracking-[0.08em] uppercase transition-colors active:scale-[0.98] ${
-                isSoldOut
-                  ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
+            <div className="flex shrink-0 items-center gap-2">
+              {!isSoldOut && (
+                <motion.button
+                  type="button"
+                  onClick={handleBuyNow}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 24 }}
+                  className="h-11 shrink-0 border border-[#111111] bg-white px-3.5 font-sans text-xs font-semibold tracking-[0.08em] text-[#111111] uppercase transition-colors active:bg-[#E11D2E] active:border-[#E11D2E] active:text-white"
+                >
+                  {buyFeedback ? "OPENING..." : "BUY"}
+                </motion.button>
+              )}
+
+              <motion.button
+                type="button"
+                disabled={isSoldOut}
+                onClick={handleAddToBag}
+                whileTap={
+                  isSoldOut || prefersReducedMotion
+                    ? undefined
+                    : { scale: 0.94 }
+                }
+                transition={{ type: "spring", stiffness: 520, damping: 24 }}
+                className={`relative h-11 shrink-0 overflow-hidden px-4 font-sans text-xs font-semibold tracking-[0.08em] uppercase transition-colors duration-200 ${
+                  isSoldOut
+                    ? "cursor-not-allowed bg-neutral-200 text-neutral-500"
+                    : addedFeedback
+                      ? "bg-[#15803D] text-white"
+                      : "bg-[#111111] text-white"
+                }`}
+              >
+                {isSoldOut
+                  ? "SOLD OUT"
                   : addedFeedback
-                    ? "bg-[#E11D2E] text-white"
-                    : "bg-[#111111] text-white"
-              }`}
-            >
-              {isSoldOut
-                ? "SOLD OUT"
-                : addedFeedback
-                  ? "ADDED ✓"
-                  : selectedSize
-                    ? `ADD · ${selectedSize}`
-                    : "ADD TO BAG"}
-            </button>
+                    ? "ADDED ✓"
+                    : selectedSize
+                      ? `ADD · ${selectedSize}`
+                      : "ADD TO BAG"}
+              </motion.button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

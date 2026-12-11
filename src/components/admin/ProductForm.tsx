@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useAdminLang } from "@/src/components/admin/AdminLangProvider";
+import { isHiddenColorName } from "@/src/lib/catalog";
 
 export interface CategoryOption {
   id: string;
@@ -76,9 +77,19 @@ interface ColorPreset {
   name: string;
   hex: string;
   swatchStyle?: string;
+  isNoColor?: boolean;
 }
 
+const STANDARD_NO_COLOR = "Standard / No Color";
+
 const COLOR_PRESETS: readonly ColorPreset[] = [
+  { name: STANDARD_NO_COLOR, hex: "#E5E7EB", isNoColor: true },
+  {
+    name: "Multi / Pattern",
+    hex: "#262626",
+    swatchStyle:
+      "repeating-linear-gradient(135deg, #111111 0px, #111111 3px, #FFFFFF 3px, #FFFFFF 6px)",
+  },
   { name: "Black", hex: "#111111" },
   { name: "White", hex: "#FFFFFF" },
   { name: "Core Black", hex: "#1A1A1A" },
@@ -94,12 +105,6 @@ const COLOR_PRESETS: readonly ColorPreset[] = [
   { name: "Red", hex: "#E11D2E" },
   { name: "Burgundy", hex: "#7F1D1D" },
   { name: "Green", hex: "#15803D" },
-  {
-    name: "Multi / Zebra",
-    hex: "#262626",
-    swatchStyle:
-      "repeating-linear-gradient(135deg, #111111 0px, #111111 3px, #FFFFFF 3px, #FFFFFF 6px)",
-  },
 ];
 
 interface SizeEntry {
@@ -152,9 +157,11 @@ function getColorHex(name: string): string {
 }
 
 function getSwatchBackground(name: string, hex: string): string {
-  const found = COLOR_PRESETS.find(
-    (p) => p.name.toLowerCase() === name.trim().toLowerCase()
-  );
+  const lower = name.trim().toLowerCase();
+  if (lower.includes("multi") || lower.includes("zebra")) {
+    return "repeating-linear-gradient(135deg, #111111 0px, #111111 3px, #FFFFFF 3px, #FFFFFF 6px)";
+  }
+  const found = COLOR_PRESETS.find((p) => p.name.toLowerCase() === lower);
   return found?.swatchStyle ?? (hex || "#111111");
 }
 
@@ -246,8 +253,8 @@ function buildInitialColorBlocks(
     return [
       {
         uid: "color-0",
-        name: "Black",
-        hex: "#111111",
+        name: STANDARD_NO_COLOR,
+        hex: "#E5E7EB",
         images: [],
         sizes: defaultSizes.slice(0, 4).map((sz, idx) => ({
           size: sz,
@@ -390,8 +397,11 @@ export function ProductForm({
     buildInitialColorBlocks(initial, categoryPreset.sizes)
   );
 
-  // Add Color dropdown state
+  // Add Color dropdown & inline block color-switcher state
   const [colorDropdownOpen, setColorDropdownOpen] = useState(false);
+  const [editingColorBlockUid, setEditingColorBlockUid] = useState<string | null>(
+    null
+  );
   const [customColorMode, setCustomColorMode] = useState(false);
   const [customColorName, setCustomColorName] = useState("");
   const [customColorHex, setCustomColorHex] = useState("#111111");
@@ -512,6 +522,29 @@ export function ProductForm({
       return;
     }
     setColorBlocks((prev) => prev.filter((b) => b.uid !== uid));
+  };
+
+  const handleRenameColorBlock = (
+    uid: string,
+    nextName: string,
+    nextHex: string
+  ) => {
+    const cleanName = nextName.trim();
+    if (!cleanName) return;
+    const duplicate = colorBlocks.some(
+      (b) => b.uid !== uid && b.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (duplicate) {
+      setError(`Color "${cleanName}" is already added.`);
+      return;
+    }
+    setColorBlocks((prev) =>
+      prev.map((b) =>
+        b.uid === uid ? { ...b, name: cleanName, hex: nextHex } : b
+      )
+    );
+    setEditingColorBlockUid(null);
+    setError(null);
   };
 
   const handleCopySizesFromPrevious = (targetUid: string, prevBlock: ColorBlock) => {
@@ -1187,13 +1220,19 @@ export function ProductForm({
                                 }`}
                               >
                                 <span className="flex items-center gap-2.5">
-                                  <span
-                                    className="h-4 w-4 shrink-0 rounded-full border border-black/15"
-                                    style={{
-                                      background:
-                                        preset.swatchStyle ?? preset.hex,
-                                    }}
-                                  />
+                                  {preset.isNoColor ? (
+                                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-dashed border-[#9CA3AF] bg-[#F6F7F9] text-[10px] leading-none font-bold text-[#6B7280]">
+                                      —
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className="h-4 w-4 shrink-0 rounded-full border border-black/15"
+                                      style={{
+                                        background:
+                                          preset.swatchStyle ?? preset.hex,
+                                      }}
+                                    />
+                                  )}
                                   <span className="font-medium">
                                     {preset.name}
                                   </span>
@@ -1281,26 +1320,112 @@ export function ProductForm({
               const isUploading = uploadingBlockUid === block.uid;
               const isDragOver = dragOverBlockUid === block.uid;
 
+              const isNoColorBlock =
+                block.name.trim().toLowerCase() ===
+                  STANDARD_NO_COLOR.toLowerCase() ||
+                block.name.trim().toLowerCase() === "no color" ||
+                block.name.trim().toLowerCase() === "default" ||
+                block.name.trim().toLowerCase() === "standard";
+              const isHiddenStorefrontColor = isHiddenColorName(block.name);
+              const isInlineColorOpen = editingColorBlockUid === block.uid;
+
               return (
                 <div
                   key={block.uid}
-                  className="overflow-hidden rounded-2xl border border-[#ECEEF2] bg-white"
+                  className="rounded-2xl border border-[#ECEEF2] bg-white"
                 >
                   {/* Color Block Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEEF2] bg-[#F6F7F9]/70 px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="h-4.5 w-4.5 shrink-0 rounded-full border border-black/20"
-                        style={{
-                          background: getSwatchBackground(
-                            block.name,
-                            block.hex
-                          ),
-                        }}
-                      />
-                      <span className="text-[14px] font-medium text-[#111111]">
-                        {block.name}
-                      </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b border-[#ECEEF2] bg-[#F6F7F9]/70 px-4 py-3">
+                    <div className="relative flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingColorBlockUid((curr) =>
+                            curr === block.uid ? null : block.uid
+                          )
+                        }
+                        aria-expanded={isInlineColorOpen}
+                        title="Switch color without losing photos or sizes"
+                        className="inline-flex items-center gap-2 rounded-xl border border-[#ECEEF2] bg-white px-2.5 py-1.5 text-[13.5px] font-medium text-[#111111] transition-colors hover:border-[#111111]"
+                      >
+                        {isNoColorBlock ? (
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-dashed border-[#9CA3AF] bg-[#F6F7F9] text-[10px] leading-none font-bold text-[#6B7280]">
+                            —
+                          </span>
+                        ) : (
+                          <span
+                            className="h-4 w-4 shrink-0 rounded-full border border-black/20"
+                            style={{
+                              background: getSwatchBackground(
+                                block.name,
+                                block.hex
+                              ),
+                            }}
+                          />
+                        )}
+                        <span>{block.name}</span>
+                        <ChevronDown className="h-3.5 w-3.5 text-[#6B7280]" />
+                      </button>
+
+                      {isInlineColorOpen && (
+                        <div className="absolute top-full left-0 z-30 mt-1.5 w-60 rounded-2xl border border-[#ECEEF2] bg-white p-1.5 shadow-xl">
+                          <div className="max-h-60 space-y-0.5 overflow-y-auto pr-0.5">
+                            {COLOR_PRESETS.map((preset) => {
+                              const isCurrent =
+                                preset.name.toLowerCase() ===
+                                block.name.toLowerCase();
+                              const usedElsewhere = colorBlocks.some(
+                                (other) =>
+                                  other.uid !== block.uid &&
+                                  other.name.toLowerCase() ===
+                                    preset.name.toLowerCase()
+                              );
+                              return (
+                                <button
+                                  key={`${block.uid}-switch-${preset.name}`}
+                                  type="button"
+                                  disabled={usedElsewhere}
+                                  onClick={() =>
+                                    handleRenameColorBlock(
+                                      block.uid,
+                                      preset.name,
+                                      preset.hex
+                                    )
+                                  }
+                                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+                                    usedElsewhere
+                                      ? "cursor-not-allowed text-[#9CA3AF]"
+                                      : isCurrent
+                                        ? "bg-[#F6F7F9] font-semibold text-[#111111]"
+                                        : "text-[#111111] hover:bg-[#F6F7F9]"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    {preset.isNoColor ? (
+                                      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-dashed border-[#9CA3AF] bg-[#F6F7F9] text-[9px] leading-none font-bold text-[#6B7280]">
+                                        —
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                                        style={{
+                                          background:
+                                            preset.swatchStyle ?? preset.hex,
+                                        }}
+                                      />
+                                    )}
+                                    <span>{preset.name}</span>
+                                  </span>
+                                  {isCurrent && (
+                                    <Check className="h-3.5 w-3.5 text-[#111111]" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       <span className="rounded-full bg-white px-2.5 py-0.5 text-[12px] font-medium text-[#6B7280] tabular-nums ring-1 ring-[#ECEEF2]">
                         {blockStock} pcs
                       </span>
@@ -1333,6 +1458,13 @@ export function ProductForm({
                   </div>
 
                   <div className="space-y-5 p-4">
+                    {isHiddenStorefrontColor && (
+                      <p className="rounded-xl bg-[#F6F7F9] px-3 py-2 text-[12px] text-[#6B7280]">
+                        No color dot will be shown on the website for this
+                        option.
+                      </p>
+                    )}
+
                     {/* Per-Color Photo Dropzone */}
                     <div>
                       <div className="mb-2 flex items-center justify-between">

@@ -55,10 +55,13 @@ function BoutiqueReceiptPaper({
     <div className="mx-auto w-[302px] bg-white px-4 py-5 font-sans text-[11px] leading-[1.38] text-black shadow-[0_12px_32px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/5">
       {/* 1. Shop Header */}
       <div className="pb-3 text-center">
-        <p className="text-[20px] leading-tight font-bold tracking-[0.18em] text-black uppercase">
-          DREEVV
-        </p>
-        <p className="mt-1 text-[9px] font-semibold tracking-[0.22em] text-black uppercase">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/dreevv-logo-black.png"
+          alt="DREEVV"
+          className="mx-auto h-4.5 w-auto object-contain"
+        />
+        <p className="mt-1.5 text-[9px] font-semibold tracking-[0.22em] text-black uppercase">
           SNEAKERS &amp; STREETWEAR
         </p>
         <p className="mt-2 text-[10px] leading-[1.35] text-black">
@@ -86,14 +89,6 @@ function BoutiqueReceiptPaper({
             <span>Customer</span>
             <span className="truncate text-right font-semibold">
               {customerLine}
-            </span>
-          </div>
-        )}
-        {order.adminUser?.name && (
-          <div className="flex items-baseline justify-between gap-2">
-            <span>Cashier</span>
-            <span className="text-right font-semibold">
-              {order.adminUser.name}
             </span>
           </div>
         )}

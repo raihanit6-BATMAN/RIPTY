@@ -35,10 +35,16 @@ async function main() {
     process.env.ADMIN_SEED_EMAIL ||
     "owner@dreevv.com"
   ).toLowerCase();
-  const password =
+  const password = (
     process.env.ADMIN_PASSWORD ||
     process.env.ADMIN_SEED_PASSWORD ||
-    "ChangeMe123!";
+    ""
+  ).trim();
+  if (!password) {
+    throw new Error(
+      "Missing admin seed password. Set ADMIN_PASSWORD or ADMIN_SEED_PASSWORD in your environment before running prisma/seed.ts."
+    );
+  }
   const name = process.env.ADMIN_SEED_NAME || "DREEVV Owner";
 
   // 1. Seed OWNER account

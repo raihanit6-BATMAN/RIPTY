@@ -106,9 +106,14 @@ export function Footer() {
             <Link
               href="/"
               aria-label="Dreevv Home"
-              className="inline-block font-display text-3xl leading-none font-black tracking-[-0.02em] text-white uppercase transition-transform duration-200 hover:scale-[1.03] md:text-4xl"
+              className="inline-flex items-center transition-transform duration-200 hover:scale-[1.03]"
             >
-              DREEVV
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/dreevv-logo-white.png"
+                alt="DREEVV"
+                className="h-5 w-auto object-contain md:h-6"
+              />
             </Link>
 
             <dl className="mt-2.5 space-y-1 font-sans text-xs leading-snug text-white/90 md:text-[13px]">

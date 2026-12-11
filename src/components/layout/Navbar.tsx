@@ -1034,15 +1034,19 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
           )}
 
           <div className="relative flex h-full w-full items-center justify-between px-4 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] sm:px-6 md:px-12">
-            {/* Left: Bold Two-Tone Wide Geometric DREEVV Wordmark */}
+            {/* Left: Official DREEVV Wordmark Logo */}
             <Link
               href="/"
               onClick={closeMegaMenuImmediate}
               aria-label="Dreevv Home"
-              className="group inline-flex items-center font-brand text-xl leading-none font-extrabold tracking-[-0.02em] uppercase transition-transform duration-200 active:scale-[0.97] sm:text-2xl"
+              className="group inline-flex items-center transition-transform duration-200 active:scale-[0.97]"
             >
-              <span className="text-[#E11D2E]">DREE</span>
-              <span className="text-white">VV</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/dreevv-logo.png"
+                alt="DREEVV"
+                className="h-[14px] w-auto object-contain sm:h-[16px]"
+              />
             </Link>
 
             {/* Dead Center (Desktop): Simplified 4-Item Condensed Display Navigation */}
@@ -1796,10 +1800,15 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
                     setIsMobileMenuOpen(false);
                     setMobileDrillLevel(null);
                   }}
-                  className="font-brand text-lg leading-none font-extrabold tracking-[-0.02em] uppercase"
+                  aria-label="Dreevv Home"
+                  className="inline-flex items-center"
                 >
-                  <span className="text-[#E11D2E]">DREE</span>
-                  <span className="text-[#111111]">VV</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/dreevv-logo-dark.png"
+                    alt="DREEVV"
+                    className="h-[14px] w-auto object-contain"
+                  />
                 </Link>
                 <button
                   type="button"

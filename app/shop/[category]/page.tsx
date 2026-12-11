@@ -82,11 +82,11 @@ export async function generateMetadata({
 
 function ShopCategorySkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1680px] px-4 py-12 md:px-8">
-      <div className="h-10 w-56 bg-[#F4F4F4]" />
-      <div className="mt-8 grid grid-cols-1 gap-x-3 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((idx) => (
-          <div key={idx} className="aspect-[4/5] bg-[#F4F4F4]" />
+    <div className="mx-auto w-full max-w-[1680px] px-3 py-10 sm:px-6 md:px-10">
+      <div className="h-9 w-56 bg-[#ECEFF1]" />
+      <div className="mt-6 grid grid-cols-2 gap-x-1.5 gap-y-5 md:grid-cols-3 md:gap-x-2 md:gap-y-6 lg:grid-cols-4 lg:gap-x-1.5 lg:gap-y-7 xl:gap-x-2">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+          <div key={idx} className="aspect-[4/5] bg-[#F4F4F5]" />
         ))}
       </div>
     </div>

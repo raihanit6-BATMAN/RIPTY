@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
+import { getSafeErrorMessage } from "@/src/lib/safeApiError";
 
 const returnExchangeSchema = z.object({
   returns: z
@@ -262,8 +263,8 @@ export async function POST(
     revalidateStorefront();
     return NextResponse.json(result);
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to process return/exchange";
+    console.error("[api/admin/orders/return-exchange POST]", err);
+    const message = getSafeErrorMessage(err, "Failed to process return/exchange");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

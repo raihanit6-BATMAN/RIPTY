@@ -1,7 +1,15 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import { EditorialHeading } from "@/src/components/ui/EditorialHeading";
 import { PRODUCTS, type Product } from "@/src/data/products";
 import type {
@@ -53,6 +61,24 @@ export function ShopByCategory({
   liveProducts?: Product[];
   bentoImages?: CategoryBentoImages | null;
 } = {}) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: gridRef,
+    offset: ["start end", "end start"],
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 135,
+    damping: 26,
+    mass: 0.22,
+  });
+
+  // Starts zoomed in (1.24x) as the section enters; smoothly zooms out to 1.0x scrolling down (~30% faster),
+  // and automatically reverses (1.0x -> 1.24x) when scrolling back up.
+  const photoScale = useTransform(smoothProgress, [0.04, 0.55], [1.24, 1]);
+
   const catalog =
     liveProducts && liveProducts.length > 0 ? liveProducts : PRODUCTS;
 
@@ -144,8 +170,7 @@ export function ShopByCategory({
         saleCount > 0
           ? `${saleCount} Products · Hot Drops`
           : "Hot Drops · DREEVV",
-      surfaceBg: "bg-[#E11D2E]",
-      isCrimson: true,
+      surfaceBg: "bg-[#18181B]",
       gridClass:
         "lg:col-start-3 lg:row-start-2 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
     },
@@ -170,24 +195,32 @@ export function ShopByCategory({
         </div>
 
         {/* 5-Card Reference Bento Grid: 2 Left + 1 Tall Center + 2 Right (Razor-thin 2px seam, square edges) */}
-        <div className="grid grid-cols-1 gap-[2px] sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2">
+        <div
+          ref={gridRef}
+          className="grid grid-cols-1 gap-[2px] sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2"
+        >
           {cards.map((card) => (
             <Link
               key={card.id}
               href={card.href}
               className={`group relative flex w-full flex-col justify-between overflow-hidden rounded-none ${card.surfaceBg} ${card.gridClass} transition-shadow duration-300 hover:shadow-[0_18px_40px_rgba(10,10,10,0.14)] active:scale-[0.998] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]`}
             >
-              {/* Background Photo */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={card.image}
-                alt={card.alt}
-                loading="lazy"
-                decoding="async"
-                className={`absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05] ${
-                  card.isCrimson ? "opacity-45 mix-blend-luminosity" : ""
-                }`}
-              />
+              {/* Scroll-Linked Bidirectional Zoom Wrapper (Zoomed-in 1.24x -> Zoomed-out 1.0x on scroll down; reverses on scroll up) */}
+              <motion.div
+                style={prefersReducedMotion ? undefined : { scale: photoScale }}
+                className="pointer-events-none absolute inset-0 will-change-transform"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={card.image}
+                  alt={card.alt}
+                  loading="lazy"
+                  decoding="async"
+                  className={`h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04] ${
+                    card.isCrimson ? "opacity-45 mix-blend-luminosity" : ""
+                  }`}
+                />
+              </motion.div>
 
               {/* Subtle Gradient Scrim for Crisp Editorial Contrast */}
               <div

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
+import { getSafeErrorMessage } from "@/src/lib/safeApiError";
 
 const posCheckoutSchema = z.object({
   items: z
@@ -367,8 +368,8 @@ export async function POST(request: Request) {
     revalidateStorefront();
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to complete POS sale";
+    console.error("[api/admin/pos/checkout POST]", err);
+    const message = getSafeErrorMessage(err, "Failed to complete POS sale");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

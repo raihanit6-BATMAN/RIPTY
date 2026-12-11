@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useState, type ReactNode } from "react";
-import { Preloader } from "@/src/components/layout/Preloader";
+import {
+  Preloader,
+  hasPreloaderCompleted,
+} from "@/src/components/layout/Preloader";
 import { AnnouncementBar } from "@/src/components/layout/AnnouncementBar";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { HeroSection } from "@/src/components/home/HeroSection";
@@ -16,8 +19,12 @@ export function StorefrontShell({
   children,
   liveSettings,
 }: StorefrontShellProps) {
-  const [isHeroRevealed, setIsHeroRevealed] = useState(false);
-  const [isPreloaderComplete, setIsPreloaderComplete] = useState(false);
+  const [isHeroRevealed, setIsHeroRevealed] = useState(() =>
+    hasPreloaderCompleted()
+  );
+  const [isPreloaderComplete, setIsPreloaderComplete] = useState(() =>
+    hasPreloaderCompleted()
+  );
 
   const handleRevealStart = useCallback(() => {
     setIsHeroRevealed(true);

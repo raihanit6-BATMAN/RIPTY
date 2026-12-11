@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/src/lib/adminAuth";
+import { verifySameOrigin } from "@/src/lib/verifySameOrigin";
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4MB
 const ALLOWED_TYPES = new Set([
@@ -31,6 +32,9 @@ function hasAllowedExtension(filename: string): boolean {
  * ready-to-use Data URL fallback when Cloudinary unsigned preset is not configured.
  */
 export async function POST(request: Request) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

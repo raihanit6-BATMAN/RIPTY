@@ -7,6 +7,7 @@ import { Heart } from "lucide-react";
 import { formatPrice } from "@/src/config/store";
 import type { Product } from "@/src/data/products";
 import { useCart } from "@/src/context/CartContext";
+import { hasVisibleColorSwatches } from "@/src/lib/catalog";
 
 interface ProductCardProps {
   product: Product;
@@ -32,26 +33,18 @@ export function ProductCard({ product }: ProductCardProps) {
   const [hoveredThumbIdx, setHoveredThumbIdx] = useState<number | null>(null);
   const [isCardHovered, setIsCardHovered] = useState(false);
 
-  // Build 2–4 mini thumbnails from colorways (or alternate product angles if single colorway)
-  const miniThumbs = useMemo<MiniThumbOption[]>(() => {
-    if (product.colors.length > 1) {
-      return product.colors.slice(0, 4).map((color, idx) => ({
-        id: `color-${idx}-${color.name}`,
-        label: color.name,
-        src: color.images[0] ?? "",
-        colorIdx: idx,
-      }));
-    }
+  const showColorSwatches = hasVisibleColorSwatches(product.colors);
 
-    const singleColor = product.colors[0];
-    if (!singleColor) return [];
-    return singleColor.images.slice(0, 4).map((imgSrc, idx) => ({
-      id: `angle-${idx}`,
-      label: `${singleColor.name} view ${idx + 1}`,
-      src: imgSrc,
-      colorIdx: 0,
+  // Build 2–4 mini thumbnails only when product has 2+ real visible colors
+  const miniThumbs = useMemo<MiniThumbOption[]>(() => {
+    if (!showColorSwatches) return [];
+    return product.colors.slice(0, 4).map((color, idx) => ({
+      id: `color-${idx}-${color.name}`,
+      label: color.name,
+      src: color.images[0] ?? "",
+      colorIdx: idx,
     }));
-  }, [product.colors]);
+  }, [product.colors, showColorSwatches]);
 
   const activeThumbIdx = hoveredThumbIdx ?? selectedThumbIdx;
   const activeThumb = miniThumbs[activeThumbIdx] ?? miniThumbs[0];
@@ -96,16 +89,20 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <Link
-      href={`/product/${product.slug}`}
+      href={
+        showColorSwatches && activeColor?.name
+          ? `/product/${product.slug}?color=${encodeURIComponent(activeColor.name)}`
+          : `/product/${product.slug}`
+      }
       onMouseEnter={handleCardMouseEnter}
       onMouseLeave={() => {
         setIsCardHovered(false);
         setHoveredThumbIdx(null);
       }}
-      className="group relative flex min-w-0 flex-col rounded-none border border-transparent bg-[#FFFFFF] transition-colors duration-200 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E] [@media(hover:hover)]:hover:border-[#E11D2E]"
+      className="group relative flex min-w-0 flex-col rounded-none border border-transparent bg-[#FFFFFF] transition-colors duration-150 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] [@media(hover:hover)]:hover:border-[#111111]"
     >
-      {/* Sharp #F5F5F5 Studio Portrait Image Container */}
-      <div className="relative aspect-[3/3.7] w-full overflow-hidden rounded-none bg-[#F5F5F5]">
+      {/* Sharp Full-Bleed Portrait Image Container (Zero Inner Padding / Gray Borders) */}
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-none bg-[#F4F4F5] p-0">
         {/* Top-Right Minimal Wishlist Heart Button (Crimson Pop Toggle) */}
         <motion.button
           type="button"
@@ -141,15 +138,25 @@ export function ProductCard({ product }: ProductCardProps) {
           </motion.span>
         </motion.button>
 
-        {/* Primary Front / Selected Variant Image */}
+        {/* Primary Full-Bleed Variant Image */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={primaryImg}
-          alt={`${product.name} — ${activeColor?.name ?? ""}`}
+          alt={
+            showColorSwatches && activeColor?.name
+              ? `${product.name} — ${activeColor.name}`
+              : product.name
+          }
           loading="lazy"
           decoding="async"
-          className={`h-full w-full object-cover object-center transition-opacity duration-200 ${
-            showSecondAngle ? "opacity-0" : "opacity-100"
+          className={`h-full w-full object-cover object-center ${
+            secondAngleImg && secondAngleImg !== primaryImg
+              ? `transition-opacity duration-200 ease-out ${
+                  showSecondAngle ? "opacity-0" : "opacity-100"
+                }`
+              : `transition-transform duration-300 ease-out ${
+                  isCardHovered ? "scale-[1.05]" : "scale-100"
+                }`
           }`}
         />
 
@@ -162,7 +169,7 @@ export function ProductCard({ product }: ProductCardProps) {
             aria-hidden="true"
             loading="lazy"
             decoding="async"
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-200 ease-out ${
               showSecondAngle ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -185,7 +192,7 @@ export function ProductCard({ product }: ProductCardProps) {
                   aria-label={`Preview ${thumb.label}`}
                   className={`relative h-9 w-9 shrink-0 overflow-hidden bg-[#F5F5F5] border-b-2 transition-colors ${
                     isActive
-                      ? "border-[#E11D2E] opacity-100"
+                      ? "border-[#111111] opacity-100"
                       : "border-transparent opacity-75 hover:opacity-100"
                   }`}
                 >
