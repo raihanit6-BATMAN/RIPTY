@@ -113,6 +113,14 @@ function resolveColorHex(colorName: string, savedHex?: string | null): string {
 
 function normalizeStoreCategory(name: string): StoreCategory {
   const lower = name.toLowerCase();
+  if (
+    lower.includes("riding") ||
+    lower.includes("biking") ||
+    lower.includes("bike") ||
+    lower.includes("moto")
+  ) {
+    return "Riding Gear";
+  }
   if (lower.includes("sneaker") || lower.includes("shoe")) return "Sneakers";
   if (lower.includes("jersey")) return "Jerseys";
   if (lower.includes("cap") || lower.includes("hat")) return "Caps";

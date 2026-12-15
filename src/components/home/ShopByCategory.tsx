@@ -116,7 +116,7 @@ export function ShopByCategory({
       meta: `${menClothingCount} Products · DREEVV`,
       surfaceBg: "bg-[#A6A8AB]",
       gridClass:
-        "lg:col-start-1 lg:row-start-1 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+        "lg:col-start-1 lg:row-start-1 min-h-[200px] sm:min-h-[250px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
     },
     {
       id: "sneakers",
@@ -129,7 +129,7 @@ export function ShopByCategory({
       meta: `${sneakersCount} Products · Curated Floor`,
       surfaceBg: "bg-[#18181B]",
       gridClass:
-        "sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:row-span-2 min-h-[420px] lg:h-full lg:min-h-[642px] xl:min-h-[702px]",
+        "order-first col-span-2 min-h-[220px] sm:min-h-[280px] lg:order-none lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:h-full lg:min-h-[642px] xl:min-h-[702px]",
       isTall: true,
     },
     {
@@ -143,7 +143,7 @@ export function ShopByCategory({
       meta: `${womenClothingCount} Products · DREEVV`,
       surfaceBg: "bg-[#CFC8BE]",
       gridClass:
-        "lg:col-start-3 lg:row-start-1 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+        "lg:col-start-3 lg:row-start-1 min-h-[200px] sm:min-h-[250px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
     },
     {
       id: "accessories",
@@ -156,7 +156,7 @@ export function ShopByCategory({
       meta: `${accessoriesCount} Products · Studio Gear`,
       surfaceBg: "bg-[#DFC3A6]",
       gridClass:
-        "lg:col-start-1 lg:row-start-2 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+        "lg:col-start-1 lg:row-start-2 min-h-[200px] sm:min-h-[250px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
     },
     {
       id: "sale",
@@ -172,14 +172,14 @@ export function ShopByCategory({
           : "Hot Drops · DREEVV",
       surfaceBg: "bg-[#18181B]",
       gridClass:
-        "lg:col-start-3 lg:row-start-2 min-h-[280px] sm:min-h-[300px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
+        "lg:col-start-3 lg:row-start-2 min-h-[200px] sm:min-h-[250px] lg:h-full lg:min-h-[320px] xl:min-h-[350px]",
     },
   ];
 
   return (
     <section
       aria-labelledby="shop-by-category-heading"
-      className="w-full bg-[#FFFFFF] py-10 text-[#0A0A0A] md:py-14"
+      className="w-full bg-[#F4F4F5] py-10 text-[#0A0A0A] md:py-14"
     >
       <div className="w-full max-w-none px-4 sm:px-6 lg:px-8">
         {/* Single-Line Scroll-Synced Display Header (Preserved Scroll Wave & Hover Wipe) */}
@@ -194,10 +194,10 @@ export function ShopByCategory({
           />
         </div>
 
-        {/* 5-Card Reference Bento Grid: 2 Left + 1 Tall Center + 2 Right (Razor-thin 2px seam, square edges) */}
+        {/* 5-Card Bento Grid: Mobile 1 Featured + 2x2 Compact Grid; Desktop 2 Left + 1 Tall Center + 2 Right */}
         <div
           ref={gridRef}
-          className="grid grid-cols-1 gap-[2px] sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2"
+          className="grid grid-cols-2 gap-[2px] lg:grid-cols-3 lg:grid-rows-2"
         >
           {cards.map((card) => (
             <Link
@@ -233,22 +233,22 @@ export function ShopByCategory({
               />
 
               {/* Top Bar: Micro Product Count + Subtle Corner Arrow */}
-              <div className="relative z-10 flex items-center justify-between p-4 sm:p-5">
-                <span className="text-[11px] font-medium tracking-[0.02em] text-white/90 drop-shadow-xs">
+              <div className="relative z-10 flex items-center justify-between p-3 sm:p-5">
+                <span className="truncate pr-2 text-[10px] font-medium tracking-[0.02em] text-white/90 drop-shadow-xs sm:text-[11px]">
                   {card.meta}
                 </span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-all duration-300 group-hover:bg-[#E11D2E] group-hover:text-white">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-all duration-300 group-hover:bg-[#E11D2E] group-hover:text-white sm:h-8 sm:w-8">
                   <ArrowUpRight
-                    className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 sm:h-4 sm:w-4"
                     strokeWidth={2.2}
                   />
                 </span>
               </div>
 
               {/* Bottom Editorial Content: Pill Tag + 2-Line Title */}
-              <div className="relative z-10 p-4 pt-12 sm:p-5 sm:pt-16">
+              <div className="relative z-10 p-3 pt-8 sm:p-5 sm:pt-16">
                 <span
-                  className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.01em] shadow-xs transition-colors duration-300 ${
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.01em] shadow-xs transition-colors duration-300 sm:px-3 sm:py-1 sm:text-[11px] ${
                     card.pillVariant === "white"
                       ? "bg-white text-[#0A0A0A] group-hover:bg-[#0A0A0A] group-hover:text-white"
                       : "bg-[#0A0A0A] text-white group-hover:bg-white group-hover:text-[#0A0A0A]"
@@ -258,10 +258,10 @@ export function ShopByCategory({
                 </span>
 
                 <h3
-                  className={`mt-2.5 max-w-[92%] font-sans font-semibold tracking-[-0.02em] text-white drop-shadow-xs ${
+                  className={`mt-2 max-w-[95%] font-sans font-semibold tracking-[-0.02em] text-white drop-shadow-xs sm:mt-2.5 sm:max-w-[92%] ${
                     card.isTall
-                      ? "text-xl leading-[1.22] sm:text-2xl"
-                      : "text-base leading-[1.28] sm:text-[18px]"
+                      ? "text-base leading-[1.2] sm:text-2xl"
+                      : "line-clamp-2 text-[13px] leading-[1.25] sm:text-[18px]"
                   }`}
                 >
                   {card.title}

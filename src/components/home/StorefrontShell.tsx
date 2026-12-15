@@ -1,10 +1,7 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
-import {
-  Preloader,
-  hasPreloaderCompleted,
-} from "@/src/components/layout/Preloader";
+import { useEffect, useState, type ReactNode } from "react";
+import { hasPreloaderCompleted } from "@/src/components/layout/Preloader";
 import { AnnouncementBar } from "@/src/components/layout/AnnouncementBar";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { HeroSection } from "@/src/components/home/HeroSection";
@@ -22,27 +19,21 @@ export function StorefrontShell({
   const [isHeroRevealed, setIsHeroRevealed] = useState(() =>
     hasPreloaderCompleted()
   );
-  const [isPreloaderComplete, setIsPreloaderComplete] = useState(() =>
-    hasPreloaderCompleted()
-  );
 
-  const handleRevealStart = useCallback(() => {
-    setIsHeroRevealed(true);
-  }, []);
-
-  const handlePreloaderComplete = useCallback(() => {
-    setIsPreloaderComplete(true);
+  useEffect(() => {
+    if (hasPreloaderCompleted()) {
+      setIsHeroRevealed(true);
+      return;
+    }
+    const handleReveal = () => setIsHeroRevealed(true);
+    window.addEventListener("dreevv:preloader-reveal", handleReveal);
+    return () => {
+      window.removeEventListener("dreevv:preloader-reveal", handleReveal);
+    };
   }, []);
 
   return (
     <div className="relative min-h-screen bg-asphalt text-chalk">
-      {!isPreloaderComplete && (
-        <Preloader
-          onRevealStart={handleRevealStart}
-          onComplete={handlePreloaderComplete}
-        />
-      )}
-
       <AnnouncementBar />
       <Navbar
         liveAnnouncement={

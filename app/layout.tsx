@@ -73,7 +73,7 @@ export default function RootLayout({
       lang="en"
       className={`${bigShoulders.variable} ${bigShouldersInline.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} ${unbounded.variable} h-full antialiased`}
     >
-      <body className="flex min-h-[100dvh] flex-col bg-[#FFFFFF] text-[#0A0A0A]">
+      <body className="flex min-h-[100dvh] flex-col bg-[#F4F4F5] text-[#0A0A0A]">
         <CartProvider>
           <div className="flex-1">{children}</div>
           <Suspense fallback={null}>

@@ -645,17 +645,17 @@ export function ProductDetail({
   ];
 
   return (
-    <div className="w-full overflow-x-clip bg-[#FFFFFF] pb-24 text-[#0A0A0A]">
-      <div className="mx-auto w-full max-w-[1680px] px-0 sm:px-6 md:px-10 lg:pt-6">
+    <div className="w-full overflow-x-clip bg-[#F4F4F5] pb-24 text-[#0A0A0A]">
+      <div className="mx-auto w-full max-w-[1680px] px-0 pt-2 sm:px-6 md:px-10 lg:pt-6">
         {/* Main Editorial Split Layout */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-12">
-          {/* LEFT COLUMN: Editorial Multi-Angle Gallery */}
-          <div className="lg:col-span-7">
+          {/* LEFT COLUMN: Sticky Viewport-Fitted Editorial Gallery */}
+          <div className="lg:sticky lg:top-20 lg:col-span-7">
             {/* Mobile Full-Bleed Swipe Carousel (< lg) */}
             <div className="relative lg:hidden">
               {statusPill && (
                 <span
-                  className={`pointer-events-none absolute top-3 left-3 z-20 px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.08em] uppercase ${statusPill.className}`}
+                  className={`pointer-events-none absolute top-4 left-4 z-20 px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.08em] uppercase ${statusPill.className}`}
                 >
                   {statusPill.label}
                 </span>
@@ -669,7 +669,7 @@ export function ProductDetail({
                 {images.map((src, idx) => (
                   <div
                     key={`${src}-${idx}`}
-                    className="relative aspect-[3/4] w-full shrink-0 snap-center bg-[#F6F6F6] p-2"
+                    className="relative aspect-[4/4.5] w-full shrink-0 snap-center bg-[#ECEFF1] p-0"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -677,7 +677,7 @@ export function ProductDetail({
                       alt={`${product.name} — view ${idx + 1}`}
                       loading={idx === 0 ? "eager" : "lazy"}
                       decoding="async"
-                      className={`h-full w-full object-contain object-center ${
+                      className={`h-full w-full object-cover object-center ${
                         isSoldOut ? "opacity-70 grayscale" : ""
                       }`}
                     />
@@ -725,7 +725,7 @@ export function ProductDetail({
                 </div>
               )}
 
-              <div className="group relative aspect-[3/4] flex-1 overflow-hidden bg-[#F6F6F6]">
+              <div className="group relative h-[min(76dvh,640px)] flex-1 overflow-hidden bg-[#ECEFF1]">
                 {statusPill && (
                   <span
                     className={`pointer-events-none absolute top-4 left-4 z-20 px-2.5 py-1 font-sans text-[10px] font-semibold tracking-[0.08em] uppercase ${statusPill.className}`}
@@ -785,126 +785,176 @@ export function ProductDetail({
               </Link>
             </nav>
 
-            {/* Brand / Drop Micro-Label */}
-            <p className="font-sans text-[11px] font-medium tracking-[0.09em] text-[#737373] uppercase">
-              DREEVV · {product.subCategory}
-            </p>
-
-            {/* Clean Editorial Sans Product Title */}
-            <h1 className="mt-1.5 font-sans text-2xl leading-[1.15] font-semibold tracking-[-0.02em] text-[#111111] [text-wrap:balance] sm:text-3xl">
-              {product.name}
-            </h1>
-
-            {/* Price in ৳ */}
-            <div className="mt-4 flex flex-wrap items-baseline gap-2.5 border-b border-neutral-200 pb-5 tabular-nums">
-              <span className="font-sans text-2xl font-semibold tracking-[-0.01em] text-[#111111]">
-                {formatPrice(activePrice)}
-              </span>
-              {product.originalPrice && product.originalPrice > activePrice && (
-                <>
-                  <span className="font-sans text-sm font-normal text-neutral-400 line-through">
-                    {formatPrice(product.originalPrice)}
-                  </span>
-                  {discountPct && (
-                    <span className="bg-[#E11D2E] px-2 py-0.5 font-sans text-[10.5px] font-semibold tracking-[0.06em] text-white uppercase">
-                      -{discountPct}%
+            {/* MOBILE COMPACT 2-COLUMN HEADER (< lg): Title + Price on Left, Color + Size on Right (Zero Dead Space) */}
+            <div className="lg:hidden">
+              <div className="flex items-start justify-between gap-4 border-b border-black/10 pb-4">
+                {/* Left: Brand, Title & Price */}
+                <div className="min-w-0 flex-1">
+                  <p className="font-sans text-[10.5px] font-medium tracking-[0.09em] text-[#737373] uppercase">
+                    DREEVV · {product.subCategory}
+                  </p>
+                  <h1 className="mt-1 font-sans text-xl leading-[1.15] font-semibold tracking-[-0.02em] text-[#111111] [text-wrap:balance]">
+                    {product.name}
+                  </h1>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
+                    <span className="font-sans text-xl font-semibold tracking-[-0.01em] text-[#111111]">
+                      {formatPrice(activePrice)}
                     </span>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Pure Circular Color Dot Swatches (Hidden for single-color / Standard / Multi products) */}
-            {hasVisibleColorSwatches(product.colors) && (
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                {product.colors.map((color, idx) => {
-                  const isSelected = idx === selectedColorIdx;
-                  const swatchBg = getSwatchDotBackground(color.name, color.hex);
-                  return (
-                    <button
-                      key={color.name}
-                      type="button"
-                      onClick={() => handleSelectColor(idx)}
-                      aria-label={`Select color ${color.name}`}
-                      aria-pressed={isSelected}
-                      title={color.name}
-                      className={`relative h-7 w-7 cursor-pointer rounded-full border border-black/25 transition-all active:scale-90 ${
-                        isSelected
-                          ? "ring-2 ring-[#111111] ring-offset-2"
-                          : "hover:scale-110 hover:border-black/60"
-                      }`}
-                      style={{ background: swatchBg }}
-                    />
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Size Selector & Variant Stock Logic */}
-            <div ref={sizeSectionRef} className="mt-6">
-              <div className="mb-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="font-sans text-[11.5px] font-semibold tracking-[0.08em] text-[#111111] uppercase">
-                    SIZE
-                  </span>
-                  {selectedSize &&
-                    selectedSizeStock > 0 &&
-                    selectedSizeStock <= 3 && (
-                      <span className="font-sans text-[11px] font-semibold tracking-[0.04em] text-[#E11D2E]">
-                        Only {selectedSizeStock} left
-                      </span>
-                    )}
+                    {product.originalPrice &&
+                      product.originalPrice > activePrice && (
+                        <>
+                          <span className="font-sans text-xs font-normal text-neutral-400 line-through">
+                            {formatPrice(product.originalPrice)}
+                          </span>
+                          {discountPct && (
+                            <span className="bg-[#E11D2E] px-1.5 py-0.5 font-sans text-[10px] font-semibold tracking-[0.05em] text-white uppercase">
+                              -{discountPct}%
+                            </span>
+                          )}
+                        </>
+                      )}
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setIsSizeGuideOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 font-sans text-[12px] font-medium text-neutral-600 underline underline-offset-4 transition-colors hover:text-[#111111]"
-                >
-                  <Ruler className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  <span>Size Guide</span>
-                </button>
-              </div>
+                {/* Right: Color Swatches + Inline Compact Sizes (when <= 4 sizes) + Size Guide */}
+                <div className="flex shrink-0 flex-col items-end gap-2.5 pt-0.5">
+                  {hasVisibleColorSwatches(product.colors) && (
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {product.colors.map((color, idx) => {
+                        const isSelected = idx === selectedColorIdx;
+                        const swatchBg = getSwatchDotBackground(
+                          color.name,
+                          color.hex
+                        );
+                        return (
+                          <button
+                            key={`mob-color-${color.name}`}
+                            type="button"
+                            onClick={() => handleSelectColor(idx)}
+                            aria-label={`Select color ${color.name}`}
+                            aria-pressed={isSelected}
+                            title={color.name}
+                            className={`relative h-6 w-6 cursor-pointer rounded-full border border-black/25 transition-transform active:scale-90 ${
+                              isSelected
+                                ? "ring-2 ring-[#111111] ring-offset-1"
+                                : "hover:border-black/60"
+                            }`}
+                            style={{ background: swatchBg }}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
 
-              <motion.div
-                key={`size-grid-${sizeShakeKey}`}
-                animate={
-                  sizeError && !prefersReducedMotion
-                    ? { x: [0, -6, 6, -4, 4, 0] }
-                    : { x: 0 }
-                }
-                transition={{ duration: 0.34, ease: EASE_OUT }}
-                className={`grid grid-cols-5 gap-2 transition-shadow sm:grid-cols-6 ${
-                  sizeError ? "ring-2 ring-[#E11D2E] ring-offset-2" : ""
-                }`}
-              >
-                {product.sizes.map((size) => {
-                  const stock = sizeStockMap[size] ?? 0;
-                  const outOfStock = stock <= 0;
-                  const isSelected = selectedSize === size;
-
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      disabled={outOfStock}
-                      onClick={() => {
-                        setSelectedSize(size);
-                        setSizeError(false);
-                      }}
-                      className={`relative h-11 cursor-pointer border font-sans text-[13px] font-medium tracking-wide uppercase transition-colors ${
-                        outOfStock
-                          ? "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-300 line-through"
-                          : isSelected
-                            ? "border-[#111111] bg-[#111111] text-white"
-                            : "border-neutral-300 bg-white text-[#111111] hover:border-[#111111]"
+                  {product.sizes.length <= 4 && (
+                    <motion.div
+                      key={`mob-inline-size-${sizeShakeKey}`}
+                      animate={
+                        sizeError && !prefersReducedMotion
+                          ? { x: [0, -5, 5, -3, 3, 0] }
+                          : { x: 0 }
+                      }
+                      transition={{ duration: 0.3, ease: EASE_OUT }}
+                      className={`flex flex-wrap justify-end gap-1.5 ${
+                        sizeError ? "ring-2 ring-[#E11D2E] ring-offset-2" : ""
                       }`}
                     >
-                      {size}
+                      {product.sizes.map((size) => {
+                        const stock = sizeStockMap[size] ?? 0;
+                        const outOfStock = stock <= 0;
+                        const isSelected = selectedSize === size;
+                        return (
+                          <button
+                            key={`mob-sz-${size}`}
+                            type="button"
+                            disabled={outOfStock}
+                            onClick={() => {
+                              setSelectedSize(size);
+                              setSizeError(false);
+                            }}
+                            className={`h-9 min-w-[38px] cursor-pointer border px-2.5 font-sans text-[12px] font-semibold tracking-wide uppercase transition-colors ${
+                              outOfStock
+                                ? "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-300 line-through"
+                                : isSelected
+                                  ? "border-[#111111] bg-[#111111] text-white"
+                                  : "border-black/20 bg-white text-[#111111]"
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+
+                  <div className="flex items-center gap-2.5">
+                    {selectedSize &&
+                      selectedSizeStock > 0 &&
+                      selectedSizeStock <= 3 && (
+                        <span className="font-sans text-[10.5px] font-semibold text-[#E11D2E]">
+                          Only {selectedSizeStock} left
+                        </span>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => setIsSizeGuideOpen(true)}
+                      className="inline-flex cursor-pointer items-center gap-1 font-sans text-[11.5px] font-medium text-neutral-600 underline underline-offset-4"
+                    >
+                      <Ruler className="h-3 w-3" strokeWidth={1.8} />
+                      <span>Size Guide</span>
                     </button>
-                  );
-                })}
-              </motion.div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile Full-Width Size Row ONLY when product has 5+ sizes (e.g., sneakers) */}
+              {product.sizes.length > 4 && (
+                <div className="mt-3.5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="font-sans text-[11px] font-semibold tracking-[0.08em] text-[#111111] uppercase">
+                      SELECT SIZE
+                    </span>
+                  </div>
+                  <motion.div
+                    key={`mob-grid-size-${sizeShakeKey}`}
+                    animate={
+                      sizeError && !prefersReducedMotion
+                        ? { x: [0, -6, 6, -4, 4, 0] }
+                        : { x: 0 }
+                    }
+                    transition={{ duration: 0.34, ease: EASE_OUT }}
+                    className={`grid grid-cols-5 gap-1.5 ${
+                      sizeError ? "ring-2 ring-[#E11D2E] ring-offset-2" : ""
+                    }`}
+                  >
+                    {product.sizes.map((size) => {
+                      const stock = sizeStockMap[size] ?? 0;
+                      const outOfStock = stock <= 0;
+                      const isSelected = selectedSize === size;
+                      return (
+                        <button
+                          key={`mob-grid-sz-${size}`}
+                          type="button"
+                          disabled={outOfStock}
+                          onClick={() => {
+                            setSelectedSize(size);
+                            setSizeError(false);
+                          }}
+                          className={`relative h-10 cursor-pointer border font-sans text-[12px] font-medium tracking-wide uppercase transition-colors ${
+                            outOfStock
+                              ? "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-300 line-through"
+                              : isSelected
+                                ? "border-[#111111] bg-[#111111] text-white"
+                                : "border-black/20 bg-white text-[#111111]"
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                </div>
+              )}
 
               {sizeError && (
                 <p
@@ -914,6 +964,143 @@ export function ProductDetail({
                   Select a size first
                 </p>
               )}
+            </div>
+
+            {/* DESKTOP HEADER + COLOR + SIZE (lg+, 100% preserved) */}
+            <div className="hidden lg:block">
+              {/* Brand / Drop Micro-Label */}
+              <p className="font-sans text-[11px] font-medium tracking-[0.09em] text-[#737373] uppercase">
+                DREEVV · {product.subCategory}
+              </p>
+
+              {/* Clean Editorial Sans Product Title */}
+              <h1 className="mt-1.5 font-sans text-2xl leading-[1.15] font-semibold tracking-[-0.02em] text-[#111111] [text-wrap:balance] sm:text-3xl">
+                {product.name}
+              </h1>
+
+              {/* Price in ৳ */}
+              <div className="mt-4 flex flex-wrap items-baseline gap-2.5 border-b border-neutral-200 pb-5 tabular-nums">
+                <span className="font-sans text-2xl font-semibold tracking-[-0.01em] text-[#111111]">
+                  {formatPrice(activePrice)}
+                </span>
+                {product.originalPrice && product.originalPrice > activePrice && (
+                  <>
+                    <span className="font-sans text-sm font-normal text-neutral-400 line-through">
+                      {formatPrice(product.originalPrice)}
+                    </span>
+                    {discountPct && (
+                      <span className="bg-[#E11D2E] px-2 py-0.5 font-sans text-[10.5px] font-semibold tracking-[0.06em] text-white uppercase">
+                        -{discountPct}%
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Pure Circular Color Dot Swatches (Hidden for single-color / Standard / Multi products) */}
+              {hasVisibleColorSwatches(product.colors) && (
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  {product.colors.map((color, idx) => {
+                    const isSelected = idx === selectedColorIdx;
+                    const swatchBg = getSwatchDotBackground(
+                      color.name,
+                      color.hex
+                    );
+                    return (
+                      <button
+                        key={color.name}
+                        type="button"
+                        onClick={() => handleSelectColor(idx)}
+                        aria-label={`Select color ${color.name}`}
+                        aria-pressed={isSelected}
+                        title={color.name}
+                        className={`relative h-7 w-7 cursor-pointer rounded-full border border-black/25 transition-all active:scale-90 ${
+                          isSelected
+                            ? "ring-2 ring-[#111111] ring-offset-2"
+                            : "hover:scale-110 hover:border-black/60"
+                        }`}
+                        style={{ background: swatchBg }}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Size Selector & Variant Stock Logic */}
+              <div ref={sizeSectionRef} className="mt-6">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-sans text-[11.5px] font-semibold tracking-[0.08em] text-[#111111] uppercase">
+                      SIZE
+                    </span>
+                    {selectedSize &&
+                      selectedSizeStock > 0 &&
+                      selectedSizeStock <= 3 && (
+                        <span className="font-sans text-[11px] font-semibold tracking-[0.04em] text-[#E11D2E]">
+                          Only {selectedSizeStock} left
+                        </span>
+                      )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsSizeGuideOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 font-sans text-[12px] font-medium text-neutral-600 underline underline-offset-4 transition-colors hover:text-[#111111]"
+                  >
+                    <Ruler className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    <span>Size Guide</span>
+                  </button>
+                </div>
+
+                <motion.div
+                  key={`size-grid-${sizeShakeKey}`}
+                  animate={
+                    sizeError && !prefersReducedMotion
+                      ? { x: [0, -6, 6, -4, 4, 0] }
+                      : { x: 0 }
+                  }
+                  transition={{ duration: 0.34, ease: EASE_OUT }}
+                  className={`grid grid-cols-5 gap-2 transition-shadow sm:grid-cols-6 ${
+                    sizeError ? "ring-2 ring-[#E11D2E] ring-offset-2" : ""
+                  }`}
+                >
+                  {product.sizes.map((size) => {
+                    const stock = sizeStockMap[size] ?? 0;
+                    const outOfStock = stock <= 0;
+                    const isSelected = selectedSize === size;
+
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        disabled={outOfStock}
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setSizeError(false);
+                        }}
+                        className={`relative h-11 cursor-pointer border font-sans text-[13px] font-medium tracking-wide uppercase transition-colors ${
+                          outOfStock
+                            ? "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-300 line-through"
+                            : isSelected
+                              ? "border-[#111111] bg-[#111111] text-white"
+                              : "border-neutral-300 bg-white text-[#111111] hover:border-[#111111]"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </motion.div>
+
+                {sizeError && (
+                  <p
+                    role="alert"
+                    className="mt-2 font-sans text-[11.5px] font-semibold tracking-[0.04em] text-[#E11D2E]"
+                  >
+                    Select a size first
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Primary Actions: Animated ADD TO BAG + Wishlist + BUY NOW */}

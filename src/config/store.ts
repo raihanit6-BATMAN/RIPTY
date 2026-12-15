@@ -3,7 +3,8 @@ export type StoreCategory =
   | "Garments"
   | "Jerseys"
   | "Caps"
-  | "Accessories";
+  | "Accessories"
+  | "Riding Gear";
 
 export interface SubCategoryDefinition {
   id: string;
@@ -222,6 +223,36 @@ export const STORE_CONFIG = {
           category: "Accessories",
           image:
             "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+    {
+      id: "Riding Gear",
+      slug: "riding-gear",
+      label: "Riding Gear",
+      anchor: "riding-gear",
+      defaultSizes: ["S", "M", "L", "XL", "XXL", "40", "41", "42", "43", "44", "45"],
+      subCategories: [
+        {
+          id: "Riding Jackets",
+          label: "Riding Jackets",
+          category: "Riding Gear",
+          image:
+            "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Riding Shoes",
+          label: "Riding Shoes & Boots",
+          category: "Riding Gear",
+          image:
+            "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=900&q=85",
+        },
+        {
+          id: "Riding Gloves",
+          label: "Riding Gloves & Gear",
+          category: "Riding Gear",
+          image:
+            "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=900&q=85",
         },
       ],
     },

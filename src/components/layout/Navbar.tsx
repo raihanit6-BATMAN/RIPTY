@@ -15,7 +15,6 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronLeft,
   ChevronRight,
   Heart,
   Menu,
@@ -33,8 +32,10 @@ import {
   setPendingCatalogSelection,
   type CatalogNavigationPayload,
 } from "@/src/lib/catalogNavigation";
+import { DreevvDominoLogo } from "@/src/components/layout/DreevvDominoLogo";
 
 type NavMenuKey = "new" | "men" | "women" | "sale";
+type MobileDrillKey = NavMenuKey | "riding-gear";
 
 type ProductWithOptionalStock = Product & {
   inStock?: boolean;
@@ -288,6 +289,16 @@ const TOP_NAV_ITEMS: readonly TopNavItem[] = [
         filter: (p) =>
           (p.gender === "men" || p.gender === "unisex") &&
           p.category === "Sneakers",
+      },
+      {
+        id: "men-riding-gear",
+        label: "Riding Gear",
+        href: "/shop?gender=men&category=riding-gear",
+        viewAllLabel: "View all Riding Gear",
+        tagline: "Protective bike riding jackets, riding shoes & moto gear.",
+        filter: (p) =>
+          (p.gender === "men" || p.gender === "unisex") &&
+          p.category === "Riding Gear",
       },
       {
         id: "men-unisex",
@@ -600,7 +611,7 @@ function TopNavTrigger({
 }
 
 const MOBILE_DRILL_MENUS: Record<
-  NavMenuKey,
+  MobileDrillKey,
   {
     title: string;
     links: readonly { label: string; href: string }[];
@@ -622,6 +633,7 @@ const MOBILE_DRILL_MENUS: Record<
       { label: "New Arrivals", href: "/shop?gender=men&collection=new" },
       { label: "Shoes", href: "/shop?gender=men&category=sneakers" },
       { label: "Clothing", href: "/shop?gender=men&category=clothing" },
+      { label: "Riding Gear", href: "/shop?gender=men&category=riding-gear" },
       { label: "Accessories", href: "/shop?gender=men&category=accessories" },
       { label: "Shop All Men", href: "/shop?gender=men" },
     ],
@@ -634,6 +646,24 @@ const MOBILE_DRILL_MENUS: Record<
       { label: "Clothing", href: "/shop?gender=women&category=clothing" },
       { label: "Accessories", href: "/shop?gender=women&category=accessories" },
       { label: "Shop All Women", href: "/shop?gender=women" },
+    ],
+  },
+  "riding-gear": {
+    title: "Riding Gear",
+    links: [
+      { label: "All Riding Gear", href: "/shop?category=riding-gear" },
+      {
+        label: "Riding Jackets",
+        href: "/shop?category=riding-gear&sub=Riding%20Jackets",
+      },
+      {
+        label: "Riding Shoes & Boots",
+        href: "/shop?category=riding-gear&sub=Riding%20Shoes",
+      },
+      {
+        label: "Riding Gloves & Gear",
+        href: "/shop?category=riding-gear&sub=Riding%20Gloves",
+      },
     ],
   },
   sale: {
@@ -662,9 +692,9 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isPastHero, setIsPastHero] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [mobileDrillLevel, setMobileDrillLevel] = useState<NavMenuKey | null>(
-    null
-  );
+  const [expandedMobileSection, setExpandedMobileSection] =
+    useState<MobileDrillKey | null>(null);
+  const [isDrawerOverDark, setIsDrawerOverDark] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
@@ -805,6 +835,61 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
       document.body.style.overflow = prevOverflow;
     };
   }, [isMobileMenuOpen]);
+
+  // Real-time background-synced contrast for the transparent mobile liquid-glass drawer
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const evaluateDrawerBackdropTone = () => {
+      const vh = window.innerHeight;
+      const sampleY = vh * 0.48;
+
+      // 1. Over homepage dark video Hero
+      if (isHomePage && window.scrollY < vh * 0.65) {
+        setIsDrawerOverDark(true);
+        return;
+      }
+
+      // 2. Over crimson red Footer
+      const footerEl = document.querySelector("footer");
+      if (footerEl) {
+        const rect = footerEl.getBoundingClientRect();
+        if (rect.top < vh * 0.58 && rect.bottom > vh * 0.22) {
+          setIsDrawerOverDark(true);
+          return;
+        }
+      }
+
+      // 3. Over any tall full-bleed dark video section (e.g. SplitVideoShowcase)
+      const videos = document.querySelectorAll("video");
+      for (const vid of videos) {
+        const rect = vid.getBoundingClientRect();
+        if (
+          rect.height > 200 &&
+          rect.top <= sampleY &&
+          rect.bottom >= sampleY
+        ) {
+          setIsDrawerOverDark(true);
+          return;
+        }
+      }
+
+      setIsDrawerOverDark(false);
+    };
+
+    evaluateDrawerBackdropTone();
+    window.addEventListener("scroll", evaluateDrawerBackdropTone, {
+      passive: true,
+    });
+    window.addEventListener("resize", evaluateDrawerBackdropTone, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("scroll", evaluateDrawerBackdropTone);
+      window.removeEventListener("resize", evaluateDrawerBackdropTone);
+    };
+  }, [isMobileMenuOpen, isHomePage, pathname]);
 
   const handleSearchClick = () => {
     closeMegaMenuImmediate();
@@ -1041,11 +1126,9 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
               aria-label="Dreevv Home"
               className="group inline-flex items-center transition-transform duration-200 active:scale-[0.97]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/dreevv-logo.png"
-                alt="DREEVV"
-                className="h-[14px] w-auto object-contain sm:h-[16px]"
+              <DreevvDominoLogo
+                variant="light"
+                className="h-[14px] sm:h-[16px]"
               />
             </Link>
 
@@ -1752,10 +1835,50 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
         </header>
       </div>
 
-      {/* Mobile Slide-Out 2-Level Nike-Style Drill-Down Drawer (< lg ONLY) */}
+      {/* Mobile Slide-Out Real Transparent Liquid-Glass Crimson Drawer (< lg ONLY) */}
       <AnimatePresence>
         {isMobileMenuOpen && (
           <>
+            {/* SVG Liquid-Glass Refraction Filter (bends live page lines behind the glass) */}
+            <svg
+              aria-hidden="true"
+              width="0"
+              height="0"
+              className="pointer-events-none fixed h-0 w-0"
+            >
+              <defs>
+                <filter
+                  id="dreevv-liquid-glass-refract"
+                  x="-10%"
+                  y="-10%"
+                  width="120%"
+                  height="120%"
+                  colorInterpolationFilters="sRGB"
+                >
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.011 0.016"
+                    numOctaves="2"
+                    seed="7"
+                    result="noise"
+                  />
+                  <feGaussianBlur
+                    in="noise"
+                    stdDeviation="2.4"
+                    result="smoothNoise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="smoothNoise"
+                    scale="16"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+              </defs>
+            </svg>
+
+            {/* Crystal-Clear Non-Foggy Backdrop so products behind remain sharp & visible */}
             <motion.div
               key="mobile-backdrop"
               style={{ opacity: mobileBackdropOpacity }}
@@ -1765,10 +1888,10 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
               transition={{ duration: 0.2 }}
               onClick={() => {
                 setIsMobileMenuOpen(false);
-                setMobileDrillLevel(null);
+                setExpandedMobileSection(null);
               }}
               aria-hidden="true"
-              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs lg:hidden"
+              className="fixed inset-0 z-50 bg-black/10 lg:hidden"
             />
 
             <motion.aside
@@ -1781,7 +1904,18 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
               dragElastic={{ left: 0.06, right: 0.35 }}
               dragMomentum={false}
               onDragEnd={handleMobileDrawerDragEnd}
-              style={{ x: mobileDrawerX, touchAction: "pan-y" }}
+              style={{
+                x: mobileDrawerX,
+                touchAction: "pan-y",
+                background: isDrawerOverDark
+                  ? "linear-gradient(160deg, rgba(225,29,46,0.22) 0%, rgba(16,6,9,0.34) 48%, rgba(190,18,42,0.26) 100%)"
+                  : "linear-gradient(160deg, rgba(225,29,46,0.16) 0%, rgba(255,255,255,0.22) 48%, rgba(200,16,46,0.18) 100%)",
+                backdropFilter:
+                  "url(#dreevv-liquid-glass-refract) blur(1.5px) saturate(175%) contrast(1.08)",
+                WebkitBackdropFilter: "blur(3px) saturate(185%) contrast(1.06)",
+                boxShadow:
+                  "-16px 0 42px rgba(0,0,0,0.25), inset 1.5px 0 0 rgba(255,255,255,0.62), inset 4px 0 14px rgba(225,29,46,0.26), inset 0 1px 0 rgba(255,255,255,0.38)",
+              }}
               initial={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
               animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
@@ -1790,182 +1924,318 @@ export function Navbar({ liveAnnouncement }: NavbarProps = {}) {
                   ? { duration: 0.16 }
                   : { type: "spring", bounce: 0, duration: 0.34 }
               }
-              className="fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-[86vw] max-w-[340px] flex-col overflow-hidden bg-white text-[#111111] shadow-2xl lg:hidden"
+              className={`fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-[84vw] max-w-[330px] flex-col overflow-hidden border-l border-white/60 transition-colors duration-300 lg:hidden ${
+                isDrawerOverDark ? "text-white" : "text-[#0A0A0A]"
+              }`}
             >
+              {/* Hard Refractive Prism Edge & Specular Sheen */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+              >
+                {/* Chromatic dispersion rim right along the sharp left glass edge */}
+                <div
+                  className="absolute inset-y-0 left-0 w-[6px]"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, rgba(255,255,255,0.56) 0%, rgba(255,95,120,0.38) 45%, rgba(120,210,255,0.18) 78%, rgba(255,255,255,0) 100%)",
+                  }}
+                />
+                {/* Subtle glossy top reflection */}
+                <div
+                  className={`absolute inset-0 bg-gradient-to-b ${
+                    isDrawerOverDark
+                      ? "from-white/[0.16] via-transparent to-black/25"
+                      : "from-white/[0.28] via-transparent to-[#E11D2E]/[0.08]"
+                  }`}
+                />
+              </div>
+
               {/* Top Bar */}
-              <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3.5">
+              <div
+                className={`relative z-10 flex shrink-0 items-center justify-between border-b px-6 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3.5 transition-colors duration-300 ${
+                  isDrawerOverDark ? "border-white/20" : "border-black/15"
+                }`}
+              >
                 <Link
                   href="/"
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    setMobileDrillLevel(null);
+                    setExpandedMobileSection(null);
                   }}
                   aria-label="Dreevv Home"
-                  className="inline-flex items-center"
+                  className={`inline-flex items-center ${
+                    isDrawerOverDark
+                      ? "drop-shadow-[0_1px_6px_rgba(0,0,0,0.6)]"
+                      : "drop-shadow-[0_1px_6px_rgba(255,255,255,0.85)]"
+                  }`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/images/dreevv-logo-dark.png"
-                    alt="DREEVV"
-                    className="h-[14px] w-auto object-contain"
+                  <DreevvDominoLogo
+                    variant={isDrawerOverDark ? "light" : "dark"}
+                    className="h-[15px]"
                   />
                 </Link>
                 <button
                   type="button"
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    setMobileDrillLevel(null);
+                    setExpandedMobileSection(null);
                   }}
                   aria-label="Close navigation menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-[#111111] transition-colors hover:bg-neutral-100 active:scale-95"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:text-[#E11D2E] active:scale-90 ${
+                    isDrawerOverDark
+                      ? "text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]"
+                      : "text-[#0A0A0A] drop-shadow-[0_1px_4px_rgba(255,255,255,0.85)]"
+                  }`}
                 >
-                  <X className="h-5 w-5" strokeWidth={2} />
+                  <X className="h-5 w-5" strokeWidth={2.2} />
                 </button>
               </div>
 
-              {/* 2-Level Sliding Panels */}
-              <div className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-                <AnimatePresence mode="wait" initial={false}>
-                  {mobileDrillLevel === null ? (
-                    /* LEVEL 1: Root Categories */
-                    <motion.div
-                      key="mobile-level-1"
-                      initial={
-                        prefersReducedMotion ? { opacity: 0 } : { x: -24, opacity: 0 }
-                      }
-                      animate={{ x: 0, opacity: 1 }}
-                      exit={
-                        prefersReducedMotion ? { opacity: 0 } : { x: -24, opacity: 0 }
-                      }
-                      transition={{ duration: 0.2, ease: SLOT_EASE }}
-                      className="flex h-full flex-col justify-between px-5 py-5"
-                    >
-                      <nav aria-label="Mobile categories" className="space-y-1">
-                        {(
-                          [
-                            { id: "new", label: "New", hot: false },
-                            { id: "men", label: "Men", hot: false },
-                            { id: "women", label: "Women", hot: false },
-                            { id: "sale", label: "Sale", hot: true },
-                          ] as const
-                        ).map((row) => (
-                          <button
-                            key={row.id}
-                            type="button"
-                            onClick={() => setMobileDrillLevel(row.id)}
-                            className="flex w-full items-center justify-between rounded-xl px-2 py-3.5 text-left font-sans text-[22px] font-medium tracking-[-0.015em] text-[#111111] transition-colors hover:bg-neutral-100 active:bg-neutral-100"
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <span>{row.label}</span>
-                              {row.hot && (
-                                <span className="rounded-full bg-[#E11D2E] px-2 py-0.5 font-sans text-[10px] font-bold tracking-[0.06em] text-white uppercase">
-                                  HOT
-                                </span>
-                              )}
-                            </span>
-                            <ChevronRight
-                              className="h-5 w-5 text-neutral-400"
-                              strokeWidth={2}
-                            />
-                          </button>
-                        ))}
-                      </nav>
+              {/* Clean Borderless Inline Accordion Dropdown Navigation */}
+              <div className="relative z-10 flex flex-1 flex-col justify-between overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-4">
+                <nav
+                  aria-label="Mobile categories"
+                  className={`divide-y transition-colors duration-300 ${
+                    isDrawerOverDark ? "divide-white/18" : "divide-black/12"
+                  }`}
+                >
+                  {(
+                    [
+                      { id: "new", label: "New", hot: false },
+                      { id: "men", label: "Men", hot: false },
+                      { id: "women", label: "Women", hot: false },
+                      { id: "riding-gear", label: "Riding Gear", hot: false },
+                      { id: "sale", label: "Sale", hot: true },
+                    ] as const
+                  ).map((row) => {
+                    const isExpanded = expandedMobileSection === row.id;
+                    const menuData = MOBILE_DRILL_MENUS[row.id];
 
-                      {/* Bottom Utility Links */}
-                      <div className="mt-8 space-y-2 border-t border-neutral-200 pt-5 pb-[env(safe-area-inset-bottom,0px)]">
-                        <Link
-                          href="/shop"
-                          onClick={() => {
-                            setIsMobileMenuOpen(false);
-                            setMobileDrillLevel(null);
-                          }}
-                          className="flex h-11 w-full items-center justify-between rounded-full bg-[#111111] px-5 font-sans text-[13px] font-semibold text-white transition-colors hover:bg-[#E11D2E]"
-                        >
-                          <span>Shop Full Catalog</span>
-                          <ArrowRight className="h-4 w-4" strokeWidth={2} />
-                        </Link>
-                        <button
+                    return (
+                      <div key={row.id} className="py-1">
+                        <motion.button
                           type="button"
-                          onClick={() => {
-                            setIsMobileMenuOpen(false);
-                            setMobileDrillLevel(null);
-                            openCart();
+                          aria-expanded={isExpanded}
+                          whileHover={
+                            prefersReducedMotion
+                              ? undefined
+                              : { scale: 1.03, x: 5 }
+                          }
+                          whileTap={
+                            prefersReducedMotion
+                              ? undefined
+                              : { scale: 1.05, x: 6 }
+                          }
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 24,
                           }}
-                          className="flex w-full items-center justify-between rounded-xl px-2 py-2.5 font-sans text-[14px] font-medium text-[#111111] hover:bg-neutral-100"
+                          onClick={() =>
+                            setExpandedMobileSection((prev) =>
+                              prev === row.id ? null : row.id
+                            )
+                          }
+                          className={`flex w-full origin-left items-center justify-between py-3 text-left font-sans text-[21px] font-semibold tracking-[-0.015em] transition-colors duration-200 ${
+                            isDrawerOverDark
+                              ? isExpanded
+                                ? "text-[#FF7A88] [text-shadow:0_1px_10px_rgba(0,0,0,0.75)]"
+                                : "text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.72)] hover:text-[#FF7A88]"
+                              : isExpanded
+                                ? "text-[#E11D2E] [text-shadow:0_1px_8px_rgba(255,255,255,0.9)]"
+                                : "text-[#0A0A0A] [text-shadow:0_1px_10px_rgba(255,255,255,0.92)] hover:text-[#E11D2E]"
+                          }`}
                         >
                           <span className="flex items-center gap-2.5">
-                            <ShoppingBag className="h-4 w-4" strokeWidth={1.8} />
-                            <span>Shopping Bag</span>
+                            <span>{row.label}</span>
+                            {row.hot && (
+                              <span className="rounded-full bg-[#E11D2E] px-2 py-0.5 font-sans text-[10px] font-bold tracking-[0.06em] text-white uppercase [text-shadow:none] shadow-[0_2px_10px_rgba(225,29,46,0.55)]">
+                                HOT
+                              </span>
+                            )}
                           </span>
-                          <span className="font-mono text-xs text-neutral-500">
-                            {cartCount}
-                          </span>
-                        </button>
-                        <Link
-                          href="/shop"
-                          onClick={() => {
-                            setIsMobileMenuOpen(false);
-                            setMobileDrillLevel(null);
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2.5 font-sans text-[14px] font-medium text-neutral-600 hover:bg-neutral-100 hover:text-[#111111]"
-                        >
-                          <User className="h-4 w-4" strokeWidth={1.8} />
-                          <span>Track Order &amp; Account</span>
-                        </Link>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    /* LEVEL 2: Sub-Menu with "‹ All" Back Header */
-                    <motion.div
-                      key={`mobile-level-2-${mobileDrillLevel}`}
-                      initial={
-                        prefersReducedMotion ? { opacity: 0 } : { x: 32, opacity: 0 }
-                      }
-                      animate={{ x: 0, opacity: 1 }}
-                      exit={
-                        prefersReducedMotion ? { opacity: 0 } : { x: 32, opacity: 0 }
-                      }
-                      transition={{ duration: 0.2, ease: SLOT_EASE }}
-                      className="px-5 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setMobileDrillLevel(null)}
-                        className="inline-flex items-center gap-1.5 rounded-lg py-1.5 pr-3 font-sans text-[14px] font-medium text-neutral-600 transition-colors hover:text-[#111111]"
-                      >
-                        <ChevronLeft className="h-4.5 w-4.5" strokeWidth={2} />
-                        <span>All</span>
-                      </button>
+                          <motion.span
+                            aria-hidden="true"
+                            animate={{ rotate: isExpanded ? 90 : 0 }}
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : { duration: 0.24, ease: SLOT_EASE }
+                            }
+                            className={`inline-flex items-center justify-center ${
+                              isDrawerOverDark
+                                ? "text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]"
+                                : "text-[#0A0A0A]/85 drop-shadow-[0_1px_6px_rgba(255,255,255,0.9)]"
+                            }`}
+                          >
+                            <ChevronRight className="h-5 w-5" strokeWidth={2.2} />
+                          </motion.span>
+                        </motion.button>
 
-                      <h3 className="mt-4 font-sans text-[24px] font-semibold tracking-[-0.02em] text-[#111111]">
-                        {MOBILE_DRILL_MENUS[mobileDrillLevel].title}
-                      </h3>
-
-                      <ul className="mt-4 divide-y divide-neutral-100">
-                        {MOBILE_DRILL_MENUS[mobileDrillLevel].links.map(
-                          (subLink) => (
-                            <li key={subLink.href + subLink.label}>
-                              <Link
-                                href={subLink.href}
-                                onClick={() => {
-                                  setIsMobileMenuOpen(false);
-                                  setMobileDrillLevel(null);
-                                }}
-                                className="flex items-center justify-between py-3.5 font-sans text-[16px] font-normal text-neutral-700 transition-colors hover:text-[#111111] active:text-[#E11D2E]"
+                        {/* Clean Borderless Inline Dropdown Sub-List (Zero Left Bar, Larger Text, Tactile Pop-Up) */}
+                        <AnimatePresence initial={false}>
+                          {isExpanded && (
+                            <motion.div
+                              key={`dropdown-${row.id}`}
+                              initial={
+                                prefersReducedMotion
+                                  ? { opacity: 0 }
+                                  : { height: 0, opacity: 0 }
+                              }
+                              animate={
+                                prefersReducedMotion
+                                  ? { opacity: 1 }
+                                  : { height: "auto", opacity: 1 }
+                              }
+                              exit={
+                                prefersReducedMotion
+                                  ? { opacity: 0 }
+                                  : { height: 0, opacity: 0 }
+                              }
+                              transition={{ duration: 0.24, ease: SLOT_EASE }}
+                              className="overflow-hidden"
+                            >
+                              <ul
+                                className={`mb-3 space-y-0.5 rounded-2xl px-3.5 py-2 backdrop-blur-[4px] transition-colors duration-300 ${
+                                  isDrawerOverDark
+                                    ? "bg-black/28"
+                                    : "bg-white/48 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]"
+                                }`}
                               >
-                                <span>{subLink.label}</span>
-                                <ChevronRight
-                                  className="h-4 w-4 text-neutral-300"
-                                  strokeWidth={2}
-                                />
-                              </Link>
-                            </li>
-                          )
-                        )}
-                      </ul>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                                {menuData.links.map((subLink) => (
+                                  <motion.li
+                                    key={subLink.href + subLink.label}
+                                    whileHover={
+                                      prefersReducedMotion
+                                        ? undefined
+                                        : { scale: 1.03, x: 5 }
+                                    }
+                                    whileTap={
+                                      prefersReducedMotion
+                                        ? undefined
+                                        : { scale: 1.05, x: 6 }
+                                    }
+                                    transition={{
+                                      type: "spring",
+                                      stiffness: 460,
+                                      damping: 24,
+                                    }}
+                                    className="origin-left"
+                                  >
+                                    <Link
+                                      href={subLink.href}
+                                      onClick={() => {
+                                        setIsMobileMenuOpen(false);
+                                        setExpandedMobileSection(null);
+                                      }}
+                                      className={`group flex items-center justify-between py-2 font-sans text-[17px] font-medium transition-colors ${
+                                        isDrawerOverDark
+                                          ? "text-white/95 [text-shadow:0_1px_8px_rgba(0,0,0,0.75)] hover:text-[#FF7A88] active:text-[#FF7A88]"
+                                          : "text-[#0A0A0A] [text-shadow:0_1px_10px_rgba(255,255,255,0.94)] hover:text-[#E11D2E] active:text-[#E11D2E]"
+                                      }`}
+                                    >
+                                      <span>{subLink.label}</span>
+                                      <ChevronRight
+                                        className={`h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1 ${
+                                          isDrawerOverDark
+                                            ? "text-white/85 group-hover:text-[#FF7A88]"
+                                            : "text-[#0A0A0A]/75 group-hover:text-[#E11D2E]"
+                                        }`}
+                                        strokeWidth={2.2}
+                                      />
+                                    </Link>
+                                  </motion.li>
+                                ))}
+                              </ul>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    );
+                  })}
+                </nav>
+
+                {/* Bottom Clean Utility Links */}
+                <div
+                  className={`mt-6 space-y-1 border-t pt-4 pb-[env(safe-area-inset-bottom,0px)] transition-colors duration-300 ${
+                    isDrawerOverDark ? "border-white/20" : "border-black/15"
+                  }`}
+                >
+                  <Link
+                    href="/shop"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setExpandedMobileSection(null);
+                    }}
+                    className="mb-2 flex h-10 w-full items-center justify-between rounded-full border border-white/35 bg-[#E11D2E]/90 px-5 font-sans text-[13px] font-semibold text-white shadow-[0_8px_24px_rgba(225,29,46,0.42)] transition-colors hover:bg-[#E11D2E] active:scale-[0.98]"
+                  >
+                    <span>Shop Full Catalog</span>
+                    <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                  </Link>
+                  <motion.button
+                    type="button"
+                    whileHover={
+                      prefersReducedMotion ? undefined : { scale: 1.02, x: 4 }
+                    }
+                    whileTap={
+                      prefersReducedMotion ? undefined : { scale: 1.04, x: 5 }
+                    }
+                    transition={{ type: "spring", stiffness: 460, damping: 24 }}
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setExpandedMobileSection(null);
+                      openCart();
+                    }}
+                    className={`flex w-full origin-left items-center justify-between py-2.5 font-sans text-[15px] font-semibold transition-colors ${
+                      isDrawerOverDark
+                        ? "text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.7)] hover:text-[#FF7A88]"
+                        : "text-[#0A0A0A] [text-shadow:0_1px_10px_rgba(255,255,255,0.94)] hover:text-[#E11D2E]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <ShoppingBag
+                        className={`h-4 w-4 ${
+                          isDrawerOverDark ? "text-[#FF7A88]" : "text-[#E11D2E]"
+                        }`}
+                        strokeWidth={2}
+                      />
+                      <span>Shopping Bag</span>
+                    </span>
+                    <span className="font-mono text-xs font-bold">
+                      {cartCount}
+                    </span>
+                  </motion.button>
+                  <motion.div
+                    whileHover={
+                      prefersReducedMotion ? undefined : { scale: 1.02, x: 4 }
+                    }
+                    whileTap={
+                      prefersReducedMotion ? undefined : { scale: 1.04, x: 5 }
+                    }
+                    transition={{ type: "spring", stiffness: 460, damping: 24 }}
+                    className="origin-left"
+                  >
+                    <Link
+                      href="/shop"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setExpandedMobileSection(null);
+                      }}
+                      className={`flex w-full items-center justify-between py-2.5 font-sans text-[15px] font-semibold transition-colors ${
+                        isDrawerOverDark
+                          ? "text-white/95 [text-shadow:0_1px_8px_rgba(0,0,0,0.7)] hover:text-white"
+                          : "text-[#0A0A0A]/90 [text-shadow:0_1px_10px_rgba(255,255,255,0.94)] hover:text-[#E11D2E]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <User className="h-4 w-4" strokeWidth={2} />
+                        <span>Track Order &amp; Account</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+                    </Link>
+                  </motion.div>
+                </div>
               </div>
             </motion.aside>
           </>

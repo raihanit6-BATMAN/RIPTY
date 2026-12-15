@@ -11,7 +11,8 @@ export type CatalogCategoryFilter =
   | "garments"
   | "jerseys"
   | "caps"
-  | "accessories";
+  | "accessories"
+  | "riding-gear";
 
 export type CatalogCollectionFilter = "all" | "new" | "sale";
 
@@ -80,6 +81,11 @@ const CATEGORY_SLUG_MAP: Record<string, CatalogCategoryFilter> = {
   jerseys: "jerseys",
   caps: "caps",
   accessories: "accessories",
+  "riding-gear": "riding-gear",
+  "riding gear": "riding-gear",
+  riding: "riding-gear",
+  "biking-gear": "riding-gear",
+  biking: "riding-gear",
 };
 
 const GENDER_SLUG_MAP: Record<string, CatalogGenderFilter> = {
@@ -327,6 +333,13 @@ export function matchesCategoryFilter(
   if (category === "accessories") {
     return ACCESSORIES_CATEGORIES.includes(product.category);
   }
+  if (category === "riding-gear") {
+    return (
+      product.category === "Riding Gear" ||
+      product.subCategory.toLowerCase().includes("riding") ||
+      product.subCategory.toLowerCase().includes("biking")
+    );
+  }
   return product.category.toLowerCase() === category;
 }
 
@@ -479,6 +492,7 @@ export function getCatalogTitle(state: CatalogQueryState): string {
       return "MEN'S CLOTHING";
     }
     if (state.category === "jerseys") return "MEN'S JERSEYS";
+    if (state.category === "riding-gear") return "MEN'S RIDING GEAR";
     if (state.category === "accessories" || state.category === "caps") {
       return "MEN'S ACCESSORIES";
     }
@@ -490,6 +504,7 @@ export function getCatalogTitle(state: CatalogQueryState): string {
       return "WOMEN'S CLOTHING";
     }
     if (state.category === "jerseys") return "WOMEN'S JERSEYS";
+    if (state.category === "riding-gear") return "WOMEN'S RIDING GEAR";
     if (state.category === "accessories" || state.category === "caps") {
       return "WOMEN'S ACCESSORIES";
     }
@@ -511,6 +526,8 @@ export function getCatalogTitle(state: CatalogQueryState): string {
       return "CAPS";
     case "accessories":
       return "ACCESSORIES";
+    case "riding-gear":
+      return "RIDING GEAR";
     default:
       return "ALL PRODUCTS";
   }

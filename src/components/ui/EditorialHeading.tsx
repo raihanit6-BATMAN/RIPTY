@@ -25,6 +25,8 @@ interface EditorialHeadingProps {
   completeAtBottom?: boolean;
   /** Renders line1 and line2 on a single horizontal baseline instead of stacked */
   singleLine?: boolean;
+  /** Uses a smaller, cleaner font scale on narrow mobile screens while keeping desktop unchanged */
+  compactMobile?: boolean;
   className?: string;
 }
 
@@ -89,6 +91,7 @@ export function EditorialHeading({
   align = "left",
   completeAtBottom = false,
   singleLine = false,
+  compactMobile = false,
   className = "",
 }: EditorialHeadingProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -181,7 +184,9 @@ export function EditorialHeading({
     >
       {eyebrow && (
         <span
-          className={`mb-2 inline-flex items-center font-mono text-[11px] font-bold tracking-[0.2em] uppercase ${
+          className={`${
+            compactMobile ? "mb-1.5 text-[10px] sm:mb-2 sm:text-[11px]" : "mb-2 text-[11px]"
+          } inline-flex items-center font-mono font-bold tracking-[0.2em] uppercase ${
             isLight ? "text-[#E11D2E]" : "text-white/85"
           }`}
         >
@@ -195,7 +200,13 @@ export function EditorialHeading({
       >
         <h2
           id={id}
-          className={`cursor-default font-display text-[clamp(2.6rem,6.6vw,5.25rem)] leading-[0.88] font-black tracking-[-0.01em] uppercase select-none ${
+          className={`cursor-default font-display ${
+            compactMobile
+              ? singleLine
+                ? "text-[clamp(1.38rem,5.4vw,2.2rem)] sm:text-[clamp(2.35rem,4.9vw,4.5rem)]"
+                : "text-[clamp(1.85rem,7.2vw,2.45rem)] sm:text-[clamp(2.6rem,6.6vw,5.25rem)]"
+              : "text-[clamp(2.6rem,6.6vw,5.25rem)]"
+          } leading-[0.88] font-black tracking-[-0.01em] uppercase select-none ${
             singleLine
               ? `flex flex-wrap items-baseline gap-x-[0.24em] ${
                   align === "center" ? "justify-center" : ""
@@ -318,7 +329,7 @@ export function EditorialHeading({
                   }
             }
             transition={{ type: "spring", stiffness: 420, damping: 20 }}
-            className={`pointer-events-none mt-2 inline-flex items-center rounded-full px-3 py-1 font-sans text-[11px] leading-none font-bold tracking-[0.04em] whitespace-nowrap shadow-md sm:absolute sm:-top-2 sm:mt-0 ${
+            className={`pointer-events-none mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 font-sans text-[10px] leading-none font-bold tracking-[0.04em] whitespace-nowrap shadow-md sm:absolute sm:-top-2 sm:mt-0 sm:px-3 sm:py-1 sm:text-[11px] ${
               singleLine
                 ? "sm:left-full sm:ml-3"
                 : "sm:-right-4 md:-right-12"

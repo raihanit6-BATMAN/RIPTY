@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Suspense } from "react";
+import { HomePreloaderGate } from "@/src/components/layout/Preloader";
 import { StorefrontShell } from "@/src/components/home/StorefrontShell";
 import { ShopTheFitLookbook } from "@/src/components/home/ShopTheFitLookbook";
 import { SectionTransition } from "@/src/components/home/MotionPrimitives";
@@ -8,7 +9,6 @@ import { NewArrivals } from "@/src/components/home/NewArrivals";
 import { ShopByCategory } from "@/src/components/home/ShopByCategory";
 import { BrandLogoMarquee } from "@/src/components/home/BrandLogoMarquee";
 import { SplitVideoShowcase } from "@/src/components/home/SplitVideoShowcase";
-import { EditorialFeatures } from "@/src/components/home/EditorialFeatures";
 import { CustomerReviews } from "@/src/components/home/CustomerReviews";
 import {
   getLiveCatalogProducts,
@@ -60,6 +60,26 @@ function getHomepageLogos(): string[] {
   return [...fromLogos, ...fromLogo];
 }
 
+function resolvePreloaderCardSrcs(): string[] {
+  const preloaderDir = path.join(process.cwd(), "public", "images", "preloader");
+  const candidates: readonly (readonly string[])[] = [
+    ["card-1.webp", "card-1.jpg"],
+    ["card-2.webp", "card-2.jpg"],
+    ["card-3.webp", "card-3.jpg"],
+    ["card-4.webp", "card-4.jpg", "card4.jpg"],
+    ["card-5.webp", "card-5.jpg"],
+  ];
+
+  return candidates.map((names) => {
+    for (const fileName of names) {
+      if (fs.existsSync(path.join(preloaderDir, fileName))) {
+        return `/images/preloader/${fileName}`;
+      }
+    }
+    return `/images/preloader/${names[0]}`;
+  });
+}
+
 async function LiveHomeContent({ logos }: { logos: string[] }) {
   const [liveSettings, liveProducts, liveLooks] = await Promise.all([
     getLiveStorefrontSettings(),
@@ -69,17 +89,14 @@ async function LiveHomeContent({ logos }: { logos: string[] }) {
 
   return (
     <StorefrontShell liveSettings={liveSettings}>
-      <ShopTheFitLookbook liveLooks={liveLooks} />
-      <SectionTransition>
-        <NewArrivals liveProducts={liveProducts} />
-      </SectionTransition>
       <SectionTransition>
         <ShopByCategory
           liveProducts={liveProducts}
           bentoImages={liveSettings.categoryBentoImages}
         />
       </SectionTransition>
-      <BrandLogoMarquee logos={logos} />
+      <NewArrivals liveProducts={liveProducts} />
+      <ShopTheFitLookbook liveLooks={liveLooks} />
       <SplitVideoShowcase
         liveShowcase={{
           mediaType: liveSettings.showcaseMediaType,
@@ -91,41 +108,38 @@ async function LiveHomeContent({ logos }: { logos: string[] }) {
         }}
       />
       <SectionTransition>
-        <EditorialFeatures />
-      </SectionTransition>
-      <SectionTransition>
         <CustomerReviews />
       </SectionTransition>
+      <BrandLogoMarquee logos={logos} />
     </StorefrontShell>
   );
 }
 
 export default function HomePage() {
   const logos = getHomepageLogos();
+  const preloaderCardSrcs = resolvePreloaderCardSrcs();
 
   return (
-    <Suspense
-      fallback={
-        <StorefrontShell>
-          <ShopTheFitLookbook />
-          <SectionTransition>
+    <>
+      <HomePreloaderGate cardSrcs={preloaderCardSrcs} />
+      <Suspense
+        fallback={
+          <StorefrontShell>
+            <SectionTransition>
+              <ShopByCategory />
+            </SectionTransition>
             <NewArrivals />
-          </SectionTransition>
-          <SectionTransition>
-            <ShopByCategory />
-          </SectionTransition>
-          <BrandLogoMarquee logos={logos} />
-          <SplitVideoShowcase />
-          <SectionTransition>
-            <EditorialFeatures />
-          </SectionTransition>
-          <SectionTransition>
-            <CustomerReviews />
-          </SectionTransition>
-        </StorefrontShell>
-      }
-    >
-      <LiveHomeContent logos={logos} />
-    </Suspense>
+            <ShopTheFitLookbook />
+            <SplitVideoShowcase />
+            <SectionTransition>
+              <CustomerReviews />
+            </SectionTransition>
+            <BrandLogoMarquee logos={logos} />
+          </StorefrontShell>
+        }
+      >
+        <LiveHomeContent logos={logos} />
+      </Suspense>
+    </>
   );
 }

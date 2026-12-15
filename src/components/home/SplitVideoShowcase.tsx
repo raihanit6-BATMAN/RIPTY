@@ -400,7 +400,7 @@ export function SplitVideoShowcase({
       <section
         ref={containerRef}
         aria-label="Why DREEVV showcase"
-        className="relative z-10 w-full bg-[#FFFFFF] pt-0 text-[#111111]"
+        className="relative z-10 w-full bg-[#F4F4F5] pt-0 text-[#111111]"
       >
         <div className="mx-auto flex max-w-4xl flex-col items-center px-6 py-20 text-center">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#E11D2E]/25 bg-[#FFF5F6] px-3.5 py-1 font-mono text-xs font-bold tracking-[0.22em] text-[#E11D2E] uppercase">
@@ -445,9 +445,9 @@ export function SplitVideoShowcase({
     <section
       ref={containerRef}
       aria-label="Why DREEVV editorial scroll showcase"
-      className="relative z-10 -mt-14 h-[305dvh] w-full bg-[#FFFFFF] pt-0 sm:-mt-20 md:-mt-28"
+      className="relative z-10 mt-0 h-[305dvh] w-full bg-[#F4F4F5] pt-0"
     >
-      <div className="sticky top-0 flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#FFFFFF]">
+      <div className="sticky top-0 flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#F4F4F5]">
         {/* STAGE 1 (z-0): Scroll-Synced Word-by-Word 3-Stage Color Wave (Blush -> Crimson Red -> Ink Black) */}
         <motion.div
           style={{

@@ -17,7 +17,7 @@ async function LiveShopAllContent() {
 
 export default function ShopAllPage() {
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#111111]">
+    <div className="min-h-screen bg-[#F4F4F5] text-[#111111]">
       <Navbar />
       <main
         id="main-content"

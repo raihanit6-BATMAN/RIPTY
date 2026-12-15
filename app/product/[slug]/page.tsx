@@ -88,7 +88,7 @@ export default function ProductDetailPage({
   searchParams: Promise<{ color?: string }>;
 }) {
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#111111]">
+    <div className="min-h-screen bg-[#F4F4F5] text-[#111111]">
       {/* Fixed top-0 Frosted Glassy Navbar (no Announcement Marquee on /product/[slug]) */}
       <Navbar />
 

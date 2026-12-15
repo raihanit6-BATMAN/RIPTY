@@ -21,17 +21,17 @@ export interface PreloaderCardMedia {
 }
 
 /**
- * Easy-swap preloader portrait cards (`public/images/preloader/card-1.jpg` .. `card-5.jpg`).
- * Replace those 5 files anytime (3:4 portrait recommended) without editing code.
+ * Easy-swap preloader portrait cards (`public/images/preloader/card-1.webp` .. `card-5.webp`).
+ * Automatically falls back to the local `.jpg` files until `.webp` assets are dropped in.
+ * Triggered cleanly in sync with the 000 -> 100 counter at 20%, 40%, 60%, 80%, and 100%.
  */
 export const preloaderCards: readonly PreloaderCardMedia[] = [
   {
     id: "preloader-card-1",
     category: "Sneakers",
     alt: "Sculpted monochrome leather and mesh low-top sneakers",
-    src: "/images/preloader/card-1.jpg",
-    fallbackSrc:
-      "https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=900&h=1200&q=85",
+    src: "/images/preloader/card-1.webp",
+    fallbackSrc: "/images/preloader/card-1.jpg",
     rotation: -18,
     offsetX: -14,
     offsetY: 8,
@@ -44,9 +44,8 @@ export const preloaderCards: readonly PreloaderCardMedia[] = [
     id: "preloader-card-2",
     category: "Garments",
     alt: "Heavyweight structured streetwear outerwear silhouette",
-    src: "/images/preloader/card-2.jpg",
-    fallbackSrc:
-      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&h=1200&q=85",
+    src: "/images/preloader/card-2.webp",
+    fallbackSrc: "/images/preloader/card-2.jpg",
     rotation: 13,
     offsetX: 16,
     offsetY: -10,
@@ -59,9 +58,8 @@ export const preloaderCards: readonly PreloaderCardMedia[] = [
     id: "preloader-card-3",
     category: "Caps",
     alt: "Structured six-panel twill cap in matte studio lighting",
-    src: "/images/preloader/card-3.jpg",
-    fallbackSrc:
-      "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=900&h=1200&q=85",
+    src: "/images/preloader/card-3.webp",
+    fallbackSrc: "/images/preloader/card-3.jpg",
     rotation: -11,
     offsetX: -10,
     offsetY: -8,
@@ -74,9 +72,8 @@ export const preloaderCards: readonly PreloaderCardMedia[] = [
     id: "preloader-card-4",
     category: "Footwear",
     alt: "Minimalist tonal runner sneaker profile on dark stone",
-    src: "/images/preloader/card-4.jpg",
-    fallbackSrc:
-      "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&h=1200&q=85",
+    src: "/images/preloader/card-4.webp",
+    fallbackSrc: "/images/preloader/card4.jpg",
     rotation: 17,
     offsetX: 12,
     offsetY: 12,
@@ -89,9 +86,8 @@ export const preloaderCards: readonly PreloaderCardMedia[] = [
     id: "preloader-card-5",
     category: "Editorial",
     alt: "Contemporary layered streetwear jacket and accessories",
-    src: "/images/preloader/card-5.jpg",
-    fallbackSrc:
-      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&h=1200&q=85",
+    src: "/images/preloader/card-5.webp",
+    fallbackSrc: "/images/preloader/card-5.jpg",
     rotation: -6,
     offsetX: 0,
     offsetY: 0,

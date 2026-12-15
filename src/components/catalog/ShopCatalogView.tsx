@@ -50,6 +50,12 @@ const CANDIDATE_CATEGORY_TABS: readonly UnderlineTabSpec[] = [
     category: "accessories",
     collection: "all",
   },
+  {
+    id: "riding-gear",
+    label: "Riding Gear",
+    category: "riding-gear",
+    collection: "all",
+  },
   { id: "new", label: "New", category: "all", collection: "new" },
   {
     id: "sale",
@@ -71,6 +77,7 @@ const CATEGORY_FILTER_OPTIONS: readonly {
   { id: "jerseys", label: "Jerseys" },
   { id: "caps", label: "Caps" },
   { id: "accessories", label: "Accessories" },
+  { id: "riding-gear", label: "Riding Gear" },
 ];
 
 const GENDER_OPTIONS: readonly { id: CatalogGenderFilter; label: string }[] = [
@@ -839,7 +846,7 @@ export function ShopCatalogView({
   }, [state.gender, state.category, state.collection, updateStateAndUrl]);
 
   return (
-    <div className="w-full overflow-x-clip bg-[#FFFFFF] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] text-[#111111] md:pb-24">
+    <div className="w-full overflow-x-clip bg-[#F4F4F5] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] text-[#111111] md:pb-24">
       <div className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6 md:px-10 md:pt-7">
         {/* Clean Minimal Breadcrumbs & Category Title */}
         <header className="pb-4">
@@ -974,7 +981,7 @@ export function ShopCatalogView({
 
         {/* Ultra-Minimal Tight-Gap 4-Column Storefront Grid */}
         {filteredProducts.length > 0 ? (
-          <div className="mt-5 grid grid-cols-2 gap-x-1.5 gap-y-5 md:mt-6 md:grid-cols-3 md:gap-x-2 md:gap-y-6 lg:grid-cols-4 lg:gap-x-1.5 lg:gap-y-7 xl:gap-x-2">
+          <div className="mt-5 grid grid-cols-2 gap-x-1.5 gap-y-4 md:mt-6 md:grid-cols-3 md:gap-x-2 md:gap-y-5 lg:grid-cols-4 lg:gap-x-1.5 lg:gap-y-5 xl:gap-x-2">
             {filteredProducts.map((product) => (
               <EditorialProductCard key={product.id} product={product} />
             ))}

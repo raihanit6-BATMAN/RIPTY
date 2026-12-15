@@ -202,9 +202,9 @@ export function BrandLogoMarquee({ logos = [] }: BrandLogoMarqueeProps) {
   return (
     <section
       aria-label="Curated footwear brands and football clubs"
-      className="relative z-20 mb-0 w-full overflow-x-clip border-t border-[#E11D2E]/15 bg-[#FFFFFF] pt-8 pb-2 text-[#0A0A0A] md:pt-10 md:pb-3"
+      className="relative z-20 mb-0 w-full overflow-x-clip bg-[#F4F4F5] pt-2 pb-3 text-[#0A0A0A] md:pt-3 md:pb-4"
     >
-      <div className="animate-dreevv-logo-reel-ltr flex items-center hover:[animation-play-state:running]">
+      <div className="animate-dreevv-brand-marquee flex items-center hover:[animation-play-state:running]">
         {[0, 1].map((trackIdx) => (
           <div
             key={trackIdx}
