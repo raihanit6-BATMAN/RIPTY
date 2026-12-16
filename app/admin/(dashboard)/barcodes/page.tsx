@@ -15,8 +15,11 @@ import {
   type PrintableSticker,
 } from "@/src/components/admin/StickerLabel";
 import {
+  DEFAULT_STICKER_CALIBRATION,
   printStickersInIframe,
+  type PageSizeMode,
   type PrinterMode,
+  type StickerPrintCalibration,
 } from "@/src/lib/printStickers";
 import { useAdminLang } from "@/src/components/admin/AdminLangProvider";
 
@@ -60,6 +63,7 @@ interface BackfillSummary {
 type UnitFilter = "unprinted" | "all";
 
 const PRINTER_STORAGE_KEY = "dreevv_barcode_printer_mode_v2";
+const CALIBRATION_STORAGE_KEY = "dreevv_barcode_print_calibration_v1";
 
 function formatVariantLabel(v: {
   option1Value: string | null;
@@ -99,6 +103,9 @@ export default function AdminBarcodesPage() {
 
   // Step 1 Printer Settings (Thermal Roll only, persisted in localStorage)
   const [printerMode, setPrinterMode] = useState<PrinterMode>("38x25");
+  const [calibration, setCalibration] = useState<StickerPrintCalibration>(
+    DEFAULT_STICKER_CALIBRATION
+  );
   const [showPrice, setShowPrice] = useState(true);
   const [unitFilter, setUnitFilter] = useState<UnitFilter>("unprinted");
   const [reprintMode, setReprintMode] = useState(false);
@@ -110,13 +117,30 @@ export default function AdminBarcodesPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [backfilling, setBackfilling] = useState(false);
 
-  // Hydrate saved printer preference from localStorage
+  // Hydrate saved printer preference & alignment calibration from localStorage
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
         const savedMode = window.localStorage.getItem(PRINTER_STORAGE_KEY);
-        if (savedMode === "38x25" || savedMode === "50x30") {
+        if (
+          savedMode === "38x25" ||
+          savedMode === "40x30" ||
+          savedMode === "50x30"
+        ) {
           setPrinterMode(savedMode);
+        }
+        const savedCal = window.localStorage.getItem(CALIBRATION_STORAGE_KEY);
+        if (savedCal) {
+          const parsed = JSON.parse(savedCal) as Partial<StickerPrintCalibration>;
+          setCalibration({
+            offsetXmm:
+              typeof parsed.offsetXmm === "number" ? parsed.offsetXmm : 0,
+            offsetYmm:
+              typeof parsed.offsetYmm === "number" ? parsed.offsetYmm : 0,
+            rotate90: Boolean(parsed.rotate90),
+            pageSizeMode:
+              parsed.pageSizeMode === "exact" ? "exact" : "auto",
+          });
         }
       } catch {
         // Ignore storage errors
@@ -124,6 +148,21 @@ export default function AdminBarcodesPage() {
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
+
+  const updateCalibration = (patch: Partial<StickerPrintCalibration>) => {
+    setCalibration((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(
+          CALIBRATION_STORAGE_KEY,
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleChangePrinter = (mode: PrinterMode) => {
     setPrinterMode(mode);
@@ -234,6 +273,7 @@ export default function AdminBarcodesPage() {
       stickers: selected,
       printerMode,
       showPrice,
+      calibration,
     });
 
     if (unprintedIds.length > 0) {
@@ -381,7 +421,19 @@ export default function AdminBarcodesPage() {
                   : "bg-[#F6F7F9] text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#111111]"
               }`}
             >
-              Thermal Roll (38×25mm)
+              38×25mm
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleChangePrinter("40x30")}
+              className={`h-9 rounded-full px-3.5 font-sans text-xs font-semibold transition-colors ${
+                printerMode === "40x30"
+                  ? "bg-[#111111] text-white"
+                  : "bg-[#F6F7F9] text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#111111]"
+              }`}
+            >
+              40×30mm
             </button>
 
             <button
@@ -393,7 +445,7 @@ export default function AdminBarcodesPage() {
                   : "bg-[#F6F7F9] text-[#6B7280] hover:bg-[#ECEEF2] hover:text-[#111111]"
               }`}
             >
-              Thermal Roll (50×30mm)
+              50×30mm
             </button>
           </div>
         </div>
@@ -461,6 +513,110 @@ export default function AdminBarcodesPage() {
                 {t("bcAllStock")}
               </button>
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#ECEEF2] pt-2.5 lg:w-full">
+            <span className="font-sans text-[11px] font-bold text-[#111111]">
+              Universal Align:
+            </span>
+
+            <div className="inline-flex h-8 rounded-full bg-[#F6F7F9] p-0.5">
+              <button
+                type="button"
+                onClick={() =>
+                  updateCalibration({ pageSizeMode: "auto" as PageSizeMode })
+                }
+                title="Uses your Windows thermal printer driver paper size — prevents Chrome 90° auto-rotation"
+                className={`rounded-full px-2.5 font-sans text-[11px] font-semibold ${
+                  calibration.pageSizeMode === "auto"
+                    ? "bg-[#111111] text-white"
+                    : "text-[#6B7280] hover:text-[#111111]"
+                }`}
+              >
+                Auto Driver (Fix Rotate)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateCalibration({ pageSizeMode: "exact" as PageSizeMode })
+                }
+                className={`rounded-full px-2.5 font-sans text-[11px] font-semibold ${
+                  calibration.pageSizeMode === "exact"
+                    ? "bg-[#111111] text-white"
+                    : "text-[#6B7280] hover:text-[#111111]"
+                }`}
+              >
+                Force Exact mm
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateCalibration({ rotate90: !calibration.rotate90 })
+              }
+              className={`h-8 rounded-full px-3 font-sans text-[11px] font-semibold transition-colors ${
+                calibration.rotate90
+                  ? "bg-[#E11D2E] text-white"
+                  : "bg-[#F6F7F9] text-[#6B7280] hover:text-[#111111]"
+              }`}
+            >
+              {calibration.rotate90 ? "Rotated 90°" : "Normal 0°"}
+            </button>
+
+            <label className="inline-flex items-center gap-1 rounded-full bg-[#F6F7F9] px-2.5 py-1 font-sans text-[11px] font-semibold text-[#6B7280]">
+              <span>X</span>
+              <input
+                type="number"
+                step={0.5}
+                min={-5}
+                max={5}
+                value={calibration.offsetXmm}
+                onChange={(e) =>
+                  updateCalibration({
+                    offsetXmm: Math.max(
+                      -5,
+                      Math.min(5, Number(e.target.value) || 0)
+                    ),
+                  })
+                }
+                className="w-12 bg-transparent text-center font-mono text-[11px] font-bold text-[#111111] focus:outline-none"
+              />
+              <span>mm</span>
+            </label>
+
+            <label className="inline-flex items-center gap-1 rounded-full bg-[#F6F7F9] px-2.5 py-1 font-sans text-[11px] font-semibold text-[#6B7280]">
+              <span>Y</span>
+              <input
+                type="number"
+                step={0.5}
+                min={-5}
+                max={5}
+                value={calibration.offsetYmm}
+                onChange={(e) =>
+                  updateCalibration({
+                    offsetYmm: Math.max(
+                      -5,
+                      Math.min(5, Number(e.target.value) || 0)
+                    ),
+                  })
+                }
+                className="w-12 bg-transparent text-center font-mono text-[11px] font-bold text-[#111111] focus:outline-none"
+              />
+              <span>mm</span>
+            </label>
+
+            {(calibration.offsetXmm !== 0 ||
+              calibration.offsetYmm !== 0 ||
+              calibration.rotate90 ||
+              calibration.pageSizeMode !== "auto") && (
+              <button
+                type="button"
+                onClick={() => updateCalibration(DEFAULT_STICKER_CALIBRATION)}
+                className="h-8 rounded-full px-2.5 font-sans text-[11px] font-semibold text-[#E11D2E] hover:bg-[#FFF1F2]"
+              >
+                Reset
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -709,7 +865,12 @@ export default function AdminBarcodesPage() {
                 <div className="flex items-center justify-between border-b border-[#ECEEF2] pb-2 font-sans text-[11px] text-[#6B7280]">
                   <span>
                     Thermal Roll Preview (
-                    {printerMode === "38x25" ? "38×25mm" : "50×30mm"})
+                    {printerMode === "38x25"
+                      ? "38×25mm"
+                      : printerMode === "40x30"
+                        ? "40×30mm"
+                        : "50×30mm"}
+                    )
                   </span>
                   <span className="font-mono font-semibold text-[#111111]">
                     {selected.length} exact label
