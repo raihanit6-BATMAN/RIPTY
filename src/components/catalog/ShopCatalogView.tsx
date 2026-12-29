@@ -238,7 +238,7 @@ function resolveEditorialBanner(
             : "Sneakers",
       description:
         "Travis Scott, Jordan, Yeezy, New Balance 9060 / 2002R, ASICS, Onitsuka Tiger & LV Trainers — 3-point QC inspected.",
-      desktopImage: "/images/editorial/banner-sneakers.jpg",
+      desktopImage: "/images/editorial/banner-sneakers.webp",
       mobileImage: "/images/editorial/card-sneakers.jpg",
     };
   }
@@ -249,7 +249,7 @@ function resolveEditorialBanner(
       title: "Football Jerseys",
       description:
         "Breathable jacquard-knit matchday club kits, ribbed heritage collars, and archival terrace silhouettes built for everyday styling.",
-      desktopImage: "/images/editorial/banner-jerseys.jpg",
+      desktopImage: "/images/editorial/banner-jerseys.webp",
       mobileImage: "/images/editorial/card-jerseys.jpg",
     };
   }
@@ -261,7 +261,7 @@ function resolveEditorialBanner(
         state.category === "caps" ? "Headwear & Caps" : "Accessories & Care",
       description:
         "Gucci, Coach & LV belts, structured headwear, sunglasses, and Foamzone / GNCE sneaker care cleaners.",
-      desktopImage: "/images/editorial/banner-accessories.jpg",
+      desktopImage: "/images/editorial/banner-accessories.webp",
       mobileImage: "/images/editorial/card-accessories.jpg",
     };
   }
@@ -277,7 +277,7 @@ function resolveEditorialBanner(
             : "Coats, Hoodies & Tees",
       description:
         "480GSM heavyweight boxy fleece, structured matte technical outerwear, and 280GSM drop-shoulder tees designed to last.",
-      desktopImage: "/images/editorial/banner-clothing.jpg",
+      desktopImage: "/images/editorial/banner-clothing.webp",
       mobileImage: "/images/editorial/card-all.jpg",
     };
   }
@@ -311,7 +311,7 @@ function resolveEditorialBanner(
       state.gender === "unisex" ? "Unisex Essentials" : "All Products",
     description:
       "Explore the complete DREEVV flagship lineup — sneakers, women's heels, slides, boots, bags, riding gear & care.",
-    desktopImage: "/images/editorial/banner-all.jpg",
+    desktopImage: "/images/editorial/banner-all.webp",
     mobileImage: "/images/editorial/card-all.jpg",
   };
 }
