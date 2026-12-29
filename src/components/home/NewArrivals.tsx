@@ -4,43 +4,13 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
-import { PRODUCTS, type Product } from "@/src/data/products";
+import type { Product } from "@/src/data/products";
 import { ProductCard } from "@/src/components/catalog/ProductCard";
 import { EditorialHeading } from "@/src/components/ui/EditorialHeading";
-
-// Curated priority slugs first when falling back to static catalog
-const ARRIVAL_SLUGS = [
-  "adidas-handball-spezial-suede",
-  "dreevv-480gsm-boxy-hoodie",
-  "real-madrid-home-player-issue-jersey",
-  "structured-6-panel-twill-cap",
-] as const;
 
 // 6 full rows on Desktop (4 cols x 6 = 24) and 6 full rows on Mobile (2 cols x 6 = 12)
 const INITIAL_DESKTOP_COUNT = 24;
 const INITIAL_MOBILE_COUNT = 12;
-
-function getFallbackArrivals(): Product[] {
-  const picked: Product[] = [];
-  const seen = new Set<string>();
-
-  for (const slug of ARRIVAL_SLUGS) {
-    const found = PRODUCTS.find((item) => item.slug === slug);
-    if (found && !seen.has(found.id)) {
-      picked.push(found);
-      seen.add(found.id);
-    }
-  }
-
-  for (const item of PRODUCTS) {
-    if (!seen.has(item.id)) {
-      picked.push(item);
-      seen.add(item.id);
-    }
-  }
-
-  return picked;
-}
 
 function FlipButtonLabel({ label }: { label: string }) {
   return (
@@ -59,10 +29,14 @@ function FlipButtonLabel({ label }: { label: string }) {
 }
 
 export function NewArrivals({ liveProducts }: { liveProducts?: Product[] } = {}) {
-  const allProducts =
-    liveProducts && liveProducts.length > 0
-      ? liveProducts
-      : getFallbackArrivals();
+  if (!liveProducts || liveProducts.length === 0) {
+    return null;
+  }
+
+  return <NewArrivalsInner allProducts={liveProducts} />;
+}
+
+function NewArrivalsInner({ allProducts }: { allProducts: Product[] }) {
 
   const [showAll, setShowAll] = useState(false);
   const actionAnchorRef = useRef<HTMLDivElement>(null);
@@ -96,21 +70,21 @@ export function NewArrivals({ liveProducts }: { liveProducts?: Product[] } = {})
       <div id="catalog" className="absolute -top-20" aria-hidden="true" />
 
       <div className="mx-auto w-full max-w-[1680px] px-3 sm:px-6 md:px-10">
-        {/* Preserved Scroll-Synced Single-Line Display Header + Slim Red CTA */}
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#E11D2E]/15 pb-4 sm:mb-8 sm:gap-6 sm:pb-6 md:mb-10">
+        {/* Centered Scroll-Synced Single-Line Display Header + Slim Red CTA */}
+        <div className="relative mb-6 flex flex-col items-center justify-center gap-3 border-b-2 border-[#E11D2E]/15 pb-4 sm:mb-8 sm:pb-6 md:mb-10 xl:flex-row">
           <EditorialHeading
             id="new-arrivals-heading"
-            eyebrow="DROP 01 ROTATION"
             line1="FRESH DROPS"
             line2="NEW ARRIVALS"
             sticker="Just landed"
+            align="center"
             singleLine
             compactMobile
           />
 
           <Link
             href="/shop"
-            className="group inline-flex items-center gap-1.5 rounded-full border border-[#E11D2E] bg-[#FFFFFF] px-3.5 py-1.5 font-display text-xs font-extrabold tracking-[0.08em] text-[#E11D2E] uppercase transition-[background-color,color,transform] duration-200 hover:bg-[#E11D2E] hover:text-white active:scale-95 sm:border-[1.5px] sm:px-4 sm:py-1.5 sm:text-sm"
+            className="group inline-flex items-center gap-1.5 rounded-full border border-[#E11D2E] bg-[#FFFFFF] px-3.5 py-1.5 font-display text-xs font-extrabold tracking-[0.08em] text-[#E11D2E] uppercase transition-[background-color,color,transform] duration-200 hover:bg-[#E11D2E] hover:text-white active:scale-95 sm:border-[1.5px] sm:px-4 sm:py-1.5 sm:text-sm xl:absolute xl:right-0 xl:bottom-6"
           >
             <span>SHOP ALL</span>
             <ArrowRight
@@ -146,7 +120,7 @@ export function NewArrivals({ liveProducts }: { liveProducts?: Product[] } = {})
                 }}
                 className={hideOnMobileInitially ? "hidden lg:block" : undefined}
               >
-                <ProductCard product={product} />
+                <ProductCard product={product} index={idx} />
               </motion.div>
             );
           })}

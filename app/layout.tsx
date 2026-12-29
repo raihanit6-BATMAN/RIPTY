@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import { CartProvider } from "@/src/context/CartContext";
 import { StorefrontFooterGate } from "@/src/components/layout/StorefrontFooterGate";
+import { LazysizesInit } from "@/src/components/ui/LazysizesInit";
 import "./globals.css";
 
 const bigShoulders = Big_Shoulders({
@@ -74,6 +75,7 @@ export default function RootLayout({
       className={`${bigShoulders.variable} ${bigShouldersInline.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} ${unbounded.variable} h-full antialiased`}
     >
       <body className="flex min-h-[100dvh] flex-col bg-[#F4F4F5] text-[#0A0A0A]">
+        <LazysizesInit />
         <CartProvider>
           <div className="flex-1">{children}</div>
           <Suspense fallback={null}>

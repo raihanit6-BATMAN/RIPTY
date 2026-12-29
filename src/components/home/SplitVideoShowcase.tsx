@@ -152,9 +152,42 @@ export function SplitVideoShowcase({
   }, []);
 
   const primaryVideoSrc =
-    liveShowcase?.videoUrl?.trim() || "/videos/showcase.mp4";
+    liveShowcase?.videoUrl?.trim() ||
+    (isMobile
+      ? mediaConfig.showcaseMobileVideo
+      : mediaConfig.showcaseVideo);
   const [videoSrc, setVideoSrc] = useState<string>(primaryVideoSrc);
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const prevVideoSrcRef = useRef<string>(primaryVideoSrc);
+  const failedVideoSrcsRef = useRef<Set<string>>(new Set());
+
+  // Sync lightweight mobile vs desktop real Khulna showroom clip when no custom Admin video is set
+  useEffect(() => {
+    if (liveShowcase?.videoUrl?.trim()) return;
+    const preferred = isMobile
+      ? mediaConfig.showcaseMobileVideo
+      : mediaConfig.showcaseVideo;
+    setVideoSrc((prev) => (prev === preferred ? prev : preferred));
+  }, [isMobile, liveShowcase?.videoUrl]);
+
+  // Lazy-attach showcase video (saves 8.5 MB on initial Homepage open) once user scrolls within 480px
+  useEffect(() => {
+    const hostEl = containerRef.current;
+    if (!hostEl || shouldLoadVideo) return;
+
+    const preloadObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShouldLoadVideo(true);
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: "480px 0px" }
+    );
+    preloadObserver.observe(hostEl);
+
+    return () => preloadObserver.disconnect();
+  }, [shouldLoadVideo]);
 
   // Raw scroll progress starting immediately when section enters bottom of viewport ("start end")
   const { scrollYProgress } = useScroll({
@@ -168,13 +201,15 @@ export function SplitVideoShowcase({
     mass: 0.25,
   });
 
-  // Enforce muted autoplay without resetting the initial network buffer, and resume as soon as the video enters view
+  // Enforce muted autoplay once lazy-attached, and auto-pause offscreen to keep 60fps scroll performance
   useEffect(() => {
+    if (!shouldLoadVideo) return;
     const videoEl = videoRef.current;
     if (!videoEl) return;
 
+    let isVisible = true;
     const ensurePlay = () => {
-      if (!videoEl.paused) return;
+      if (!isVisible || !videoEl.paused) return;
       videoEl.muted = true;
       videoEl.defaultMuted = true;
       videoEl.setAttribute("muted", "");
@@ -194,7 +229,11 @@ export function SplitVideoShowcase({
     ensurePlay();
 
     const handleVisibility = () => {
-      if (!document.hidden) ensurePlay();
+      if (document.hidden) {
+        if (!videoEl.paused) videoEl.pause();
+      } else {
+        ensurePlay();
+      }
     };
 
     videoEl.addEventListener("canplay", ensurePlay);
@@ -204,17 +243,20 @@ export function SplitVideoShowcase({
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
+          isVisible = entry.isIntersecting;
           if (entry.isIntersecting) {
             ensurePlay();
+          } else if (!videoEl.paused) {
+            videoEl.pause();
           }
         }
       },
-      { threshold: 0.01 }
+      { rootMargin: "160px 0px", threshold: 0.01 }
     );
-    observer.observe(videoEl);
+    observer.observe(containerRef.current ?? videoEl);
 
     const unsubscribeScrollPlay = scrollYProgress.on("change", (progress) => {
-      if (progress >= 0.3 && videoEl.paused) {
+      if (progress >= 0.25 && isVisible && videoEl.paused) {
         ensurePlay();
       }
     });
@@ -226,7 +268,7 @@ export function SplitVideoShowcase({
       observer.disconnect();
       unsubscribeScrollPlay();
     };
-  }, [videoSrc, scrollYProgress]);
+  }, [shouldLoadVideo, videoSrc, scrollYProgress]);
 
   // One-way downward-only fullscreen scroll lock (~2-3 scrolls going DOWN, 100% instant & smooth going UP)
   useEffect(() => {
@@ -505,10 +547,10 @@ export function SplitVideoShowcase({
           <img
             src={rightSrc}
             alt="DREEVV streetwear garments showcase"
-            loading="eager"
+            loading="lazy"
             decoding="async"
             onError={() => setRightSrc(FALLBACK_RIGHT_PHOTO)}
-            className="h-full w-full object-cover object-center"
+            className="lazyload h-full w-full object-cover object-center"
           />
         </motion.div>
 
@@ -526,10 +568,10 @@ export function SplitVideoShowcase({
           <img
             src={leftSrc}
             alt="DREEVV curated sneakers showcase"
-            loading="eager"
+            loading="lazy"
             decoding="async"
             onError={() => setLeftSrc(FALLBACK_LEFT_PHOTO)}
-            className="h-full w-full object-cover object-center"
+            className="lazyload h-full w-full object-cover object-center"
           />
         </motion.div>
 
@@ -555,18 +597,26 @@ export function SplitVideoShowcase({
             ) : (
               <video
                 ref={videoRef}
-                src={videoSrc}
-                autoPlay
+                src={shouldLoadVideo ? videoSrc : undefined}
+                poster={mediaConfig.showcasePoster}
+                autoPlay={shouldLoadVideo}
                 loop
                 muted
                 playsInline
-                preload="auto"
+                preload={shouldLoadVideo ? "auto" : "none"}
                 onError={() => {
+                  failedVideoSrcsRef.current.add(videoSrc);
                   const alt = liveShowcase?.altVideoUrl?.trim();
-                  if (alt && videoSrc !== alt) {
-                    setVideoSrc(alt);
-                  } else if (videoSrc !== "/videos/showcase.mp4") {
-                    setVideoSrc("/videos/showcase.mp4");
+                  const candidates = [
+                    alt,
+                    mediaConfig.showcaseVideo,
+                    "/videos/showcase.mp4",
+                  ].filter((src): src is string => Boolean(src));
+                  const next = candidates.find(
+                    (src) => !failedVideoSrcsRef.current.has(src)
+                  );
+                  if (next) {
+                    setVideoSrc(next);
                   }
                 }}
                 className="block h-full w-full object-cover"

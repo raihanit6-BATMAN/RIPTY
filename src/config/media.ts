@@ -107,17 +107,15 @@ export const MEDIA_CONFIG = {
   hero: {
     videoSrc: "/videos/hero-bg.mp4",
     posterSrc: "/images/hero-poster.jpg",
-    editorialBackdropSrc:
-      "https://images.unsplash.com/photo-1523398002811-999ca8dec234?auto=format&fit=crop&w=2000&q=85",
+    editorialBackdropSrc: "/images/hero-poster.jpg",
   },
-  showroomVideo: "/videos/showroom.mp4",
-  showroomPoster: "/videos/showroom-poster.jpg",
-  showroomFallbackImage:
-    "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1600&q=85",
-  showcaseVideo: "/videos/showcase.mp4",
-  showcasePoster: "/videos/showcase-poster.jpg",
-  showcaseFallbackImage:
-    "https://images.unsplash.com/photo-1556906781-9a412961c28c?auto=format&fit=crop&w=2000&q=85",
+  showroomVideo: "/videos/showcase-showroom.mp4",
+  showroomPoster: "/images/editorial/banner-all.jpg",
+  showroomFallbackImage: "/images/editorial/banner-all.jpg",
+  showcaseVideo: "/videos/showcase-showroom.mp4",
+  showcaseMobileVideo: "/videos/showcase-mobile.mp4",
+  showcasePoster: "/images/editorial/banner-all.jpg",
+  showcaseFallbackImage: "/images/editorial/banner-all.jpg",
   showcaseLeftImage: "/images/showcase/left.jpg",
   showcaseRightImage: "/images/showcase/right.jpg",
   splitLeftFit: "/images/split/left-fit.jpg",

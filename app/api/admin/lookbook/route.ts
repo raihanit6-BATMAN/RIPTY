@@ -3,7 +3,6 @@ import { z } from "zod";
 import { prisma } from "@/src/lib/prisma";
 import { getAdminSession } from "@/src/lib/adminAuth";
 import { revalidateStorefront } from "@/src/lib/revalidateStorefront";
-import { ensureStarterLooksIfEmpty } from "@/src/lib/lookbook";
 
 const lookCreateSchema = z.object({
   title: z.string().trim().min(1, "Look name is required").max(80),
@@ -81,8 +80,6 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  await ensureStarterLooksIfEmpty();
 
   const looks = await prisma.look.findMany({
     include: {

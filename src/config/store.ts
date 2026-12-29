@@ -1,10 +1,14 @@
 export type StoreCategory =
   | "Sneakers"
+  | "Heels"
+  | "Slides"
+  | "Boots"
+  | "Bags"
+  | "Riding Gear"
+  | "Accessories"
   | "Garments"
   | "Jerseys"
-  | "Caps"
-  | "Accessories"
-  | "Riding Gear";
+  | "Caps";
 
 export interface SubCategoryDefinition {
   id: string;
@@ -223,6 +227,120 @@ export const STORE_CONFIG = {
           category: "Accessories",
           image:
             "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85",
+        },
+      ],
+    },
+    {
+      id: "Heels",
+      slug: "heels",
+      label: "Heels & Women's Footwear",
+      anchor: "heels",
+      defaultSizes: ["36", "37", "38", "39"],
+      subCategories: [
+        {
+          id: "Stiletto Pumps",
+          label: "Stiletto Pumps",
+          category: "Heels",
+          image: "/images/flagship/card-heels.jpg",
+        },
+        {
+          id: "Heeled Sandals",
+          label: "Heeled Sandals",
+          category: "Heels",
+          image: "/images/flagship/card-heels.jpg",
+        },
+        {
+          id: "Flat Sandals",
+          label: "Flat Sandals",
+          category: "Heels",
+          image: "/images/flagship/card-heels.jpg",
+        },
+        {
+          id: "Ankle Boots",
+          label: "Ankle Boots",
+          category: "Heels",
+          image: "/images/flagship/card-boots.jpg",
+        },
+      ],
+    },
+    {
+      id: "Slides",
+      slug: "slides",
+      label: "Slides & Clogs",
+      anchor: "slides",
+      defaultSizes: ["40", "41", "42", "43", "44"],
+      subCategories: [
+        {
+          id: "Slides",
+          label: "Slides",
+          category: "Slides",
+          image: "/images/flagship/card-slides.jpg",
+        },
+        {
+          id: "Clogs",
+          label: "Clogs",
+          category: "Slides",
+          image: "/images/flagship/card-slides.jpg",
+        },
+        {
+          id: "Mules",
+          label: "Mules",
+          category: "Slides",
+          image: "/images/flagship/card-slides.jpg",
+        },
+      ],
+    },
+    {
+      id: "Boots",
+      slug: "boots",
+      label: "Boots",
+      anchor: "boots",
+      defaultSizes: ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"],
+      subCategories: [
+        {
+          id: "Chelsea Boots",
+          label: "Chelsea Boots",
+          category: "Boots",
+          image: "/images/flagship/card-boots.jpg",
+        },
+        {
+          id: "Western Boots",
+          label: "Western Boots",
+          category: "Boots",
+          image: "/images/flagship/card-boots.jpg",
+        },
+        {
+          id: "Ankle Boots",
+          label: "Ankle Boots",
+          category: "Boots",
+          image: "/images/flagship/card-boots.jpg",
+        },
+      ],
+    },
+    {
+      id: "Bags",
+      slug: "bags",
+      label: "Bags",
+      anchor: "bags",
+      defaultSizes: ["One Size"],
+      subCategories: [
+        {
+          id: "Side Bags",
+          label: "Side Bags",
+          category: "Bags",
+          image: "/images/flagship/card-bags.jpg",
+        },
+        {
+          id: "Chest Bags",
+          label: "Chest Bags",
+          category: "Bags",
+          image: "/images/flagship/card-bags.jpg",
+        },
+        {
+          id: "Gym & Travel Bags",
+          label: "Gym & Travel Bags",
+          category: "Bags",
+          image: "/images/flagship/card-bags.jpg",
         },
       ],
     },

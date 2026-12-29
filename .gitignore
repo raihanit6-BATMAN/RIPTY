@@ -52,3 +52,7 @@ yarn-error.log*
 next-env.d.ts
 
 learn.md
+
+# Local raw client reference folders (~64MB, keep out of Git pushes & server pulls)
+/public/catagory and  avatar/
+/public/dreevv pic and video/

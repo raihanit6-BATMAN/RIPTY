@@ -56,7 +56,31 @@ export async function generateMetadata({
   if (slug === "women") {
     return {
       title: "Women — DREEVV",
-      description: "Women's & unisex streetwear, sculpted runners, bags, and accessories.",
+      description: "Women's heels, ankle boots, sculpted sneakers, side bags, and slides.",
+    };
+  }
+  if (slug === "heels") {
+    return {
+      title: "Heels & Women's Footwear — DREEVV",
+      description: "Satin slingbacks, stiletto pumps, heeled sandals, and pointed ankle boots.",
+    };
+  }
+  if (slug === "slides") {
+    return {
+      title: "Slides & Clogs — DREEVV",
+      description: "Sculpted comfort slides, clogs, and mules from Nike, Adidas, Crocs & LV.",
+    };
+  }
+  if (slug === "boots") {
+    return {
+      title: "Boots — DREEVV",
+      description: "Polished leather Chelsea boots, Western boots, and pointed-toe ankle boots.",
+    };
+  }
+  if (slug === "bags") {
+    return {
+      title: "Bags & Carry — DREEVV",
+      description: "Designer side bags, technical chest slings, gym bags, and travel duffles.",
     };
   }
   if (slug === "unisex") {
@@ -180,7 +204,7 @@ export default function ShopCategoryPage({
       <Navbar />
       <main
         id="main-content"
-        className="pt-[calc(4.5rem+env(safe-area-inset-top,0px))]"
+        className="pt-[calc(2.75rem+env(safe-area-inset-top,0px))] sm:pt-[calc(3rem+env(safe-area-inset-top,0px))]"
       >
         <Suspense fallback={<ShopCategorySkeleton />}>
           <ShopCategoryContent params={params} />

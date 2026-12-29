@@ -319,7 +319,7 @@ export function CustomerReviews({
             eyebrow="REAL COLLECTORS"
             line1="VERIFIED"
             line2="BUYER REVIEWS"
-            sticker="10,000+ Sold"
+            sticker="1,000+ Sold"
             compactMobile
           />
 

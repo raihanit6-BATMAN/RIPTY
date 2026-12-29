@@ -13,9 +13,15 @@ import {
   isProductInStock,
   type ProductWithStock,
 } from "@/src/lib/catalog";
+import {
+  EditorialMetaReveal,
+  EditorialPhotoReveal,
+  StudioImageFallback,
+} from "@/src/components/ui/EditorialCardReveal";
 
 interface ProductCardProps {
   product: Product;
+  index?: number;
 }
 
 const MAX_VISIBLE_SWATCHES = 5;
@@ -27,11 +33,12 @@ function formatCategoryLabel(product: Product): string {
   return product.category;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, index = 0 }: ProductCardProps) {
   const { isWishlisted, toggleWishlist } = useCart();
 
   const [activeColorIdx, setActiveColorIdx] = useState(0);
   const [isImageHovered, setIsImageHovered] = useState(false);
+  const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
 
   const showColorSwatches = hasVisibleColorSwatches(product.colors);
   const inStock = isProductInStock(product);
@@ -49,7 +56,11 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const primaryImg = resolvedImages[0] ?? "";
   const secondaryImg = resolvedImages[1] ?? "";
-  const hasSecondary = Boolean(secondaryImg && secondaryImg !== primaryImg);
+  const primaryFailed = Boolean(primaryImg && failedSrcs[primaryImg]);
+  const secondaryFailed = Boolean(secondaryImg && failedSrcs[secondaryImg]);
+  const hasSecondary = Boolean(
+    secondaryImg && secondaryImg !== primaryImg && !secondaryFailed && !primaryFailed
+  );
 
   const productHref =
     showColorSwatches && activeColor?.name
@@ -226,52 +237,62 @@ export function ProductCard({ product }: ProductCardProps) {
             />
           </button>
 
-          <Link
-            href={productHref}
-            aria-label={product.name}
-            className="relative block h-full w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#111111]"
-          >
-            {/* Primary Full-Bleed Image */}
-            {primaryImg && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={primaryImg}
-                alt={
-                  showColorSwatches && activeColor?.name
-                    ? `${product.name} — ${activeColor.name}`
-                    : product.name
-                }
-                loading="lazy"
-                decoding="async"
-                className={`h-full w-full object-cover object-center ${
-                  !inStock ? "opacity-60 grayscale" : ""
-                } ${
-                  hasSecondary
-                    ? `transition-opacity duration-200 ease-out ${
-                        isImageHovered ? "opacity-0" : "opacity-100"
-                      }`
-                    : `transition-transform duration-300 ease-out ${
-                        isImageHovered ? "scale-[1.05]" : "scale-100"
-                      }`
-                }`}
-              />
-            )}
+          <EditorialPhotoReveal index={index}>
+            <Link
+              href={productHref}
+              aria-label={product.name}
+              className="relative block h-full w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#111111]"
+            >
+              {/* Primary Full-Bleed Image (with broken-URL runtime fallback) */}
+              {primaryImg && !primaryFailed ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={primaryImg}
+                  alt={
+                    showColorSwatches && activeColor?.name
+                      ? `${product.name} — ${activeColor.name}`
+                      : product.name
+                  }
+                  loading="lazy"
+                  decoding="async"
+                  onError={() =>
+                    setFailedSrcs((prev) => ({ ...prev, [primaryImg]: true }))
+                  }
+                  className={`h-full w-full object-cover object-center ${
+                    !inStock ? "opacity-60 grayscale" : ""
+                  } ${
+                    hasSecondary
+                      ? `transition-opacity duration-200 ease-out ${
+                          isImageHovered ? "opacity-0" : "opacity-100"
+                        }`
+                      : `transition-transform duration-300 ease-out ${
+                          isImageHovered ? "scale-[1.05]" : "scale-100"
+                        }`
+                  }`}
+                />
+              ) : (
+                <StudioImageFallback label={formatCategoryLabel(product)} />
+              )}
 
-            {/* 2nd-Angle Swap on Desktop Image Hover */}
-            {hasSecondary && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={secondaryImg}
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-                decoding="async"
-                className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-200 ease-out ${
-                  !inStock ? "grayscale" : ""
-                } ${isImageHovered ? "opacity-100" : "opacity-0"}`}
-              />
-            )}
-          </Link>
+              {/* 2nd-Angle Swap on Desktop Image Hover */}
+              {hasSecondary && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={secondaryImg}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  onError={() =>
+                    setFailedSrcs((prev) => ({ ...prev, [secondaryImg]: true }))
+                  }
+                  className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-200 ease-out ${
+                    !inStock ? "grayscale" : ""
+                  } ${isImageHovered ? "opacity-100" : "opacity-0"}`}
+                />
+              )}
+            </Link>
+          </EditorialPhotoReveal>
         </div>
 
         {/* Desktop Hover-Only Mini Color Strip: expands downward smoothly over row below (0px neighbor jump!) */}
@@ -339,7 +360,9 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {metadataBlock(false)}
+        <EditorialMetaReveal index={index}>
+          {metadataBlock(false)}
+        </EditorialMetaReveal>
       </article>
     </div>
   );

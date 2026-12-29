@@ -88,7 +88,7 @@ async function LiveHomeContent({ logos }: { logos: string[] }) {
   ]);
 
   return (
-    <StorefrontShell liveSettings={liveSettings}>
+    <StorefrontShell liveSettings={liveSettings} liveProducts={liveProducts}>
       <SectionTransition>
         <ShopByCategory
           liveProducts={liveProducts}

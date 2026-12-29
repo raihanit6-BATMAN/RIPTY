@@ -21,6 +21,7 @@ const HERO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
   const prefersReducedMotion = useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isVideoReady, setIsVideoReady] = useState(false);
   const [isFallbackImgLoaded, setIsFallbackImgLoaded] = useState(false);
@@ -37,12 +38,35 @@ export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
     if (videoEl.readyState >= 2) {
       setIsVideoReady(true);
     }
-  }, []);
+
+    // Auto-pause off-screen Hero video to free GPU/CPU while scrolling the storefront
+    const hostEl = sectionRef.current ?? videoEl;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            if (videoEl.paused) {
+              videoEl.muted = true;
+              const p = videoEl.play();
+              if (p && typeof p.catch === "function") p.catch(() => {});
+            }
+          } else if (!videoEl.paused) {
+            videoEl.pause();
+          }
+        }
+      },
+      { threshold: 0.02 }
+    );
+    observer.observe(hostEl);
+
+    return () => observer.disconnect();
+  }, [heroVideoSrc]);
 
   const shouldAnimateIn = prefersReducedMotion || isRevealed;
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Featured collection"
       className="relative h-[100dvh] min-h-[600px] w-full overflow-hidden bg-asphalt md:min-h-[680px]"
     >
@@ -90,7 +114,7 @@ export function HeroSection({ isRevealed, liveHero }: HeroSectionProps) {
           loop
           muted
           playsInline
-          preload="metadata"
+          preload="auto"
           onLoadedData={() => setIsVideoReady(true)}
           onCanPlay={() => setIsVideoReady(true)}
           onError={() => {

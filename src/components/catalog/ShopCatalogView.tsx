@@ -12,7 +12,6 @@ import {
   buildCatalogQueryString,
   filterAndSortCatalog,
   getAvailableSizes,
-  getCatalogProducts,
   getCatalogTitle,
   isNewArrivalProduct,
   isSaleProduct,
@@ -41,21 +40,25 @@ interface UnderlineTabSpec {
 const CANDIDATE_CATEGORY_TABS: readonly UnderlineTabSpec[] = [
   { id: "all", label: "All", category: "all", collection: "all" },
   { id: "sneakers", label: "Sneakers", category: "sneakers", collection: "all" },
-  { id: "clothing", label: "Clothing", category: "clothing", collection: "all" },
-  { id: "jerseys", label: "Jerseys", category: "jerseys", collection: "all" },
-  { id: "caps", label: "Caps", category: "caps", collection: "all" },
-  {
-    id: "accessories",
-    label: "Accessories",
-    category: "accessories",
-    collection: "all",
-  },
+  { id: "heels", label: "Heels", category: "heels", collection: "all" },
+  { id: "slides", label: "Slides & Clogs", category: "slides", collection: "all" },
+  { id: "boots", label: "Boots", category: "boots", collection: "all" },
+  { id: "bags", label: "Bags", category: "bags", collection: "all" },
   {
     id: "riding-gear",
     label: "Riding Gear",
     category: "riding-gear",
     collection: "all",
   },
+  {
+    id: "accessories",
+    label: "Accessories",
+    category: "accessories",
+    collection: "all",
+  },
+  { id: "clothing", label: "Clothing", category: "clothing", collection: "all" },
+  { id: "jerseys", label: "Jerseys", category: "jerseys", collection: "all" },
+  { id: "caps", label: "Caps", category: "caps", collection: "all" },
   { id: "new", label: "New", category: "all", collection: "new" },
   {
     id: "sale",
@@ -72,12 +75,16 @@ const CATEGORY_FILTER_OPTIONS: readonly {
 }[] = [
   { id: "all", label: "All Categories" },
   { id: "sneakers", label: "Sneakers" },
+  { id: "heels", label: "Heels & Women's Footwear" },
+  { id: "slides", label: "Slides & Clogs" },
+  { id: "boots", label: "Boots" },
+  { id: "bags", label: "Bags" },
+  { id: "riding-gear", label: "Riding Gear" },
+  { id: "accessories", label: "Accessories & Care" },
   { id: "clothing", label: "Clothing" },
   { id: "garments", label: "Garments" },
   { id: "jerseys", label: "Jerseys" },
   { id: "caps", label: "Caps" },
-  { id: "accessories", label: "Accessories" },
-  { id: "riding-gear", label: "Riding Gear" },
 ];
 
 const GENDER_OPTIONS: readonly { id: CatalogGenderFilter; label: string }[] = [
@@ -119,6 +126,195 @@ const SORT_OPTIONS: readonly { id: CatalogSortOption; label: string }[] = [
   { id: "price-asc", label: "Price: Low to High" },
   { id: "price-desc", label: "Price: High to Low" },
 ];
+
+interface EditorialSectionBanner {
+  key: string;
+  title: string;
+  description: string;
+  desktopImage: string;
+  mobileImage: string;
+  objectPosition?: string;
+}
+
+function resolveEditorialBanner(
+  state: CatalogQueryState
+): EditorialSectionBanner {
+  if (state.collection === "sale") {
+    return {
+      key: "sale",
+      title: "Archive Reductions",
+      description:
+        "Limited-time studio archive pricing across master-grade sneakers, slides, bags, and 3-point QC inspected footwear.",
+      desktopImage: "/images/editorial/banner-sale.jpg",
+      mobileImage: "/images/editorial/card-sale.jpg",
+    };
+  }
+
+  if (state.collection === "new") {
+    return {
+      key: "new",
+      title: "New Arrivals",
+      description:
+        "Discover our latest Drop 01 flagship landings — grail sneakers, women's heels, sculpted slides, bags, and riding gear.",
+      desktopImage: "/images/flagship/banner-new-wide.jpg",
+      mobileImage: "/images/flagship/card-new.jpg",
+    };
+  }
+
+  if (state.category === "heels") {
+    return {
+      key: `heels-${state.gender}`,
+      title: "Heels & Women's Footwear",
+      description:
+        "Satin slingback stilettos, sculptural heeled sandals, flat double-straps, and sharp pointed-toe ankle boots in EU 36–39.",
+      desktopImage: "/images/flagship/banner-heels-wide.jpg",
+      mobileImage: "/images/flagship/card-heels.jpg",
+    };
+  }
+
+  if (state.category === "slides") {
+    return {
+      key: `slides-${state.gender}`,
+      title: "Slides & Clogs",
+      description:
+        "Comfort-engineered LV Pool Pillow slides, Nike ReactX Rejuven8 & Calm, Crocs Echo clogs, and Adidas recovery silhouettes.",
+      desktopImage: "/images/flagship/banner-slides-wide.jpg",
+      mobileImage: "/images/flagship/card-slides.jpg",
+    };
+  }
+
+  if (state.category === "boots") {
+    return {
+      key: `boots-${state.gender}`,
+      title:
+        state.gender === "women"
+          ? "Women's Ankle Boots"
+          : state.gender === "men"
+            ? "Men's Boots"
+            : "Boots",
+      description:
+        "Polished dark brown & black Chelsea boots, Western silhouettes, and pointed-toe patent & kitten-heel ankle boots.",
+      desktopImage: "/images/flagship/banner-boots-wide.jpg",
+      mobileImage: "/images/flagship/card-boots.jpg",
+    };
+  }
+
+  if (state.category === "bags") {
+    return {
+      key: `bags-${state.gender}`,
+      title:
+        state.gender === "women"
+          ? "Women's Side Bags"
+          : state.gender === "men"
+            ? "Men's Bags & Carry"
+            : "Bags & Carry",
+      description:
+        "Designer Dior, Gucci & LV side bags alongside technical chest slings, gym duffles, and travel carry built for rotation.",
+      desktopImage: "/images/flagship/banner-bags-wide.jpg",
+      mobileImage: "/images/flagship/card-bags.jpg",
+    };
+  }
+
+  if (state.category === "riding-gear") {
+    return {
+      key: `riding-${state.gender}`,
+      title:
+        state.gender === "women" ? "Women's Riding Gear" : "Riding Gear",
+      description:
+        "Alpinestars Level 2 protective riding jackets, armored riding pants, and carbon-knuckle moto gear built for the road.",
+      desktopImage: "/images/editorial/banner-riding-gear.jpg",
+      mobileImage: "/images/editorial/card-riding.jpg",
+    };
+  }
+
+  if (state.category === "sneakers") {
+    return {
+      key: `sneakers-${state.gender}`,
+      title:
+        state.gender === "men"
+          ? "Men's Sneakers"
+          : state.gender === "women"
+            ? "Women's Sneakers"
+            : "Sneakers",
+      description:
+        "Travis Scott, Jordan, Yeezy, New Balance 9060 / 2002R, ASICS, Onitsuka Tiger & LV Trainers — 3-point QC inspected.",
+      desktopImage: "/images/editorial/banner-sneakers.jpg",
+      mobileImage: "/images/editorial/card-sneakers.jpg",
+    };
+  }
+
+  if (state.category === "jerseys") {
+    return {
+      key: `jerseys-${state.gender}`,
+      title: "Football Jerseys",
+      description:
+        "Breathable jacquard-knit matchday club kits, ribbed heritage collars, and archival terrace silhouettes built for everyday styling.",
+      desktopImage: "/images/editorial/banner-jerseys.jpg",
+      mobileImage: "/images/editorial/card-jerseys.jpg",
+    };
+  }
+
+  if (state.category === "accessories" || state.category === "caps") {
+    return {
+      key: `accessories-${state.category}`,
+      title:
+        state.category === "caps" ? "Headwear & Caps" : "Accessories & Care",
+      description:
+        "Gucci, Coach & LV belts, structured headwear, sunglasses, and Foamzone / GNCE sneaker care cleaners.",
+      desktopImage: "/images/editorial/banner-accessories.jpg",
+      mobileImage: "/images/editorial/card-accessories.jpg",
+    };
+  }
+
+  if (state.category === "clothing" || state.category === "garments") {
+    return {
+      key: `clothing-${state.gender}`,
+      title:
+        state.gender === "men"
+          ? "Men's Clothing"
+          : state.gender === "women"
+            ? "Women's Clothing"
+            : "Coats, Hoodies & Tees",
+      description:
+        "480GSM heavyweight boxy fleece, structured matte technical outerwear, and 280GSM drop-shoulder tees designed to last.",
+      desktopImage: "/images/editorial/banner-clothing.jpg",
+      mobileImage: "/images/editorial/card-all.jpg",
+    };
+  }
+
+  if (state.gender === "men") {
+    return {
+      key: "men-all",
+      title: "Men's Collection",
+      description:
+        "Grail sneakers, Chelsea boots, comfort slides, gym & chest bags, and Alpinestars Level 2 riding gear.",
+      desktopImage: "/images/editorial/banner-men.jpg",
+      mobileImage: "/images/flagship/card-men.jpg",
+    };
+  }
+
+  if (state.gender === "women") {
+    return {
+      key: "women-all",
+      title: "Women's Collection",
+      description:
+        "Satin stiletto pumps, ankle boots, unisex sneakers, designer side bags, and sculpted everyday slides.",
+      desktopImage: "/images/editorial/banner-women.jpg",
+      mobileImage: "/images/flagship/card-heels.jpg",
+      objectPosition: "center 35%",
+    };
+  }
+
+  return {
+    key: state.gender === "unisex" ? "unisex-all" : "all-products",
+    title:
+      state.gender === "unisex" ? "Unisex Essentials" : "All Products",
+    description:
+      "Explore the complete DREEVV flagship lineup — sneakers, women's heels, slides, boots, bags, riding gear & care.",
+    desktopImage: "/images/editorial/banner-all.jpg",
+    mobileImage: "/images/editorial/card-all.jpg",
+  };
+}
 
 interface FilterPanelBodyProps {
   draft: CatalogQueryState;
@@ -590,12 +786,10 @@ export function ShopCatalogView({
   initialProducts,
 }: ShopCatalogViewProps) {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
 
   const allProducts = useMemo(
-    () =>
-      initialProducts && initialProducts.length > 0
-        ? initialProducts
-        : getCatalogProducts(),
+    () => initialProducts ?? [],
     [initialProducts]
   );
 
@@ -802,6 +996,10 @@ export function ShopCatalogView({
   };
 
   const catalogTitle = getCatalogTitle(state);
+  const editorialBanner = useMemo(
+    () => resolveEditorialBanner(state),
+    [state]
+  );
 
   // Build contextual breadcrumb segments (e.g., Home / Men / Sneakers)
   const breadcrumbSegments = useMemo(() => {
@@ -847,41 +1045,85 @@ export function ShopCatalogView({
 
   return (
     <div className="w-full overflow-x-clip bg-[#F4F4F5] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] text-[#111111] md:pb-24">
-      <div className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6 md:px-10 md:pt-7">
-        {/* Clean Minimal Breadcrumbs & Category Title */}
-        <header className="pb-4">
+      {/* Full-Bleed Editorial Fashion Detail Hero Banner (Myriad Reference Proportions) */}
+      <header
+        aria-label={catalogTitle}
+        className="relative h-[225px] w-full overflow-hidden bg-[#161618] sm:h-[290px] lg:h-[360px]"
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={editorialBanner.key}
+            initial={prefersReducedMotion ? false : { opacity: 0, scale: 1.03 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.42, ease: EASE_OUT }}
+            className="absolute inset-0 h-full w-full"
+          >
+            <picture className="block h-full w-full">
+              <source
+                media="(min-width: 640px)"
+                srcSet={editorialBanner.desktopImage}
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={editorialBanner.mobileImage}
+                alt={editorialBanner.title}
+                style={
+                  editorialBanner.objectPosition
+                    ? { objectPosition: editorialBanner.objectPosition }
+                    : undefined
+                }
+                className="h-full w-full object-cover object-center"
+              />
+            </picture>
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Directional Editorial Scrim: keeps left copy razor-sharp while right macro fashion detail shines clearly */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/72 via-black/38 to-black/10"
+        />
+
+        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col justify-between px-4 py-4 sm:px-8 sm:py-6 md:px-12 lg:py-8">
+          {/* Top-Left Compact Breadcrumbs */}
           <nav
             aria-label="Breadcrumb"
-            className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-sans text-[12px] text-[#767677]"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 font-sans text-[11.5px] text-white/80"
           >
             <button
               type="button"
               onClick={handleBack}
-              className="mr-1.5 inline-flex items-center gap-1 font-medium text-[#111111] underline underline-offset-4 transition-colors hover:text-[#E11D2E]"
+              className="mr-1.5 inline-flex items-center gap-1 font-medium text-white underline underline-offset-4 transition-colors hover:text-[#FF6B78]"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
               <span>Back</span>
             </button>
 
-            <Link href="/" className="transition-colors hover:text-[#111111]">
+            <Link href="/" className="transition-colors hover:text-white">
               Home
             </Link>
 
             {breadcrumbSegments.map((seg, idx) => {
               const isLast = idx === breadcrumbSegments.length - 1;
               return (
-                <span key={`${seg.label}-${idx}`} className="inline-flex items-center gap-2">
-                  <span aria-hidden="true">/</span>
+                <span
+                  key={`${seg.label}-${idx}`}
+                  className="inline-flex items-center gap-2"
+                >
+                  <span aria-hidden="true" className="text-white/50">
+                    /
+                  </span>
                   {seg.onClick && !isLast ? (
                     <button
                       type="button"
                       onClick={seg.onClick}
-                      className="transition-colors hover:text-[#111111]"
+                      className="transition-colors hover:text-white"
                     >
                       {seg.label}
                     </button>
                   ) : (
-                    <span className={isLast ? "text-[#111111]" : ""}>
+                    <span className={isLast ? "font-medium text-white" : ""}>
                       {seg.label}
                     </span>
                   )}
@@ -890,13 +1132,22 @@ export function ShopCatalogView({
             })}
           </nav>
 
-          <h1 className="font-sans text-[24px] leading-tight font-bold tracking-[-0.02em] text-[#111111] uppercase sm:text-[32px]">
-            {catalogTitle}
-            <sup className="ml-1.5 align-super font-sans text-[12px] font-medium text-[#767677] tabular-nums sm:text-[13px]">
-              {filteredProducts.length}
-            </sup>
-          </h1>
-        </header>
+          {/* Left-Aligned Myriad-Style Editorial Title & Fashion Detail Description */}
+          <div className="max-w-[520px] pb-1 sm:pb-3">
+            <h1 className="font-sans text-[26px] leading-[1.12] font-light tracking-[-0.02em] text-white sm:text-[34px] lg:text-[40px]">
+              {editorialBanner.title}
+              <sup className="ml-2 align-super font-sans text-[12px] font-normal text-white/75 tabular-nums sm:text-[13px]">
+                {filteredProducts.length}
+              </sup>
+            </h1>
+            <p className="mt-2 line-clamp-2 font-sans text-[12.5px] leading-[1.55] font-normal text-white/88 sm:mt-2.5 sm:line-clamp-3 sm:text-[13.5px]">
+              {editorialBanner.description}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-[1680px] px-3 pt-4 sm:px-6 sm:pt-6 md:px-10">
 
         {/* Horizontal Underline Sub-Category Tabs + Right-Aligned Filter & Sort Button */}
         <div className="flex items-end justify-between gap-3 border-b border-black/10">
@@ -982,9 +1233,29 @@ export function ShopCatalogView({
         {/* Ultra-Minimal Tight-Gap 4-Column Storefront Grid */}
         {filteredProducts.length > 0 ? (
           <div className="mt-5 grid grid-cols-2 gap-x-1.5 gap-y-4 md:mt-6 md:grid-cols-3 md:gap-x-2 md:gap-y-5 lg:grid-cols-4 lg:gap-x-1.5 lg:gap-y-5 xl:gap-x-2">
-            {filteredProducts.map((product) => (
-              <EditorialProductCard key={product.id} product={product} />
+            {filteredProducts.map((product, idx) => (
+              <EditorialProductCard
+                key={product.id}
+                product={product}
+                index={idx}
+              />
             ))}
+          </div>
+        ) : allProducts.length === 0 ? (
+          <div className="mt-10 flex flex-col items-center justify-center border border-black/10 bg-[#FAFAFA] px-6 py-20 text-center">
+            <p className="font-sans text-xl font-bold tracking-tight text-[#111111] uppercase">
+              New Collection Coming Soon
+            </p>
+            <p className="mt-2 max-w-sm font-sans text-sm text-[#767677]">
+              No active products are currently published in the store. Add
+              products from the admin panel to display them here.
+            </p>
+            <Link
+              href="/"
+              className="mt-6 bg-[#111111] px-6 py-3 font-sans text-xs font-semibold tracking-[0.1em] text-white uppercase transition-colors hover:bg-[#E11D2E] active:scale-[0.98]"
+            >
+              Back to Home
+            </Link>
           </div>
         ) : (
           <div className="mt-10 flex flex-col items-center justify-center border border-black/10 bg-[#FAFAFA] px-6 py-20 text-center">

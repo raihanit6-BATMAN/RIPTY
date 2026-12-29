@@ -5,16 +5,19 @@ import { hasPreloaderCompleted } from "@/src/components/layout/Preloader";
 import { AnnouncementBar } from "@/src/components/layout/AnnouncementBar";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { HeroSection } from "@/src/components/home/HeroSection";
+import type { Product } from "@/src/data/products";
 import type { LiveStorefrontSettings } from "@/src/lib/storefront";
 
 interface StorefrontShellProps {
   children?: ReactNode;
   liveSettings?: LiveStorefrontSettings;
+  liveProducts?: Product[];
 }
 
 export function StorefrontShell({
   children,
   liveSettings,
+  liveProducts,
 }: StorefrontShellProps) {
   const [isHeroRevealed, setIsHeroRevealed] = useState(() =>
     hasPreloaderCompleted()
@@ -36,6 +39,7 @@ export function StorefrontShell({
     <div className="relative min-h-screen bg-asphalt text-chalk">
       <AnnouncementBar />
       <Navbar
+        liveProducts={liveProducts}
         liveAnnouncement={
           liveSettings
             ? {

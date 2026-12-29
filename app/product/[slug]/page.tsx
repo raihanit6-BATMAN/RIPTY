@@ -3,18 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/src/components/layout/Navbar";
 import { ProductDetail } from "@/src/components/catalog/ProductDetail";
-import { getAllCatalogSlugs } from "@/src/lib/catalog";
 import {
   getLiveCatalogProducts,
   getLiveProductBySlug,
   getLiveRelatedProducts,
 } from "@/src/lib/storefront";
-
-export async function generateStaticParams() {
-  return getAllCatalogSlugs().map((slug) => ({
-    slug,
-  }));
-}
 
 export async function generateMetadata({
   params,
@@ -90,7 +83,9 @@ export default function ProductDetailPage({
   return (
     <div className="min-h-screen bg-[#F4F4F5] text-[#111111]">
       {/* Fixed top-0 Frosted Glassy Navbar (no Announcement Marquee on /product/[slug]) */}
-      <Navbar />
+      <Suspense fallback={null}>
+        <Navbar />
+      </Suspense>
 
       {/* Clean top-0 navbar clearance (h-18 = 72px) with zero extra dead space */}
       <main

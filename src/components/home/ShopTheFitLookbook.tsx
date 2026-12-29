@@ -14,10 +14,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Pause, Play, Plus, X } from "lucide-react";
 import { formatPrice } from "@/src/config/store";
 import { useCart } from "@/src/context/CartContext";
-import {
-  getFallbackTryTheLooks,
-  type LiveLook,
-  type LiveLookPiece,
+import type {
+  LiveLook,
+  LiveLookPiece,
 } from "@/src/lib/lookbook";
 
 const AUTOPLAY_MS = 5000;
@@ -283,11 +282,15 @@ export function ShopTheFitLookbook({
 }: {
   liveLooks?: LiveLook[];
 }) {
-  const looks = useMemo(
-    () =>
-      liveLooks && liveLooks.length > 0 ? liveLooks : getFallbackTryTheLooks(),
-    [liveLooks]
-  );
+  if (!liveLooks || liveLooks.length === 0) {
+    return null;
+  }
+
+  return <ShopTheFitLookbookInner liveLooks={liveLooks} />;
+}
+
+function ShopTheFitLookbookInner({ liveLooks }: { liveLooks: LiveLook[] }) {
+  const looks = liveLooks;
 
   const { addToCart, addBundleToCart } = useCart();
 

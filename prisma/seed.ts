@@ -1,8 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/adminAuth";
-import { PRODUCTS } from "../src/data/products";
-import { CURATED_SNEAKERS } from "../src/data/sneakers";
-import { LOOKS_DATA } from "../src/data/looksData";
+import { PRODUCTS } from "./fixtures/demo-products";
+import { CURATED_SNEAKERS } from "./fixtures/demo-sneakers";
+import { LOOKS_DATA } from "./fixtures/demo-looks";
 import { announcementConfig } from "../src/config/announcement";
 
 const prisma = new PrismaClient();

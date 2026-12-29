@@ -1,5 +1,4 @@
-import { PRODUCTS, type Product, type ProductGender } from "@/src/data/products";
-import { CURATED_SNEAKERS, type SneakerItem } from "@/src/data/sneakers";
+import type { Product, ProductGender } from "@/src/data/products";
 import type { StoreCategory } from "@/src/config/store";
 
 export type CatalogGenderFilter = "all" | ProductGender;
@@ -8,6 +7,10 @@ export type CatalogCategoryFilter =
   | "all"
   | "clothing"
   | "sneakers"
+  | "heels"
+  | "slides"
+  | "boots"
+  | "bags"
   | "garments"
   | "jerseys"
   | "caps"
@@ -77,6 +80,20 @@ const CATEGORY_SLUG_MAP: Record<string, CatalogCategoryFilter> = {
   all: "all",
   clothing: "clothing",
   sneakers: "sneakers",
+  heels: "heels",
+  "women-shoes": "heels",
+  "ladies-shoes": "heels",
+  "heels-and-boots": "heels",
+  slides: "slides",
+  clogs: "slides",
+  mules: "slides",
+  "slides-and-clogs": "slides",
+  boots: "boots",
+  "chelsea-boots": "boots",
+  bags: "bags",
+  "side-bags": "bags",
+  "chest-bags": "bags",
+  "gym-bags": "bags",
   garments: "garments",
   jerseys: "jerseys",
   caps: "caps",
@@ -126,14 +143,6 @@ export function hasVisibleColorSwatches(
 ): boolean {
   if (colors.length <= 1) return false;
   return colors.some((c) => !isHiddenColorName(c.name));
-}
-
-/**
- * Future DB/Prisma adapter entry point.
- * Swap this implementation for a Prisma/API query without touching UI components.
- */
-export function getCatalogProducts(): Product[] {
-  return PRODUCTS;
 }
 
 export function isProductInStock(product: Product): boolean {
@@ -333,6 +342,21 @@ export function matchesCategoryFilter(
   if (category === "accessories") {
     return ACCESSORIES_CATEGORIES.includes(product.category);
   }
+  if (category === "heels") {
+    return (
+      product.category === "Heels" ||
+      (product.category === "Boots" && product.gender === "women")
+    );
+  }
+  if (category === "slides") {
+    return product.category === "Slides";
+  }
+  if (category === "boots") {
+    return product.category === "Boots";
+  }
+  if (category === "bags") {
+    return product.category === "Bags";
+  }
   if (category === "riding-gear") {
     return (
       product.category === "Riding Gear" ||
@@ -488,6 +512,9 @@ export function getCatalogTitle(state: CatalogQueryState): string {
   }
   if (state.gender === "men") {
     if (state.category === "sneakers") return "MEN'S SNEAKERS";
+    if (state.category === "slides") return "MEN'S SLIDES & CLOGS";
+    if (state.category === "boots") return "MEN'S BOOTS";
+    if (state.category === "bags") return "MEN'S BAGS";
     if (state.category === "clothing" || state.category === "garments") {
       return "MEN'S CLOTHING";
     }
@@ -499,7 +526,11 @@ export function getCatalogTitle(state: CatalogQueryState): string {
     return "MEN'S COLLECTION";
   }
   if (state.gender === "women") {
+    if (state.category === "heels") return "WOMEN'S HEELS";
     if (state.category === "sneakers") return "WOMEN'S SNEAKERS";
+    if (state.category === "slides") return "WOMEN'S SLIDES & CLOGS";
+    if (state.category === "boots") return "WOMEN'S BOOTS";
+    if (state.category === "bags") return "WOMEN'S BAGS";
     if (state.category === "clothing" || state.category === "garments") {
       return "WOMEN'S CLOTHING";
     }
@@ -518,6 +549,14 @@ export function getCatalogTitle(state: CatalogQueryState): string {
       return "CLOTHING";
     case "sneakers":
       return "SNEAKERS";
+    case "heels":
+      return "HEELS & WOMEN'S FOOTWEAR";
+    case "slides":
+      return "SLIDES & CLOGS";
+    case "boots":
+      return "BOOTS";
+    case "bags":
+      return "BAGS & CARRY";
     case "garments":
       return "GARMENTS";
     case "jerseys":
@@ -531,108 +570,6 @@ export function getCatalogTitle(state: CatalogQueryState): string {
     default:
       return "ALL PRODUCTS";
   }
-}
-
-function sneakerToProduct(sneaker: SneakerItem): Product {
-  return {
-    id: sneaker.id,
-    slug: sneaker.id,
-    name: sneaker.name,
-    category: "Sneakers",
-    subCategory: sneaker.brand,
-    gender: "unisex",
-    badge: sneaker.badge === "NEW DROP" ? "New Arrival" : sneaker.badge,
-    rating: 4.9,
-    reviewCount: 48,
-    price: sneaker.price,
-    shortDescription: `Curated 1:1 master-grade ${sneaker.brand} silhouette cleared by DREEVV 3-point quality inspection.`,
-    colors: [
-      {
-        name: "Studio Edition",
-        hex: "#111111",
-        images: [sneaker.primaryImage, sneaker.hoverImage].filter(Boolean),
-      },
-    ],
-    sizes: [...sneaker.sizes],
-    tabs: {
-      details: {
-        summary: `Hand-inspected ${sneaker.name} from our curated ${sneaker.brand} rotation.`,
-        highlights: [
-          "3-point studio quality inspection prior to dispatch",
-          "True-to-size EU calibration with cushioned midsole",
-          "Double-boxed protective packaging",
-        ],
-      },
-      materials: [
-        "Premium upper construction with reinforced stitching",
-        "High-traction rubber outsole",
-        "Breathable textile lining",
-      ],
-      sizeAndFit: [
-        "Fits true to standard EU sizing",
-        "Half sizes recommended to size up for a relaxed fit",
-      ],
-      shippingAndReturns: [
-        "Inside Khulna: Same-day / 24-hour express courier delivery",
-        "Outside Khulna (Nationwide Bangladesh): 48–72 hours via tracked courier",
-        "7-day hassle-free size exchange at our Khulna showroom or via courier",
-      ],
-      detailImage: sneaker.hoverImage || sneaker.primaryImage,
-    },
-  };
-}
-
-/**
- * Unified slug lookup across both `products.ts` and `sneakers.ts`.
- * Swap for a Prisma `findUnique({ where: { slug } })` later with zero UI changes.
- */
-export function getProductBySlug(slug: string): Product | null {
-  const normalized = slug.trim().toLowerCase();
-  const fromProducts = PRODUCTS.find((p) => p.slug.toLowerCase() === normalized);
-  if (fromProducts) return fromProducts;
-
-  const fromSneakers = CURATED_SNEAKERS.find(
-    (s) => s.id.toLowerCase() === normalized
-  );
-  if (fromSneakers) return sneakerToProduct(fromSneakers);
-
-  return null;
-}
-
-export function getAllCatalogSlugs(): string[] {
-  const slugs = new Set<string>();
-  for (const p of PRODUCTS) slugs.add(p.slug);
-  for (const s of CURATED_SNEAKERS) slugs.add(s.id);
-  return Array.from(slugs);
-}
-
-/**
- * Related products matching category/gender, excluding the current product.
- */
-export function getRelatedProducts(product: Product, count = 4): Product[] {
-  const sameCategoryAndGender = PRODUCTS.filter(
-    (p) =>
-      p.id !== product.id &&
-      p.category === product.category &&
-      (p.gender === product.gender || p.gender === "unisex")
-  );
-  const sameCategory = PRODUCTS.filter(
-    (p) =>
-      p.id !== product.id &&
-      p.category === product.category &&
-      !sameCategoryAndGender.some((m) => m.id === p.id)
-  );
-  const fallback = PRODUCTS.filter(
-    (p) =>
-      p.id !== product.id &&
-      !sameCategoryAndGender.some((m) => m.id === p.id) &&
-      !sameCategory.some((m) => m.id === p.id)
-  );
-
-  return [...sameCategoryAndGender, ...sameCategory, ...fallback].slice(
-    0,
-    count
-  );
 }
 
 /**

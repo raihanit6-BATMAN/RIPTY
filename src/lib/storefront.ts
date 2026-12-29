@@ -2,12 +2,10 @@ import { prisma } from "@/src/lib/prisma";
 import { announcementConfig } from "@/src/config/announcement";
 import { MEDIA_CONFIG } from "@/src/config/media";
 import type { StoreCategory } from "@/src/config/store";
-import { PRODUCTS, type Product } from "@/src/data/products";
-import { LOOKS_DATA, type LookbookEntry } from "@/src/data/looksData";
-import {
-  getProductBySlug as getStaticProductBySlug,
-  type ColorSizeVariantInfo,
-  type ProductWithStock,
+import type { Product } from "@/src/data/products";
+import type {
+  ColorSizeVariantInfo,
+  ProductWithStock,
 } from "@/src/lib/catalog";
 
 export interface CategoryBentoImages {
@@ -111,26 +109,129 @@ function resolveColorHex(colorName: string, savedHex?: string | null): string {
   return mapped ?? cleaned ?? "#181818";
 }
 
-function normalizeStoreCategory(name: string): StoreCategory {
-  const lower = name.toLowerCase();
+function isValidStorefrontImageSrc(src: unknown): src is string {
+  if (typeof src !== "string") return false;
+  const trimmed = src.trim();
+  if (trimmed.length <= 1) return false;
+  return /^(\/(?!\/)|https?:\/\/|data:image\/)/i.test(trimmed);
+}
+
+export function hasValidProductImage(product: Product): boolean {
+  return product.colors.some(
+    (c) => Array.isArray(c.images) && c.images.some(isValidStorefrontImageSrc)
+  );
+}
+
+function normalizeStoreCategory(
+  categoryName: string,
+  productName = ""
+): StoreCategory {
+  const lower = `${categoryName} ${productName}`.toLowerCase();
   if (
     lower.includes("riding") ||
     lower.includes("biking") ||
     lower.includes("bike") ||
-    lower.includes("moto")
+    lower.includes("moto") ||
+    lower.includes("alpinestar")
   ) {
     return "Riding Gear";
   }
-  if (lower.includes("sneaker") || lower.includes("shoe")) return "Sneakers";
-  if (lower.includes("jersey")) return "Jerseys";
-  if (lower.includes("cap") || lower.includes("hat")) return "Caps";
+  // Check Shoe Care & Accessories BEFORE "shoe"/"sneaker" so "Shoe Cleaner Foamzone"
+  // or category "Shoe Care" never gets misclassified into Sneakers.
   if (
-    lower.includes("accessor") ||
-    lower.includes("bag") ||
+    lower.includes("cleaner") ||
+    lower.includes("foamzone") ||
+    lower.includes("gnce") ||
+    lower.includes("shoe care") ||
+    lower.includes("sunglass") ||
+    lower.includes("lunette") ||
+    lower.includes("polarized") ||
     lower.includes("belt") ||
-    lower.includes("sock")
+    lower.includes("sock") ||
+    lower.includes("wallet") ||
+    lower.includes("accessor")
   ) {
     return "Accessories";
+  }
+  if (
+    lower.includes("heel") ||
+    lower.includes("stiletto") ||
+    lower.includes("pump") ||
+    lower.includes("slingback") ||
+    lower.includes("sandal") ||
+    lower.includes("opyum") ||
+    lower.includes("louboutin") ||
+    lower.includes("jimmy choo")
+  ) {
+    return "Heels";
+  }
+  if (
+    lower.includes("slide") ||
+    lower.includes("clog") ||
+    lower.includes("mule") ||
+    lower.includes("crocs") ||
+    lower.includes("adilette") ||
+    lower.includes("rejuven8") ||
+    lower.includes("purechill") ||
+    lower.includes("adifom")
+  ) {
+    return "Slides";
+  }
+  if (
+    lower.includes("boot") ||
+    lower.includes("chelsea") ||
+    lower.includes("cowboy")
+  ) {
+    return "Boots";
+  }
+  if (
+    lower.includes("bag") ||
+    lower.includes("backpack") ||
+    lower.includes("bagpack") ||
+    lower.includes("duffle") ||
+    lower.includes("chest") ||
+    lower.includes("travel")
+  ) {
+    return "Bags";
+  }
+  if (lower.includes("jersey")) return "Jerseys";
+  if (
+    lower.includes("cap") ||
+    lower.includes("hat") ||
+    lower.includes("beanie")
+  ) {
+    return "Caps";
+  }
+  if (
+    lower.includes("t-shirt") ||
+    lower.includes("tshirt") ||
+    lower.includes("hoodie") ||
+    lower.includes("sweatshirt") ||
+    lower.includes("pant") ||
+    lower.includes("trouser") ||
+    lower.includes("garment") ||
+    lower.includes("clothing") ||
+    lower.includes("apparel")
+  ) {
+    return "Garments";
+  }
+  if (
+    lower.includes("sneaker") ||
+    lower.includes("jordan") ||
+    lower.includes("dunk") ||
+    lower.includes("yeezy") ||
+    lower.includes("asics") ||
+    lower.includes("samba") ||
+    lower.includes("converse") ||
+    lower.includes("new balance") ||
+    lower.includes("onitsuka") ||
+    lower.includes("trainer") ||
+    lower.includes("air force") ||
+    lower.includes("air max") ||
+    lower.includes("puma") ||
+    lower.includes("shoe")
+  ) {
+    return "Sneakers";
   }
   return "Garments";
 }
@@ -162,7 +263,9 @@ function mapDbProductToCatalogProduct(dbProduct: {
 }): ProductWithStock {
   const activeVariants = dbProduct.variants.filter((v) => v.isActive);
   const rawImages = Array.isArray(dbProduct.images)
-    ? dbProduct.images.filter((x): x is string => typeof x === "string")
+    ? dbProduct.images
+        .filter(isValidStorefrontImageSrc)
+        .map((x) => x.trim())
     : [];
 
   // Parse optional per-color image map (colorName -> string[])
@@ -176,9 +279,9 @@ function mapDbProductToCatalogProduct(dbProduct: {
       dbProduct.colorImages as Record<string, unknown>
     )) {
       if (Array.isArray(val)) {
-        const clean = val.filter(
-          (x): x is string => typeof x === "string" && x.length > 0
-        );
+        const clean = val
+          .filter(isValidStorefrontImageSrc)
+          .map((x) => x.trim());
         if (clean.length > 0) {
           parsedColorImages[k.trim().toLowerCase()] = clean;
         }
@@ -226,16 +329,19 @@ function mapDbProductToCatalogProduct(dbProduct: {
 
     if (!colorMap.has(colorName)) {
       const explicitColorImgs = parsedColorImages[colorName.toLowerCase()];
+      const validVariantImg = isValidStorefrontImageSrc(v.variantImage)
+        ? v.variantImage.trim()
+        : "";
       const colorImgs =
         explicitColorImgs && explicitColorImgs.length > 0
           ? explicitColorImgs
-          : v.variantImage
-            ? [v.variantImage]
+          : validVariantImg
+            ? [validVariantImg]
             : rawImages;
       colorMap.set(colorName, {
         name: colorName,
         hex: resolveColorHex(colorName, v.colorHex),
-        images: colorImgs.length > 0 ? colorImgs : [""],
+        images: colorImgs,
       });
     }
   }
@@ -254,12 +360,23 @@ function mapDbProductToCatalogProduct(dbProduct: {
       ? `${Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF`
       : undefined;
 
+  const normalizedCategory = normalizeStoreCategory(
+    dbProduct.category.name,
+    dbProduct.name
+  );
+  const rawCategoryName = dbProduct.category.name.trim();
+  const displayCategoryName =
+    rawCategoryName.toLowerCase() === "sneakers" &&
+    normalizedCategory !== "Sneakers"
+      ? normalizedCategory
+      : rawCategoryName;
+
   return {
     id: dbProduct.id,
     slug: dbProduct.slug,
     name: dbProduct.name,
-    category: normalizeStoreCategory(dbProduct.category.name),
-    dbCategoryName: dbProduct.category.name,
+    category: normalizedCategory,
+    dbCategoryName: displayCategoryName,
     subCategory: dbProduct.brand || dbProduct.category.name,
     gender:
       dbProduct.gender === "MEN"
@@ -384,15 +501,23 @@ export async function getLiveCatalogProducts(): Promise<ProductWithStock[]> {
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
     });
 
     if (dbProducts.length === 0) {
-      return PRODUCTS;
+      return [];
     }
 
-    return dbProducts.map(mapDbProductToCatalogProduct);
+    // Option A: Only publish products on customer storefront once at least 1 real photo
+    // is uploaded (keeps unphotographed rows 100% active in Admin, Barcodes & POS,
+    // and bumps newly photographed items straight to Slot #1 via updatedAt DESC).
+    return dbProducts
+      .map(mapDbProductToCatalogProduct)
+      .filter(hasValidProductImage);
   } catch {
+    // DB-Down Only preview fallback (e.g. local Neon quota pause until the 1st).
+    // Never runs when the live server DB is connected — even when DB has 0 rows.
+    const { PRODUCTS } = await import("@/prisma/fixtures/demo-products");
     return PRODUCTS;
   }
 }
@@ -424,60 +549,13 @@ export async function getLiveProductBySlug(
     if (dbProduct) {
       return mapDbProductToCatalogProduct(dbProduct);
     }
+    return null;
   } catch {
-    // Fallback cleanly to static catalog
-  }
-
-  return getStaticProductBySlug(slug);
-}
-
-export async function getLiveLooks(): Promise<readonly LookbookEntry[]> {
-  try {
-    const looks = await prisma.look.findMany({
-      where: { isActive: true },
-      include: {
-        hotspots: {
-          include: {
-            product: {
-              select: {
-                slug: true,
-                name: true,
-                regularPrice: true,
-                salePrice: true,
-                category: { select: { name: true } },
-              },
-            },
-          },
-          orderBy: { pinNumber: "asc" },
-        },
-      },
-      orderBy: { sortOrder: "asc" },
-    });
-
-    if (looks.length === 0) return LOOKS_DATA;
-
-    return looks.map((l, idx) => ({
-      id: l.id,
-      filename: `look-${idx + 1}.png`,
-      title: l.title,
-      bgWord: (l.subtitle || l.title.split(" ").pop() || "drip").toLowerCase(),
-      bgTint: "#FFFFFF",
-      glowColor: "transparent",
-      avatarSrc: l.modelImage,
-      bundleDiscountPercent: l.bundleDiscountPercent,
-      items: l.hotspots.map((h) => ({
-        id: h.id,
-        productSlug: h.product.slug,
-        fallbackTitle: h.product.name,
-        fallbackCategory: h.product.category.name,
-        fallbackPrice: h.product.salePrice ?? h.product.regularPrice,
-        hotspot_x: h.xPercent,
-        hotspot_y: h.yPercent,
-        zoomScale: 2.1,
-      })),
-    }));
-  } catch {
-    return LOOKS_DATA;
+    const { PRODUCTS } = await import("@/prisma/fixtures/demo-products");
+    const normalized = slug.trim().toLowerCase();
+    return (
+      PRODUCTS.find((p) => p.slug.toLowerCase() === normalized) ?? null
+    );
   }
 }
 

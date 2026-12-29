@@ -1,4 +1,4 @@
-import { PRODUCTS, type Product } from "@/src/data/products";
+import { PRODUCTS, type Product } from "./demo-products";
 
 export interface LookItemConfig {
   id: string;

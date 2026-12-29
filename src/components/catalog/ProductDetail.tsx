@@ -1372,8 +1372,12 @@ export function ProductDetail({
             </div>
 
             <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-4 lg:grid-cols-4 lg:gap-x-5">
-              {relatedProducts.map((item) => (
-                <EditorialProductCard key={item.id} product={item} />
+              {relatedProducts.map((item, idx) => (
+                <EditorialProductCard
+                  key={item.id}
+                  product={item}
+                  index={idx}
+                />
               ))}
             </div>
           </section>

@@ -103,28 +103,7 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-const INITIAL_CART_ITEMS: CartItem[] = [
-  {
-    key: "adidas-handball-spezial-suede::42::Core Black / Gum",
-    name: "Adidas Handball Spezial Suede",
-    size: "42",
-    price: 4490,
-    colorName: "Core Black / Gum",
-    image:
-      "https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=400&q=80",
-    quantity: 1,
-  },
-  {
-    key: "dreevv-480gsm-boxy-hoodie::L::Charcoal Gray",
-    name: "Dreevv 480GSM Heavyweight Boxy Hoodie",
-    size: "L",
-    price: 2890,
-    colorName: "Charcoal Gray",
-    image:
-      "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=400&q=80",
-    quantity: 1,
-  },
-];
+const INITIAL_CART_ITEMS: CartItem[] = [];
 
 function CartDrawerSheet({
   items,
