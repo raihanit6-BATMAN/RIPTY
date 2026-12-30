@@ -239,7 +239,7 @@ function resolveEditorialBanner(
       description:
         "Travis Scott, Jordan, Yeezy, New Balance 9060 / 2002R, ASICS, Onitsuka Tiger & LV Trainers — 3-point QC inspected.",
       desktopImage: "/images/editorial/banner-sneakers.webp",
-      mobileImage: "/images/editorial/card-sneakers.jpg",
+      mobileImage: "/images/editorial/banner-sneakers.webp",
     };
   }
 
@@ -250,7 +250,7 @@ function resolveEditorialBanner(
       description:
         "Breathable jacquard-knit matchday club kits, ribbed heritage collars, and archival terrace silhouettes built for everyday styling.",
       desktopImage: "/images/editorial/banner-jerseys.webp",
-      mobileImage: "/images/editorial/card-jerseys.jpg",
+      mobileImage: "/images/editorial/banner-jerseys.webp",
     };
   }
 
@@ -262,7 +262,7 @@ function resolveEditorialBanner(
       description:
         "Gucci, Coach & LV belts, structured headwear, sunglasses, and Foamzone / GNCE sneaker care cleaners.",
       desktopImage: "/images/editorial/banner-accessories.webp",
-      mobileImage: "/images/editorial/card-accessories.jpg",
+      mobileImage: "/images/editorial/banner-accessories.webp",
     };
   }
 
@@ -278,7 +278,7 @@ function resolveEditorialBanner(
       description:
         "480GSM heavyweight boxy fleece, structured matte technical outerwear, and 280GSM drop-shoulder tees designed to last.",
       desktopImage: "/images/editorial/banner-clothing.webp",
-      mobileImage: "/images/editorial/card-all.jpg",
+      mobileImage: "/images/editorial/banner-clothing.webp",
     };
   }
 
@@ -312,7 +312,7 @@ function resolveEditorialBanner(
     description:
       "Explore the complete DREEVV flagship lineup — sneakers, women's heels, slides, boots, bags, riding gear & care.",
     desktopImage: "/images/editorial/banner-all.webp",
-    mobileImage: "/images/editorial/card-all.jpg",
+    mobileImage: "/images/editorial/banner-all.webp",
   };
 }
 
@@ -1045,10 +1045,10 @@ export function ShopCatalogView({
 
   return (
     <div className="w-full overflow-x-clip bg-[#F4F4F5] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] text-[#111111] md:pb-24">
-      {/* Full-Bleed Editorial Fashion Detail Hero Banner (Myriad Reference Proportions) */}
+      {/* Full-Bleed Editorial Fashion Detail Hero Banner (Panoramic 4:1 / 2.33:1 Responsive Fit) */}
       <header
         aria-label={catalogTitle}
-        className="relative h-[225px] w-full overflow-hidden bg-[#161618] sm:h-[290px] lg:h-[360px]"
+        className="relative h-[176px] w-full overflow-hidden bg-[#161618] sm:h-[245px] md:h-[290px] lg:h-[355px] xl:h-[385px]"
       >
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
@@ -1079,13 +1079,13 @@ export function ShopCatalogView({
           </motion.div>
         </AnimatePresence>
 
-        {/* Directional Editorial Scrim: keeps left copy razor-sharp while right macro fashion detail shines clearly */}
+        {/* Directional Editorial Scrim: keeps left copy razor-sharp while center/right studio products shine clearly */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/72 via-black/38 to-black/10"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/68 via-black/28 to-transparent sm:from-black/70 sm:via-black/34 sm:to-black/10"
         />
 
-        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col justify-between px-4 py-4 sm:px-8 sm:py-6 md:px-12 lg:py-8">
+        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1680px] flex-col justify-between px-3.5 py-3 sm:px-8 sm:py-6 md:px-12 lg:py-8">
           {/* Top-Left Compact Breadcrumbs */}
           <nav
             aria-label="Breadcrumb"
@@ -1133,14 +1133,14 @@ export function ShopCatalogView({
           </nav>
 
           {/* Left-Aligned Myriad-Style Editorial Title & Fashion Detail Description */}
-          <div className="max-w-[520px] pb-1 sm:pb-3">
-            <h1 className="font-sans text-[26px] leading-[1.12] font-light tracking-[-0.02em] text-white sm:text-[34px] lg:text-[40px]">
+          <div className="max-w-[520px] pb-0.5 sm:pb-3">
+            <h1 className="font-sans text-[22px] leading-[1.12] font-light tracking-[-0.02em] text-white sm:text-[34px] lg:text-[40px]">
               {editorialBanner.title}
-              <sup className="ml-2 align-super font-sans text-[12px] font-normal text-white/75 tabular-nums sm:text-[13px]">
+              <sup className="ml-1.5 align-super font-sans text-[11px] font-normal text-white/75 tabular-nums sm:ml-2 sm:text-[13px]">
                 {filteredProducts.length}
               </sup>
             </h1>
-            <p className="mt-2 line-clamp-2 font-sans text-[12.5px] leading-[1.55] font-normal text-white/88 sm:mt-2.5 sm:line-clamp-3 sm:text-[13.5px]">
+            <p className="mt-1 line-clamp-2 max-w-[300px] font-sans text-[11.5px] leading-[1.45] font-normal text-white/88 sm:mt-2.5 sm:line-clamp-3 sm:max-w-none sm:text-[13.5px] sm:leading-[1.55]">
               {editorialBanner.description}
             </p>
           </div>
